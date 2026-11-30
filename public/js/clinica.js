@@ -1083,14 +1083,15 @@
           <div class="kv" style="margin-top:10px"><div><span>DNI</span><b>${e(d.dni || '—')}</b></div><div><span>Matrícula</span><b>${d.license_type === 'MN' ? 'M.N.' : 'M.P.'} ${e(String(d.medical_license || '').startsWith('PENDING_') ? '—' : d.medical_license)}${d.medical_license_province ? ' (' + e(d.medical_license_province) + ')' : ''}</b></div><div><span>Especialidad</span><b>${e(d.specialty || '—')}</b></div><div><span>REFEPS</span><b>${d.refeps_data ? e(JSON.stringify(d.refeps_data).slice(0, 160)) : 'sin consulta automática'}</b></div></div>
           ${d.license_verification_note ? `<p class="muted" style="margin-top:6px">${e(d.license_verification_note)}</p>` : ''}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px">${[['DNI · frente', d.dni_document], ['DNI · dorso', d.dni_document_back], ['Credencial', d.license_document]].map(([t, src]) => `<figure style="margin:0"><figcaption class="muted" style="font-size:12px;margin-bottom:4px">${t}</figcaption>${src && /^data:image\//.test(src) ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${t}" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #DCE6DA;background:#fff"></a>` : '<div class="muted" style="font-size:12px;border:1px dashed #DCE6DA;border-radius:10px;padding:18px;text-align:center">Sin foto</div>'}</figure>`).join('')}</div>
-          <div class="flex" style="margin-top:10px">${d.license_status !== 'verified' ? `<button class="btn btn-sm btn-ok" onclick="resolverMatricula('${d.id}',true,'${estado}')">✓ Aprobar</button>` : ''}${d.license_status !== 'rejected' ? `<button class="btn btn-sm btn-no" onclick="resolverMatricula('${d.id}',false,'${estado}')">✕ Rechazar</button>` : ''}</div>
+          <div class="flex" style="margin-top:10px">${d.license_status !== 'verified' ? `<button class="btn btn-sm btn-ok" onclick="resolverMatricula('${d.id}',true,'${estado}')">✓ Aprobar</button><button class="btn btn-sm btn-outline" title="Queda verificada pero no aparece en el buscador público" onclick="resolverMatricula('${d.id}',true,'${estado}',true)">🧪 Aprobar como prueba</button>` : ''}${d.license_status !== 'rejected' ? `<button class="btn btn-sm btn-no" onclick="resolverMatricula('${d.id}',false,'${estado}')">✕ Rechazar</button>` : ''}</div>
         </div>`).join('') : '<div class="card"><p class="muted center">No hay solicitudes en este estado.</p></div>'}`;
     } catch (ex) { m.innerHTML = `<div class="card"><p class="error">${e(ex.message)}</p></div>`; }
   };
-  window.resolverMatricula = async function (id, ok, estado) {
-    const nota = prompt(ok ? 'Nota (opcional): cómo la verificaste' : 'Motivo del rechazo (lo ve el médico):', ok ? 'Verificada en REFEPS' : '');
+  window.resolverMatricula = async function (id, ok, estado, prueba) {
+    const nota = prueba ? 'Cuenta de prueba' : prompt(ok ? 'Nota (opcional): cómo la verificaste' : 'Motivo del rechazo (lo ve el médico):', ok ? 'Verificada en REFEPS' : '');
     if (nota === null) return;
-    try { await apiFetch(`/api/v1/verification/admin/${id}/${ok ? 'aprobar' : 'rechazar'}`, { method: 'POST', body: { nota } }); abrirVerificaciones(estado); } catch (ex) { alert(ex.message); }
+    if (prueba && !confirm('¿Aprobar como cuenta de prueba? Queda verificada y oculta del buscador público.')) return;
+    try { await apiFetch(`/api/v1/verification/admin/${id}/${ok ? 'aprobar' : 'rechazar'}`, { method: 'POST', body: { nota, prueba: !!prueba } }); abrirVerificaciones(estado); } catch (ex) { alert(ex.message); }
   };
   // ─── Farmacias habilitadas (administrador de la plataforma) ───
   window.abrirFarmaciasAdmin = async function (nuevaClave) {

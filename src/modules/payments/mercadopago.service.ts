@@ -427,6 +427,7 @@ export class MercadoPagoService {
                   current_period_end = GREATEST(COALESCE(current_period_end, NOW()), NOW()) + interval '1 month'
             WHERE id = $1`, [sub.id]);
         this.logger.log(`MP cobro mensual aprobado (suscripción ${sub.id})`);
+        await this.restaurarPrecio(sub.id).catch(() => {});
         // El pago mensual también genera su factura (idempotente por id de pago)
         if (ap?.payment?.id) await this.handlePaymentNotification(String(ap.payment.id));
       } else if (['rejected', 'cancelled'].includes(String(estadoPago))) {
@@ -442,7 +443,38 @@ export class MercadoPagoService {
   // CANCELAR SUSCRIPCIÓN
   // ═══════════════════════════════════════════════════════════
 
-  async cancelSubscription(doctorId: string): Promise<void> {
+  /** Oferta de retención: el próximo cobro mensual con descuento (se restaura solo después de ese cobro) */
+  async aplicarDescuento(doctorId: string, pct: number): Promise<{ antes: number; ahora: number }> {
+    const sub = await this.db.queryOne<any>(
+      `SELECT s.id, s.store_transaction_id, s.descuento_original, p.amount::float AS amount
+         FROM subscriptions s LEFT JOIN mp_plans p ON p.internal_plan = s.store_product_id
+        WHERE s.doctor_id = $1 AND s.store = 'mercadopago' AND s.status IN ('active','grace_period','billing_retry')
+        ORDER BY s.created_at DESC LIMIT 1`, [doctorId]);
+    if (!sub?.store_transaction_id || !sub.amount) throw new BadRequestException('No encontramos una suscripción activa para aplicar el descuento');
+    if (sub.descuento_original) throw new BadRequestException('Ya tenés un descuento aplicado para el próximo mes');
+    const ahora = Math.round(sub.amount * (1 - pct));
+    const r = await fetch(`${this.apiBase}/preapproval/${sub.store_transaction_id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.getAccessToken()}` },
+      body: JSON.stringify({ auto_recurring: { transaction_amount: ahora, currency_id: 'ARS' } }),
+    });
+    if (!r.ok) { this.logger.error(`MP descuento falló: ${r.status}`); throw new BadRequestException('No pudimos aplicar el descuento. Escribinos a support@tusrecetasmed.com'); }
+    await this.db.query(`UPDATE subscriptions SET descuento_original = $2 WHERE id = $1`, [sub.id, sub.amount]);
+    return { antes: sub.amount, ahora };
+  }
+
+  /** Después del cobro con descuento vuelve al precio normal */
+  private async restaurarPrecio(subId: string) {
+    const s = await this.db.queryOne<any>(`SELECT store_transaction_id, descuento_original::float AS original FROM subscriptions WHERE id = $1`, [subId]);
+    if (!s?.original || !s.store_transaction_id) return;
+    const r = await fetch(`${this.apiBase}/preapproval/${s.store_transaction_id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.getAccessToken()}` },
+      body: JSON.stringify({ auto_recurring: { transaction_amount: s.original, currency_id: 'ARS' } }),
+    }).catch(() => null);
+    if (r?.ok) await this.db.query(`UPDATE subscriptions SET descuento_original = NULL WHERE id = $1`, [subId]);
+    else this.logger.error(`MP: no se pudo restaurar el precio de la suscripción ${subId}`);
+  }
+
+  async cancelSubscription(doctorId: string, motivo?: string): Promise<void> {
     const sub = await this.db.queryOne<{
       id: string; store_transaction_id: string; status: string; plan: string;
     }>(
@@ -460,7 +492,7 @@ export class MercadoPagoService {
     const accessToken = this.getAccessToken();
 
     const quien = await this.db.queryOne<any>(`SELECT first_name || ' ' || last_name AS n, email FROM doctors WHERE id = $1`, [doctorId]).catch(() => null);
-    this.avisos.avisar('baja', `Baja de suscripción: ${quien?.n || 'un médico'}`, `${quien?.n || doctorId} (${quien?.email || ''}) canceló su plan de Mercado Pago.`);
+    this.avisos.avisar('baja', `Baja de suscripción: ${quien?.n || 'un médico'}`, `${quien?.n || doctorId} (${quien?.email || ''}) canceló su plan de Mercado Pago.${motivo ? `\nMotivo: ${motivo}` : ''}`);
 
     // Cancelar en MP
     try {

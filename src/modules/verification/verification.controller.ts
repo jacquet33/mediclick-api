@@ -41,8 +41,8 @@ export class VerificationController {
   }
 
   @Post('admin/:doctorId/aprobar')
-  aprobar(@CurrentUser() u: AuthUser, @Param('doctorId') id: string, @Body('nota') nota?: string) {
-    return this.service.resolver(this.medico(u), id, true, nota);
+  aprobar(@CurrentUser() u: AuthUser, @Param('doctorId') id: string, @Body('nota') nota?: string, @Body('prueba') prueba?: boolean) {
+    return this.service.resolver(this.medico(u), id, true, nota, prueba === true);
   }
 
   @Post('admin/:doctorId/rechazar')

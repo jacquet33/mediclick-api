@@ -716,7 +716,8 @@ function initApp(){
 
   buildNav();
   // Enlaces directos desde emails (ej. /portal#matricula)
-  const _h=(location.hash||'').slice(1);
+  let _h=(location.hash||'').slice(1);
+  if(_h==='baja'){window._abrirBaja=true;_h='plan'}
   navigateTo(_h&&/^[a-z-]+$/.test(_h)&&document.querySelector(`.nav-item[data-id="${_h}"]`)?_h:getDefaultSection());
   if(_h) history.replaceState(null,'',location.pathname);
   bannerApp();
@@ -2185,7 +2186,7 @@ async function loadPlan(){
     :p.origen==='pago'?`<p style="margin:6px 0 0;font-size:13px">${estadoSub}</p>`:'';
   const tarjeta=(id)=>{const pl=p.planes.find(x=>x.id===id),actual=p.plan===id&&p.origen==='pago',pagando=sub&&sub.estado!=='pending'&&!sub.cancelada&&sub.plan===id;
     const hablemos=`<a class="btn btn-sm btn-outline" style="margin-top:6px" href="mailto:support@tusrecetasmed.com?subject=Plan%20Cl%C3%ADnica%20TusRecetasMed">Personalizar mi plan</a>`;
-    const boton=pagando?`<button class="btn btn-sm btn-outline" onclick="cancelarPlan()">Cancelar renovación</button>`
+    const boton=pagando?`<span class="badge" style="background:#DFF0D8;color:#1F5130">✓ Activo</span>`
       :`<button class="btn btn-sm btn-primary" onclick="mejorarPlan('${id}',this)">${p.origen==='pago'?'Pasarme a '+pl.nombre:'Suscribirme'}</button>${id==='clinica'?' '+hablemos:''}`;
     return `<div class="card" style="margin:0;${actual?'border:2px solid var(--primary)':''}">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${pl.nombre}</b>${actual?'<span class="badge">Tu plan</span>':''}</div>
@@ -2202,7 +2203,9 @@ async function loadPlan(){
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">${['profesional','consultorio','clinica'].map(tarjeta).join('')}</div>
     <p id="planMsg" style="font-size:13px;margin-top:10px"></p>
     <p class="muted" style="font-size:12px;margin-top:6px">Los pagos se hacen con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) y se renuevan cada mes. Te enviamos la factura C por mail. Podés cancelar cuando quieras. ¿Dudas? support@tusrecetasmed.com</p>
-    <div id="misFacturas" style="margin-top:14px"></div>`;
+    <div id="misFacturas" style="margin-top:14px"></div>
+    ${sub&&sub.estado!=='pending'&&!sub.cancelada?`<p style="text-align:center;margin:26px 0 8px"><a href="#" onclick="abrirBaja();return false" class="muted" style="font-size:12px;text-decoration:underline">Administrar suscripción</a></p>`:''}`;
+  if(window._abrirBaja){window._abrirBaja=false;if(sub&&sub.estado!=='pending'&&!sub.cancelada)abrirBaja()}
   if(window.renderMisFacturas) renderMisFacturas('misFacturas', true);
 }
 async function mejorarPlan(plan,btn){
@@ -2210,11 +2213,56 @@ async function mejorarPlan(plan,btn){
   try{const r=await apiFetch('/api/v1/planes/mejorar',{method:'POST',body:{plan}});location.href=r.checkoutUrl}
   catch(e){m.textContent=e.message;m.style.color='var(--danger)';btn.disabled=false}
 }
-async function cancelarPlan(){
-  if(!confirm('¿Cancelar la renovación? Seguís con el plan hasta el final del período que ya pagaste.'))return;
-  const m=document.getElementById('planMsg');
-  try{const r=await apiFetch('/api/v1/planes/cancelar',{method:'POST'});m.textContent=r.mensaje;m.style.color='var(--success)';setTimeout(loadPlan,1200)}
-  catch(e){m.textContent=e.message;m.style.color='var(--danger)'}
+// Baja de la suscripción: motivo → oferta según el motivo → lo que pierde → confirmación (botón de baja, Res. 316/2018)
+async function abrirBaja(){
+  const back=document.createElement('div');back.className='ag-back';
+  back.innerHTML='<div class="ag-sheet" role="dialog" aria-modal="true" style="max-width:520px"><div class="spinner" style="margin:30px auto"></div></div>';
+  document.body.appendChild(back);const sh=back.firstElementChild;const cerrar=()=>back.remove();
+  back.onclick=e=>{if(e.target===back)cerrar()};
+  let r;try{r=await apiFetch('/api/v1/planes/baja/resumen')}catch(e){sh.innerHTML=`<p class="error">${esc(e.message)}</p>`;return}
+  const MOTIVOS=[['caro','Me resulta caro'],['no_uso','No lo estoy usando'],['complicado','Me cuesta configurarlo'],['falta','Le falta algo que necesito'],['otro_sistema','Me paso a otro sistema'],['cierro','Dejo de atender / cierro el consultorio'],['otro','Otro motivo']];
+  let motivo='',detalle='';
+  const paso1=()=>{sh.innerHTML=`<h2>Administrar suscripción</h2><p class="muted" style="margin:4px 0 14px">Plan ${esc(r.nombre)}${r.vence?` · se renueva el ${fechaAr(r.vence)}`:''}</p>
+    <p style="font-weight:600;margin-bottom:8px">¿Por qué querés cancelar?</p>
+    ${MOTIVOS.map(([k,t])=>`<label class="appt-row" style="cursor:pointer"><input type="radio" name="bm" value="${k}" style="accent-color:var(--primary)"> ${t}</label>`).join('')}
+    <textarea id="bDet" rows="2" placeholder="Contanos un poco más (opcional)" style="width:100%;margin-top:10px"></textarea>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" style="flex:2" id="bSeguir">Mantener mi plan</button><button class="btn btn-outline" style="flex:1" id="bNext">Continuar</button></div>`;
+    sh.querySelector('#bSeguir').onclick=cerrar;
+    sh.querySelector('#bNext').onclick=()=>{const x=sh.querySelector('input[name=bm]:checked');if(!x){alert('Elegí un motivo');return}motivo=x.value;detalle=sh.querySelector('#bDet').value;paso2()}};
+  const oferta=()=>{
+    if(motivo==='caro'&&r.descuentoDisponible) return {k:'descuento',t:'50% de descuento el próximo mes',d:'Te cobramos la mitad el próximo mes y seguís con todo. Después vuelve al precio normal; podés cancelar cuando quieras.',b:'Quiero el 50% de descuento'};
+    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo médico cuesta $12.999 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
+    if(motivo==='no_uso'||motivo==='complicado') return {k:'ayuda',t:'Te lo dejamos andando nosotros',d:'Te escribimos por WhatsApp hoy y en 15 minutos configuramos la agenda, tu página de turnos y los avisos.',b:'Sí, quiero ayuda'};
+    if(r.descuentoDisponible&&motivo!=='cierro') return {k:'descuento',t:'Antes de irte: 50% el próximo mes',d:'Seguís con todo a mitad de precio un mes más.',b:'Quiero el 50% de descuento'};
+    return null};
+  const paso2=()=>{const o=oferta();if(!o) return paso3();
+    sh.innerHTML=`<div style="text-align:center"><div style="font-size:40px">🎁</div><h2 style="margin:6px 0">${o.t}</h2><p class="muted" style="margin-bottom:16px">${o.d}</p></div>
+      <p id="bMsg" style="font-size:13px"></p>
+      <button class="btn btn-primary" style="width:100%" id="bAcepto">${o.b}</button>
+      <p style="text-align:center;margin-top:12px"><a href="#" id="bNo" class="muted" style="font-size:12px">No, gracias. Quiero cancelar</a></p>`;
+    sh.querySelector('#bNo').onclick=e=>{e.preventDefault();paso3()};
+    sh.querySelector('#bAcepto').onclick=async ev=>{ev.target.disabled=true;const m=sh.querySelector('#bMsg');
+      try{const x=await apiFetch('/api/v1/planes/baja/oferta',{method:'POST',body:{oferta:o.k,motivo,detalle}});
+        if(x.checkoutUrl){location.href=x.checkoutUrl;return}
+        sh.innerHTML=`<div style="text-align:center"><div style="font-size:40px">✅</div><h2>¡Gracias por quedarte!</h2><p class="muted" style="margin:8px 0 16px">${esc(x.mensaje)}</p><button class="btn btn-primary" id="bOk" style="width:100%">Listo</button></div>`;
+        sh.querySelector('#bOk').onclick=()=>{cerrar();loadPlan()}}
+      catch(e){m.textContent=e.message;m.style.color='var(--danger)';ev.target.disabled=false}}};
+  const paso3=()=>{sh.innerHTML=`<h2>Si cancelás, a partir del ${r.vence?fechaAr(r.vence):'fin del período'}:</h2>
+    <ul style="margin:12px 0 16px;padding-left:18px;line-height:1.8;font-size:14px">
+      <li>Tu página de turnos online deja de recibir reservas${r.turnosOnlineMes?` (este mes recibiste <b>${r.turnosOnlineMes}</b> turnos)`:''}.</li>
+      <li>Se cortan los recordatorios y confirmaciones por WhatsApp${r.avisosMes?` (<b>${r.avisosMes}</b> avisos en los últimos 30 días)`:''}.</li>
+      ${r.turnosFuturos?`<li>Tenés <b>${r.turnosFuturos}</b> turnos agendados que no van a recibir recordatorio.</li>`:''}
+      <li>No vas a poder usar las apps de iPhone y Android.</li>
+      <li>Tus <b>${r.pacientes}</b> pacientes e historias clínicas quedan guardados y podés volver cuando quieras.</li></ul>
+    <p id="bMsg" style="font-size:13px"></p>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary" style="flex:2" id="bQuedo">Mantener mi plan</button><button class="btn btn-outline" style="flex:1;color:var(--danger)" id="bConf">Cancelar suscripción</button></div>`;
+    sh.querySelector('#bQuedo').onclick=cerrar;
+    sh.querySelector('#bConf').onclick=async ev=>{ev.target.disabled=true;const m=sh.querySelector('#bMsg');
+      try{const x=await apiFetch('/api/v1/planes/cancelar',{method:'POST',body:{motivo,detalle}});
+        sh.innerHTML=`<h2>Suscripción cancelada</h2><p class="muted" style="margin:8px 0 16px">${esc(x.mensaje)} No se te va a volver a cobrar. Si cambiás de idea, podés reactivarla desde Mi plan.</p><button class="btn btn-primary" id="bOk" style="width:100%">Entendido</button>`;
+        sh.querySelector('#bOk').onclick=()=>{cerrar();loadPlan()}}
+      catch(e){m.textContent=e.message;m.style.color='var(--danger)';ev.target.disabled=false}}};
+  paso1();
 }
 
 // ═══════════════════════════════════════════════════════════

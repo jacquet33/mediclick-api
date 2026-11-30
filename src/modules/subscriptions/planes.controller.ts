@@ -64,9 +64,45 @@ export class PlanesController {
     return { checkoutUrl: r.checkoutUrl };
   }
 
+  /** GET /planes/baja/resumen — lo que tiene en su cuenta y qué ofertas le corresponden */
+  @Get('planes/baja/resumen')
+  async bajaResumen(@CurrentUser() u: AuthUser) {
+    const id = this.medico(u);
+    const e = await this.planes.estado(id);
+    const datos = await this.planes.resumenCuenta(id);
+    const yaUsoDescuento = await this.planes.usoOferta(id, 'descuento');
+    return { plan: e.plan, nombre: e.nombre, ...datos, descuentoDisponible: !yaUsoDescuento && e.origen === 'pago', puedeBajar: e.plan === 'consultorio' || e.plan === 'clinica' };
+  }
+
+  /** POST /planes/baja/oferta { oferta: descuento | ayuda | bajar_plan, motivo, detalle } */
+  @Post('planes/baja/oferta')
+  async bajaOferta(@CurrentUser() u: AuthUser, @Body() b: { oferta?: string; motivo?: string; detalle?: string }) {
+    const id = this.medico(u);
+    const motivo = String(b?.motivo || 'otro').slice(0, 40), detalle = String(b?.detalle || '').slice(0, 1000);
+    if (b?.oferta === 'descuento') {
+      if (await this.planes.usoOferta(id, 'descuento')) throw new BadRequestException('El descuento ya lo usaste');
+      const r = await this.mp.aplicarDescuento(id, 0.5);
+      await this.planes.registrarBaja(id, motivo, detalle, 'descuento', 'acepto_oferta');
+      return { ok: true, mensaje: `¡Listo! Tu próximo mes cuesta $${r.ahora.toLocaleString('es-AR')} en lugar de $${r.antes.toLocaleString('es-AR')}. Después vuelve al precio normal.` };
+    }
+    if (b?.oferta === 'ayuda') {
+      await this.planes.registrarBaja(id, motivo, detalle, 'ayuda', 'acepto_oferta');
+      return { ok: true, mensaje: 'Te vamos a contactar por WhatsApp en el día para ayudarte a dejarlo andando. Tu plan sigue igual.' };
+    }
+    if (b?.oferta === 'bajar_plan') {
+      await this.planes.registrarBaja(id, motivo, detalle, 'bajar_plan', 'acepto_oferta');
+      const r = await this.mp.createSubscription(id, 'pro');
+      return { ok: true, checkoutUrl: r.checkoutUrl };
+    }
+    throw new BadRequestException('Oferta inválida');
+  }
+
   @Post('planes/cancelar')
-  async cancelar(@CurrentUser() u: AuthUser) {
-    await this.mp.cancelSubscription(this.medico(u));
+  async cancelar(@CurrentUser() u: AuthUser, @Body() b: { motivo?: string; detalle?: string }) {
+    const id = this.medico(u);
+    const motivo = String(b?.motivo || 'sin_motivo').slice(0, 40), detalle = String(b?.detalle || '').slice(0, 1000);
+    await this.planes.registrarBaja(id, motivo, detalle, null, 'cancelo');
+    await this.mp.cancelSubscription(id, `${motivo}${detalle ? ' — ' + detalle : ''}`);
     return { ok: true, mensaje: 'Cancelaste la renovación. Seguís con el plan hasta el final del período pagado.' };
   }
 }

@@ -1,5 +1,6 @@
 import { Injectable, Logger, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AvisosAdminService } from '../../common/avisos-admin.service';
 import { DatabaseService } from '../../database/database.service';
 
 export type PlanId = 'gratis' | 'profesional' | 'consultorio' | 'clinica';
@@ -29,9 +30,37 @@ const TIPOS_CUPO = ['confirmacion', 'recordatorio', 'resumen', 'seguimiento', 'c
 @Injectable()
 export class PlanesService {
   private readonly logger = new Logger(PlanesService.name);
-  constructor(private db: DatabaseService, private config: ConfigService) {}
+  constructor(private db: DatabaseService, private config: ConfigService, private avisos: AvisosAdminService) {}
 
   static readonly DIAS_PRUEBA = 7;
+
+  /** Lo que el médico tiene en la cuenta (se lo mostramos antes de confirmar la baja) */
+  async resumenCuenta(doctorId: string) {
+    const r = await this.db.queryOne<any>(
+      `SELECT (SELECT count(*) FROM patients p JOIN organization_doctors od ON od.organization_id = p.organization_id WHERE od.doctor_id = $1)::int AS pacientes,
+              (SELECT count(*) FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+                WHERE od.doctor_id = $1 AND a.date >= current_date AND a.status NOT IN ('cancelled','no_show'))::int AS turnos_futuros,
+              (SELECT count(*) FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+                WHERE od.doctor_id = $1 AND a.created_at > now() - interval '30 days')::int AS turnos_online_mes,
+              (SELECT count(*) FROM whatsapp_envios WHERE doctor_id = $1 AND created_at > now() - interval '30 days')::int AS avisos_mes,
+              (SELECT to_char(current_period_end,'YYYY-MM-DD') FROM subscriptions WHERE doctor_id = $1 AND store = 'mercadopago'
+                  AND status IN ('active','grace_period','billing_retry') ORDER BY created_at DESC LIMIT 1) AS vence`, [doctorId]).catch(() => null);
+    return { pacientes: r?.pacientes || 0, turnosFuturos: r?.turnos_futuros || 0, turnosOnlineMes: r?.turnos_online_mes || 0, avisosMes: r?.avisos_mes || 0, vence: r?.vence || null };
+  }
+
+  async usoOferta(doctorId: string, oferta: string) {
+    return !!(await this.db.queryOne(`SELECT 1 FROM cancelaciones WHERE doctor_id = $1 AND oferta = $2 AND resultado = 'acepto_oferta' AND created_at > now() - interval '1 year'`, [doctorId, oferta]));
+  }
+
+  async registrarBaja(doctorId: string, motivo: string, detalle: string, oferta: string | null, resultado: 'cancelo' | 'acepto_oferta') {
+    await this.db.query(`INSERT INTO cancelaciones (doctor_id, motivo, detalle, oferta, resultado) VALUES ($1, $2, $3, $4, $5)`,
+      [doctorId, motivo, detalle || null, oferta, resultado]);
+    if (resultado === 'acepto_oferta') {
+      const d = await this.db.queryOne<any>(`SELECT first_name || ' ' || last_name AS n, email, phone FROM doctors WHERE id = $1`, [doctorId]);
+      const que = oferta === 'descuento' ? 'aceptó el 50% de descuento del próximo mes' : oferta === 'bajar_plan' ? 'eligió bajar al plan Profesional' : 'pidió que lo ayudemos a configurarlo (contactalo hoy)';
+      this.avisos.avisar('baja', `Retenido: ${d?.n || 'un médico'}`, `${d?.n} (${d?.email}${d?.phone ? ' · ' + d.phone : ''}) quiso darse de baja (${motivo}${detalle ? ': ' + detalle : ''}) y ${que}.`);
+    }
+  }
 
   /** Plan sin cargo asignado por un administrador (pilotos, cuenta de revisión de las tiendas). */
   async asignarCortesia(adminId: string, email: string, plan: 'profesional' | 'consultorio' | 'clinica', meses: number) {

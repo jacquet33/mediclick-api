@@ -178,7 +178,7 @@ export class VerificationService implements OnModuleInit {
     );
   }
 
-  async resolver(adminId: string, doctorId: string, aprobar: boolean, nota?: string) {
+  async resolver(adminId: string, doctorId: string, aprobar: boolean, nota?: string, prueba = false) {
     const admin = await this.mustAdmin(adminId);
     const d = await this.db.queryOne(`SELECT id, medical_license FROM doctors WHERE id = $1`, [doctorId]);
     if (!d) throw new NotFoundException('Médico no encontrado');
@@ -189,8 +189,10 @@ export class VerificationService implements OnModuleInit {
       `UPDATE doctors SET license_status = $2, is_verified = $3, license_verified_at = CASE WHEN $3 THEN NOW() ELSE NULL END,
               license_verified_by = $4, license_verification_note = $5, updated_at = NOW()
        WHERE id = $1`,
-      [doctorId, aprobar ? 'verified' : 'rejected', aprobar, admin, nota || (aprobar ? 'Verificado manualmente (REFEPS / credencial)' : null)],
+      [doctorId, aprobar ? 'verified' : 'rejected', aprobar, admin, nota || (aprobar ? (prueba ? 'Cuenta de prueba (aprobada sin verificar en REFEPS)' : 'Verificado manualmente (REFEPS / credencial)') : null)],
     );
+    // Cuenta de prueba: queda verificada pero no aparece en el buscador público de médicos
+    if (aprobar && prueba) await this.db.query(`UPDATE doctors SET en_directorio = false WHERE id = $1`, [doctorId]);
     this.logger.log(`Matrícula de ${doctorId} ${aprobar ? 'aprobada' : 'rechazada'} por ${admin}`);
     this.avisarResultado(doctorId, aprobar, nota).catch((e) => this.logger.warn(`Aviso de verificación: ${e.message}`));
     return { ok: true };
