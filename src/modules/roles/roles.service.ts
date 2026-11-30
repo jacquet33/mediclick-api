@@ -99,14 +99,18 @@ export class RolesService {
               d.first_name || ' ' || d.last_name AS full_name, d.email, d.phone, d.specialty, d.medical_license,
               COALESCE(r.code, CASE WHEN od.is_owner THEN 'propietario' ELSE 'medico' END) AS role_code,
               COALESCE(r.name, CASE WHEN od.is_owner THEN 'Propietario' WHEN od.role::text = 'admin' THEN 'Administrador' ELSE 'Médico' END) AS role_name,
-              od.is_owner, od.joined_at, 0 AS sort
+              od.is_owner, od.joined_at, 0 AS sort, od.organization_id, true AS is_active,
+              r.id AS role_id, COALESCE(r.level, CASE WHEN od.is_owner THEN 10 ELSE 30 END) AS role_level,
+              COALESCE(r.category, CASE WHEN od.is_owner THEN 'directive' ELSE 'clinical' END) AS role_category,
+              COALESCE(r.is_clinical, true) AS is_clinical, r.icon AS role_icon, r.color AS role_color
        FROM organization_doctors od
        JOIN doctors d ON d.id = od.doctor_id
        LEFT JOIN roles r ON r.id = od.role_id
        WHERE od.organization_id = $1 AND od.is_active = true
        UNION ALL
        SELECT om.id, 'staff', NULL, s.id, s.first_name || ' ' || s.last_name, s.email, s.phone, s.specialty, s.license_number,
-              r.code, r.name, false, om.joined_at, 1
+              r.code, r.name, false, om.joined_at, 1, om.organization_id, true,
+              r.id, COALESCE(r.level, 40), COALESCE(r.category, 'administrative'), COALESCE(r.is_clinical, false), r.icon, r.color
        FROM organization_members om
        JOIN staff s ON s.id = om.staff_id
        JOIN roles r ON r.id = om.role_id
