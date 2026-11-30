@@ -142,6 +142,39 @@
     $('cbBus').focus();
   };
 
+  // ─── Facturas C de TusRecetasMed (pago del plan) ───
+  async function verPdfRuta(ruta) {
+    const w = window.open('', '_blank');
+    try {
+      const orgs = JSON.parse(localStorage.getItem('mediclick_orgs') || '[]');
+      const h = { Authorization: 'Bearer ' + (typeof token !== 'undefined' ? token : '') };
+      if (orgs[0]) h['x-organization-id'] = orgs[0].org_id || orgs[0].organization_id || '';
+      const r = await fetch(ruta, { headers: h });
+      if (!r.ok) throw new Error('La factura todavía no está disponible');
+      const url = URL.createObjectURL(await r.blob());
+      if (w) w.location = url; else location.href = url;
+    } catch (x) { if (w) w.close(); alert(x.message); }
+  }
+  window.verFacturaPlan = (id) => verPdfRuta(`/api/v1/facturas/${id}/pdf`);
+  window.renderMisFacturas = async function (id, esAdmin) {
+    const box = $(id); if (!box) return;
+    const [l, adm] = await Promise.all([apiFetch('/api/v1/facturas').catch(() => []), esAdmin ? apiFetch('/api/v1/facturas/admin/estado').catch(() => null) : null]);
+    let h = '';
+    if (adm) {
+      const a = adm.arca;
+      h += `<div class="card"><div class="card-title">🧾 Facturación de la plataforma (ARCA · solo administradores)</div>
+        <p style="font-size:13px">${a.listo ? '✅ Lista para facturar' : '⚠️ Todavía no se puede facturar'} · certificado ${a.certificado ? '✓' : '✗'} · punto de venta ${a.puntoVenta || '✗ (variable ARCA_PTO_VTA)'} · ${a.entorno}</p>
+        <p class="muted" style="font-size:12px">${adm.emitidas} emitidas · ${adm.pendientes} pendientes · facturado este mes ${pesos(adm.facturado_mes)}</p>
+        ${adm.ultimas.filter((f) => f.estado !== 'emitida').slice(0, 5).map((f) => `<p style="font-size:12px;color:var(--danger)">Pendiente: ${e(f.receptor_nombre)} ${pesos(f.importe)} — ${e(f.ultimo_error || 'esperando ARCA')}</p>`).join('')}
+        ${adm.pendientes ? '<button class="btn btn-sm btn-outline" onclick="apiFetch(\'/api/v1/facturas/admin/reintentar\',{method:\'POST\'}).then(()=>renderMisFacturas(\'' + id + '\',true))">Reintentar ahora</button>' : ''}</div>`;
+    }
+    h += `<div class="card"><div class="card-title">🧾 Mis facturas</div>${l.length ? l.map((f) => `<div class="appt-row">
+        <div style="flex:1;min-width:0"><b>${f.numero ? 'Factura C ' + String(f.punto_venta).padStart(5, '0') + '-' + String(f.numero).padStart(8, '0') : 'Factura en proceso'}</b><div class="muted" style="font-size:12px">${fmtDate(f.fecha)} · ${e(f.concepto)}</div></div>
+        <b>${pesos(f.importe)}</b>${f.estado === 'emitida' ? `<button class="btn btn-sm btn-outline" onclick="verFacturaPlan('${f.id}')">PDF</button>` : '<span class="muted" style="font-size:12px">en proceso</span>'}</div>`).join('')
+      : '<p class="muted" style="font-size:13px">Cuando pagues tu plan, la factura C te llega por mail y queda acá.</p>'}</div>`;
+    box.innerHTML = h;
+  };
+
   window.cobroFactura = async function (id) {
     const n = prompt('N° de factura C (ej. 00002-00000045):'); if (n === null) return;
     const cae = prompt('CAE (opcional):') || '';

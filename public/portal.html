@@ -2201,7 +2201,9 @@ async function loadPlan(){
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">${['profesional','consultorio','clinica'].map(tarjeta).join('')}</div>
     <p id="planMsg" style="font-size:13px;margin-top:10px"></p>
-    <p class="muted" style="font-size:12px;margin-top:6px">Los pagos se hacen con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) y se renuevan cada mes. Podés cancelar cuando quieras. ¿Dudas? support@tusrecetasmed.com</p>`;
+    <p class="muted" style="font-size:12px;margin-top:6px">Los pagos se hacen con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) y se renuevan cada mes. Te enviamos la factura C por mail. Podés cancelar cuando quieras. ¿Dudas? support@tusrecetasmed.com</p>
+    <div id="misFacturas" style="margin-top:14px"></div>`;
+  if(window.renderMisFacturas) renderMisFacturas('misFacturas', true);
 }
 async function mejorarPlan(plan,btn){
   const m=document.getElementById('planMsg');btn.disabled=true;m.style.color='';m.textContent='Abriendo Mercado Pago…';

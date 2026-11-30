@@ -3,6 +3,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { FacturasService } from '../facturacion/facturas.service';
 import { DatabaseService } from '../../database/database.service';
 
 /**
@@ -43,6 +44,7 @@ export class MercadoPagoService {
   constructor(
     private db: DatabaseService,
     private config: ConfigService,
+    private facturas: FacturasService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -301,6 +303,8 @@ export class MercadoPagoService {
           [doctorId, sub.id],
         );
         this.logger.log(`MP payment approved: doctor ${doctorId} is Pro`);
+        // Factura C automática (si ARCA no está lista queda pendiente y se emite después)
+        await this.facturas.encolarPago(String(paymentId)).catch((e) => this.logger.warn(`Factura pendiente: ${e?.message}`));
       } else if (status === 'rejected') {
         await this.db.query(
           `UPDATE subscriptions SET status = 'billing_retry' WHERE id = $1 AND status <> 'pending'`,
@@ -419,6 +423,8 @@ export class MercadoPagoService {
                   current_period_end = GREATEST(COALESCE(current_period_end, NOW()), NOW()) + interval '1 month'
             WHERE id = $1`, [sub.id]);
         this.logger.log(`MP cobro mensual aprobado (suscripción ${sub.id})`);
+        // El pago mensual también genera su factura (idempotente por id de pago)
+        if (ap?.payment?.id) await this.handlePaymentNotification(String(ap.payment.id));
       } else if (['rejected', 'cancelled'].includes(String(estadoPago))) {
         await this.db.query(`UPDATE subscriptions SET status = 'billing_retry' WHERE id = $1 AND status = 'active'`, [sub.id]);
         this.logger.warn(`MP cobro mensual rechazado (suscripción ${sub.id})`);

@@ -41,5 +41,8 @@ jobs:
               K=$(openssl rsa -in /opt/arca/arca.key -noout -modulus | md5sum); C=$(openssl x509 -in /opt/arca/arca.crt.tmp -noout -modulus | md5sum)
               [ "$K" = "$C" ] || { echo "El certificado no corresponde a la clave del servidor"; rm -f /opt/arca/arca.crt.tmp; exit 1; }
               mv /opt/arca/arca.crt.tmp /opt/arca/arca.crt && chmod 644 /opt/arca/arca.crt && echo "CERTIFICADO GUARDADO"
+              # Copia para la API de TusRecetasMed (la lee en cada factura: no hace falta reiniciar)
+              mkdir -p /opt/mediclick/arca-api && cp /opt/arca/arca.key /opt/arca/arca.crt /opt/mediclick/arca-api/
+              chown -R 1001:1001 /opt/mediclick/arca-api && chmod 700 /opt/mediclick/arca-api && chmod 600 /opt/mediclick/arca-api/*
             fi
           SH
