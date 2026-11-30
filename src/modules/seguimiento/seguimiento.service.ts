@@ -340,14 +340,16 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     // 4. ¿Volvió? Turno nuevo con el mismo médico dentro de los 90 días posteriores al aviso de control
     await this.db.query(
       `UPDATE consulta_seguimientos cs SET control_reservado_at = x.created_at, control_appointment_id = x.id
-         FROM LATERAL (
-           SELECT a.id, a.created_at FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
-            WHERE a.patient_id = cs.patient_id AND od.doctor_id = cs.doctor_id AND a.id <> cs.appointment_id
-              AND a.created_at > cs.control_avisado_at AND a.created_at < cs.control_avisado_at + interval '90 days'
-              AND a.status <> 'cancelled'
-            ORDER BY a.created_at LIMIT 1) x
-        WHERE cs.control_avisado_at IS NOT NULL AND cs.control_reservado_at IS NULL
-          AND cs.control_avisado_at > now() - interval '90 days'`);
+         FROM (SELECT DISTINCT ON (c.id) c.id AS cs_id, a.id, a.created_at
+                 FROM consulta_seguimientos c
+                 JOIN appointments a ON a.patient_id = c.patient_id
+                 JOIN organization_doctors od ON od.id = a.org_doctor_id AND od.doctor_id = c.doctor_id
+                WHERE c.control_avisado_at IS NOT NULL AND c.control_reservado_at IS NULL
+                  AND c.control_avisado_at > now() - interval '90 days' AND a.id <> c.appointment_id
+                  AND a.created_at > c.control_avisado_at AND a.created_at < c.control_avisado_at + interval '90 days'
+                  AND a.status <> 'cancelled'
+                ORDER BY c.id, a.created_at) x
+        WHERE cs.id = x.cs_id`);
     if (n) this.logger.log(`Seguimiento de pacientes: ${n} mensajes enviados`);
     return { enviados: n };
   }
