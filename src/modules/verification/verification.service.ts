@@ -1,3 +1,4 @@
+import { AvisosAdminService } from '../../common/avisos-admin.service';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
@@ -18,7 +19,7 @@ export interface SolicitudVerificacion {
 @Injectable()
 export class VerificationService implements OnModuleInit {
   private readonly logger = new Logger(VerificationService.name);
-  constructor(private db: DatabaseService, private refeps: RefepsService, private config: ConfigService, private email: EmailService) {}
+  constructor(private db: DatabaseService, private refeps: RefepsService, private config: ConfigService, private email: EmailService, private avisos: AvisosAdminService) {}
 
   /** Administradores de la plataforma por variable PLATFORM_ADMIN_EMAILS (separados por coma) */
   async onModuleInit() {
@@ -152,15 +153,8 @@ export class VerificationService implements OnModuleInit {
     const mat = `${d.license_type || ''} ${d.medical_license || ''}${d.medical_license_province ? ' · ' + d.medical_license_province : ''}`;
     const titulo = `Matrícula para verificar: ${quien}`;
     const cuerpo = `${quien} (${d.specialty || 'sin especialidad'}) envió su matrícula ${mat}. Revisala en el panel de administración dentro de las 12 horas.`;
-    for (const a of admins) {
-      await this.db.query(
-        `INSERT INTO inbox_notifications (recipient_type, recipient_id, title, body, category, data)
-         VALUES ('doctor', $1, $2, $3, 'verificacion', '{"link":"/portal"}')`, [a.id, titulo, cuerpo]);
-      if (a.email) {
-        await this.email.send({ to: a.email, subject: titulo,
-          html: `<p>${cuerpo.replace(/</g, '&lt;')}</p><p><a href="https://tusrecetasmed.com/portal">Abrir el panel</a></p>` });
-      }
-    }
+    void admins;
+    this.avisos.avisar('matricula', titulo, cuerpo);
   }
 
   // ─── Panel del administrador de la plataforma ──────────────

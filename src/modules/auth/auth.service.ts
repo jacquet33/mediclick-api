@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { AvisosAdminService } from '../../common/avisos-admin.service';
 import * as bcrypt from 'bcrypt';
 import { DatabaseService } from '../../database/database.service';
 import { EmailService } from '../email/email.service';
@@ -78,6 +79,7 @@ export class AuthService {
     private jwt: JwtService,
     private config: ConfigService,
     private emailService: EmailService,
+    private avisos: AvisosAdminService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -225,7 +227,10 @@ export class AuthService {
     // La matrícula no identifica a una persona (las MP se repiten entre provincias): solo se valida el email.
     // El DNI se controla en la verificación profesional.
     const exists = await this.db.queryOne('SELECT id FROM doctors WHERE lower(email) = $1', [dto.email.toLowerCase()]);
-    if (exists) throw new ConflictException('Ya existe una cuenta con ese email. Ingresá con tu contraseña o recuperala.');
+    if (exists) {
+      this.avisos.avisar('registro', 'Intento de registro con un email que ya existe', `${dto.firstName} ${dto.lastName} (${dto.email.toLowerCase()}) intentó crear una cuenta, pero ese email ya está registrado.`, { mail: false });
+      throw new ConflictException('Ya existe una cuenta con ese email. Ingresá con tu contraseña o recuperala.');
+    }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
@@ -283,6 +288,8 @@ export class AuthService {
       this.logger.log(`Onboarding completo para ${doctor.email}: org=${orgId}, slug=${slug}`);
       return doctor;
     });
+    this.avisos.avisar('registro', `Nuevo médico: ${dto.firstName} ${dto.lastName}`,
+      `${dto.firstName} ${dto.lastName} se registró con ${dto.email.toLowerCase()}${dto.specialty ? ` (${dto.specialty})` : ''}${dto.phone ? ` · Tel. ${dto.phone}` : ''}. Empieza la prueba de 7 días.`);
 
     // Enviar email de bienvenida (fire-and-forget, no bloquea el registro)
     this.emailService.sendWelcome(

@@ -1,6 +1,7 @@
 import { PlataformaService } from './modules/plataforma/plataforma.service';
 import { PlataformaController } from './modules/plataforma/plataforma.controller';
 import { QueueService } from './common/queue.service';
+import { AvisosAdminService } from './common/avisos-admin.service';
 import { SeguimientoService } from './modules/seguimiento/seguimiento.service';
 import { CobrosService } from './modules/cobros/cobros.service';
 import { ArcaService } from './modules/facturacion/arca.service';
@@ -240,6 +241,7 @@ class HealthController {
     { provide: APP_GUARD, useClass: AuthGuard },
     RedisService,
     QueueService,
+    AvisosAdminService,
     SeguimientoService,
     CobrosService,
     ArcaService,

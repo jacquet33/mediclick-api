@@ -4,6 +4,7 @@ import * as QRCode from 'qrcode';
 import { DatabaseService } from '../../database/database.service';
 import { EmailService } from '../email/email.service';
 import { ArcaService } from './arca.service';
+import { AvisosAdminService } from '../../common/avisos-admin.service';
 import { PLANES } from '../subscriptions/planes.service';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -26,7 +27,7 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Facturas');
   private timer?: NodeJS.Timeout;
 
-  constructor(private db: DatabaseService, private arca: ArcaService, private email: EmailService, private config: ConfigService) {}
+  constructor(private db: DatabaseService, private arca: ArcaService, private email: EmailService, private config: ConfigService, private avisos: AvisosAdminService) {}
 
   onModuleInit() {
     const t = () => this.db.conBloqueo('tarea:facturas-arca', () => this.procesar()).catch((e) => this.logger.error(e.message));
@@ -70,11 +71,15 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
     } else if (String(p.dni || '').replace(/\D/g, '').length >= 7) {
       docTipo = 96; docNro = String(p.dni).replace(/\D/g, '');
     }
-    await this.db.query(
+    const nueva = await this.db.queryOne(
       `INSERT INTO facturas_plataforma (doctor_id, mp_payment_id, concepto, importe, fecha_pago, periodo_desde, periodo_hasta,
                                         receptor_doc_tipo, receptor_doc_nro, receptor_nombre, receptor_cond_iva)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (mp_payment_id) DO NOTHING`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (mp_payment_id) DO NOTHING RETURNING id`,
       [p.doctor_id, mpPaymentId, `Suscripción mensual TusRecetasMed - Plan ${plan}`, p.amount, desde, desde, hasta, docTipo, docNro, nombre, cond]);
+    if (nueva) {
+      const monto = '$' + Number(p.amount).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+      this.avisos.avisar('pago', `Pago recibido: ${p.nombre} · ${monto}`, `${p.nombre} pagó el plan ${plan} por ${monto} con Mercado Pago.`);
+    }
     setImmediate(() => this.db.conBloqueo('tarea:facturas-arca', () => this.procesar()).catch(() => {}));
   }
 
@@ -101,11 +106,15 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
           [f.id, this.arca.puntoVenta, r.numero, r.cae, vto, fechaCbte]);
         n++;
         this.logger.log(`Factura C ${this.arca.puntoVenta}-${r.numero} emitida`);
+        this.avisos.avisar('factura', `Factura C ${String(this.arca.puntoVenta).padStart(5, '0')}-${String(r.numero).padStart(8, '0')} emitida`,
+          `${f.receptor_nombre} · $${Number(f.importe).toLocaleString('es-AR', { maximumFractionDigits: 2 })} · CAE ${r.cae}`, { mail: false });
         await this.enviar(f.id).catch((e) => this.logger.warn(`No se pudo mandar la factura por mail: ${e.message}`));
       } catch (e: any) {
         await this.db.query(`UPDATE facturas_plataforma SET estado = 'error', intentos = intentos + 1, ultimo_error = $2, updated_at = now() WHERE id = $1`,
           [f.id, String(e?.message || e).slice(0, 500)]);
         this.logger.warn(`Factura pendiente (${f.id.slice(0, 8)}): ${String(e?.message).slice(0, 200)}`);
+        if (f.intentos === 0 || f.intentos === 10) this.avisos.avisar('factura_error', `No se pudo emitir una factura (${f.receptor_nombre})`,
+          `ARCA respondió: ${String(e?.message).slice(0, 300)}. Se reintenta sola; también podés reintentar desde Mi plan.`);
         if (/ticket|certificado|HTTP 5|fetch failed|timeout/i.test(String(e?.message))) break;
       }
     }

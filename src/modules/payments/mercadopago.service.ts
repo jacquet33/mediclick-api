@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FacturasService } from '../facturacion/facturas.service';
+import { AvisosAdminService } from '../../common/avisos-admin.service';
 import { DatabaseService } from '../../database/database.service';
 
 /**
@@ -45,6 +46,7 @@ export class MercadoPagoService {
     private db: DatabaseService,
     private config: ConfigService,
     private facturas: FacturasService,
+    private avisos: AvisosAdminService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -311,6 +313,8 @@ export class MercadoPagoService {
           [sub.id],
         );
         this.logger.warn(`MP payment rejected for doctor ${doctorId}`);
+        const d = await this.db.queryOne<any>(`SELECT first_name || ' ' || last_name AS n, email FROM doctors WHERE id = $1`, [doctorId]).catch(() => null);
+        this.avisos.avisar('pago_rechazado', `Pago rechazado: ${d?.n || 'un médico'}`, `Mercado Pago rechazó el pago del plan de ${d?.n || doctorId} (${d?.email || ''}). La suscripción queda en reintento.`);
       }
     } catch (err) {
       this.logger.error(`MP payment notification error for ${paymentId}`, err);
@@ -454,6 +458,9 @@ export class MercadoPagoService {
     }
 
     const accessToken = this.getAccessToken();
+
+    const quien = await this.db.queryOne<any>(`SELECT first_name || ' ' || last_name AS n, email FROM doctors WHERE id = $1`, [doctorId]).catch(() => null);
+    this.avisos.avisar('baja', `Baja de suscripción: ${quien?.n || 'un médico'}`, `${quien?.n || doctorId} (${quien?.email || ''}) canceló su plan de Mercado Pago.`);
 
     // Cancelar en MP
     try {

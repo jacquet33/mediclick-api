@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException, Logger, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { AvisosAdminService } from '../../common/avisos-admin.service';
 import * as crypto from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { AuthService } from './auth.service';
@@ -48,6 +49,7 @@ export class OAuthService {
     private jwt: JwtService,
     private config: ConfigService,
     private auth: AuthService,
+    private avisos: AvisosAdminService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -245,6 +247,8 @@ export class OAuthService {
       );
       if (doctor && !doctor.is_active) throw new UnauthorizedException('Esta cuenta está dada de baja. Escribinos a support@tusrecetasmed.com.');
       if (!doctor && soloExistente) {
+        this.avisos.avisar('intento_app', 'Intento de ingreso a la app sin cuenta',
+          `${`${profile.firstName || ''} ${profile.lastName || ''}`.trim() || 'Alguien'} (${profile.email}) intentó entrar a la app con ${profile.provider === 'apple' ? 'Apple' : 'Google'} y no tiene cuenta. Le indicamos crearla en tusrecetasmed.com.`);
         throw new NotFoundException('No encontramos una cuenta con ese email. Creala en tusrecetasmed.com y después ingresá en la app.');
       }
 
@@ -294,6 +298,8 @@ export class OAuthService {
         });
 
         doctorId = result.doctorId;
+        this.avisos.avisar('registro', `Nuevo médico: ${`${profile.firstName || ''} ${profile.lastName || ''}`.trim() || profile.email}`,
+          `Se registró con ${profile.provider === 'apple' ? 'Apple' : 'Google'} usando ${profile.email}. Empieza la prueba de 7 días.`);
       }
 
       // Crear registro OAuth
