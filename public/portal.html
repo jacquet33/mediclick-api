@@ -2159,9 +2159,9 @@ async function loadConfig(){
 // MI PLAN
 // ═══════════════════════════════════════════════════════════
 const PLAN_INCLUYE={
-  profesional:['1 médico o consultorio + secretaria','<b>Recetas electrónicas ilimitadas</b>, con firma y QR','Turnos online, agenda e historia clínica','<b>1.000 avisos automáticos por WhatsApp al mes</b> (≈500 turnos)','Resumen del paciente, dictado e indicaciones listas para enviar','Estudios y documentos compartidos con el paciente','Sala de espera y lista de espera'],
-  consultorio:['<b>Hasta 5 profesionales</b> + secretarías','<b>3.000 avisos automáticos por WhatsApp al mes</b> para todo el equipo','Todo lo de Profesional, para cada médico','Agenda de todo el equipo y permisos','Facturación y obras sociales','Soporte prioritario'],
-  clinica:['Profesionales y secretarías según tu clínica','<b>Avisos automáticos por WhatsApp ilimitados</b>','Todo lo de Consultorio','Reportes del equipo y de ausentismo','Alta y migración asistida de pacientes','Soporte prioritario por WhatsApp','Precio a convenir según el tamaño y las integraciones'],
+  profesional:['1 médico con todo incluido + secretaria','<b>Recetas electrónicas ilimitadas</b>, con firma y QR','Turnos online, agenda e historia clínica','<b>1.000 avisos automáticos por WhatsApp al mes</b> (≈500 turnos)','Resumen del paciente, dictado e indicaciones listas para enviar','Estudios y documentos compartidos con el paciente','Sala de espera y lista de espera'],
+  consultorio:['<b>Hasta 3 médicos</b> + secretarías','<b>3.000 avisos automáticos por WhatsApp al mes</b> para todo el equipo','Todo lo de Profesional, para cada médico','Agenda de todo el equipo y permisos','Facturación y obras sociales','Soporte prioritario'],
+  clinica:['<b>Hasta 10 profesionales</b> + secretarías','<b>Avisos automáticos por WhatsApp ilimitados</b>','Todo lo de Consultorio','Reportes del equipo y de ausentismo','Alta y migración asistida de pacientes','Soporte prioritario por WhatsApp','¿Más de 10 profesionales? Escribinos'],
 };
 const pesos=n=>'$'+Number(n).toLocaleString('es-AR');
 const fechaAr=d=>{try{return new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'})}catch{return d}};
@@ -2185,7 +2185,7 @@ async function loadPlan(){
       :`<button class="btn btn-sm btn-primary" onclick="mejorarPlan('${id}',this)">${p.origen==='pago'?'Pasarme a '+pl.nombre:'Suscribirme'}</button>${id==='clinica'?' '+hablemos:''}`;
     return `<div class="card" style="margin:0;${actual?'border:2px solid var(--primary)':''}">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${pl.nombre}</b>${actual?'<span class="badge">Tu plan</span>':''}</div>
-      <div style="font-size:24px;font-weight:800;margin:6px 0">${id==='clinica'?'<small style="font-size:12px;font-weight:500">desde </small>':''}${pesos(pl.precio)}<small style="font-size:12px;font-weight:500"> /mes</small></div>
+      <div style="font-size:24px;font-weight:800;margin:6px 0">${pesos(pl.precio)}<small style="font-size:12px;font-weight:500"> /mes</small></div>
       <ul style="font-size:13px;padding-left:18px;margin:0 0 12px">${PLAN_INCLUYE[id].map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>${boton}</div>`};
   main.innerHTML=`<div class="topbar"><h1>Mi plan</h1><div class="badge">${esc(p.nombre)}</div></div>
     <div class="card">

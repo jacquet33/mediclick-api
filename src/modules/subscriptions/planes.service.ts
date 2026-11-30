@@ -11,9 +11,9 @@ export type PlanId = 'gratis' | 'profesional' | 'consultorio' | 'clinica';
 export const PLANES: Record<PlanId, { nombre: string; precio: number; waAutoMes: number; profesionales: number; mpPlan?: string }> = {
   // 'gratis' = prueba vencida sin plan pago: se consulta todo, pero no se emiten recetas ni avisos automáticos
   gratis: { nombre: 'Sin plan', precio: 0, waAutoMes: 0, profesionales: 1 },
-  profesional: { nombre: 'Profesional', precio: 13000, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
-  consultorio: { nombre: 'Consultorio', precio: 18000, waAutoMes: 3000, profesionales: 5, mpPlan: 'centro' },
-  clinica: { nombre: 'Clínica', precio: 40000, waAutoMes: -1, profesionales: -1, mpPlan: 'clinica' },
+  profesional: { nombre: 'Profesional', precio: 12999, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
+  consultorio: { nombre: 'Consultorio', precio: 21000, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
+  clinica: { nombre: 'Clínica', precio: 60000, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
 };
 const PLAN_POR_PRODUCTO: Record<string, PlanId> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica' };
 const COMPARTIDOS = ['centro', 'centro10', 'clinica'];
