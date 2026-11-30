@@ -1247,6 +1247,7 @@ function accionesTurno(a){
     case 'checked_in': return b('in_progress','▶ Atender','btn-ok')+hc(a)+b('completed','Finalizar','btn-soft');
     case 'in_progress': return hc(a)+b('completed','✓ Finalizar','btn-ok');
     case 'cancelled': case 'no_show': return b('confirmed','Reactivar','btn-soft');
+    case 'completed': return a.patient_id&&window.abrirCobro?`<button class="btn btn-sm btn-soft" onclick="abrirCobro({appointmentId:'${a.id}'})">💵 Comprobante</button>`:'';
     default: return '';
   }
 }
@@ -2033,7 +2034,9 @@ async function loadFacturacion(){
     const statusColors={draft:'text-muted',audited:'warning',submitted:'primary',accepted:'success',rejected:'danger',paid:'success'};
 
     main.innerHTML=`
-      <div class="topbar"><h1>Facturación</h1><div class="badge">${batches.length} lotes</div></div>
+      <div class="topbar"><h1>Facturación</h1><button class="btn btn-sm btn-primary" onclick="abrirCobroPaciente()">💵 Nuevo comprobante</button></div>
+      <div id="cobrosBox"><div class="card"><div class="spinner" style="margin:10px auto"></div></div></div>
+      <h3 style="margin:22px 0 10px;font-size:15px">Lotes para obras sociales</h3>
       <div class="stats">
         <div class="stat-card primary"><div class="stat-value">${batches.length}</div><div class="stat-label">Lotes totales</div></div>
         <div class="stat-card success"><div class="stat-value">${batches.filter(b=>b.status==='paid').length}</div><div class="stat-label">Cobrados</div></div>
@@ -2058,6 +2061,7 @@ async function loadFacturacion(){
           </tr>`).join('')}
         </table></div>`:'<p class="muted center" style="padding:30px">No hay lotes creados aún. Los lotes se generan automáticamente a partir de turnos facturables.</p>'}
       </div>`;
+    if(window.renderCobros) renderCobros('cobrosBox');
   }catch(e){main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
 }
 
@@ -2913,6 +2917,7 @@ if(token&&userData) initApp();
 </script>
 <script src="/js/clinica.js"></script>
 <script src="/js/seguimiento.js"></script>
+<script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>
 </body>
 </html>

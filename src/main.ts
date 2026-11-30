@@ -2,6 +2,8 @@ import { PlataformaService } from './modules/plataforma/plataforma.service';
 import { PlataformaController } from './modules/plataforma/plataforma.controller';
 import { QueueService } from './common/queue.service';
 import { SeguimientoService } from './modules/seguimiento/seguimiento.service';
+import { CobrosService } from './modules/cobros/cobros.service';
+import { CobrosController } from './modules/cobros/cobros.controller';
 import { SeguimientoController, SeguimientoPublicoController } from './modules/seguimiento/seguimiento.controller';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -179,6 +181,7 @@ class HealthController {
     WhatsappWebhookController,
     PlataformaController,
     SeguimientoController, SeguimientoPublicoController,
+    CobrosController,
     InboxController,
     WhatsappAccountController,
     PlanesController,
@@ -234,6 +237,7 @@ class HealthController {
     RedisService,
     QueueService,
     SeguimientoService,
+    CobrosService,
     PlataformaService,
     ThrottlerRedisStorage,
     { provide: ThrottlerStorage, useExisting: ThrottlerRedisStorage }, // límites compartidos en Redis
