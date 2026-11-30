@@ -40,6 +40,39 @@ export class SeguimientoController {
     return this.s.revisado(await this.s.medicosVisibles(orgId, u.doctorId, u.userType), id);
   }
 
+  @Get('paciente/:id')
+  async paciente(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.s.paciente(orgId, await this.s.medicosVisibles(orgId, u.doctorId, u.userType), id);
+  }
+
+  @Post('consulta/:id/seguimiento-ahora')
+  async ahora(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.s.seguimientoAhora(await this.s.medicosVisibles(orgId, u.doctorId, u.userType), id);
+  }
+
+  @Get('recordatorios')
+  async recordatorios(@OrgId() orgId: string, @CurrentUser() u: AuthUser) {
+    return this.s.recordatorios(await this.s.medicosVisibles(orgId, u.doctorId, u.userType));
+  }
+
+  /** POST /seguimiento/recordatorios { patientId, enDias | fecha, nota, soloSiNoVuelve } */
+  @Post('recordatorios')
+  async crearRecordatorio(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Body() b: any) {
+    const medicos = await this.s.medicosVisibles(orgId, u.doctorId, u.userType);
+    const doctorId = u.userType === 'doctor' ? u.doctorId : (b?.doctorId && medicos.includes(b.doctorId) ? b.doctorId : medicos[0]);
+    return this.s.crearRecordatorio(orgId, u.doctorId, doctorId, b || {});
+  }
+
+  @Post('recordatorios/:id/hecho')
+  async hecho(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.s.cambiarRecordatorio(await this.s.medicosVisibles(orgId, u.doctorId, u.userType), id, 'resuelto');
+  }
+
+  @Post('recordatorios/:id/cancelar')
+  async cancelar(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.s.cambiarRecordatorio(await this.s.medicosVisibles(orgId, u.doctorId, u.userType), id, 'cancelado');
+  }
+
   @Get('admin')
   admin(@CurrentUser() u: AuthUser) { return this.s.metricasAdmin(u.doctorId); }
 }

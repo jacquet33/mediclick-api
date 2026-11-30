@@ -38,6 +38,7 @@
       <div class="field"><label>Próximo control</label>
         <div class="chips" id="csChips" style="margin-bottom:8px">${CONTROLES.map(([v, t]) => `<button type="button" class="chip ${chipActivo(v) ? 'active' : ''}" data-v="${v}">${t}</button>`).join('')}</div>
         <input type="date" id="csFecha" value="${e(control)}" min="${masDias(1)}"></div>
+      <div class="field"><label>Avisarme si no vuelve</label><select id="csRec"><option value="">No</option><option value="30">Si en 1 mes no volvió ni escribió</option><option value="60">Si en 2 meses no volvió</option><option value="90">Si en 3 meses no volvió</option><option value="180">Si en 6 meses no volvió</option></select></div>
       <div id="csWa" style="border:1.5px solid #DCE6DA;border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:#FAFCF9"></div>
       <p id="csErr" class="error" style="min-height:0;margin-bottom:8px"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -77,7 +78,7 @@
       const body = {
         loQueVimos: $('csVimos').value, indicaciones: $('csInd').value, controlFecha: $('csFecha').value || null,
         enviar: !yaEnviado && enviarResumen && puedeEnviar && !!$('csEnviar')?.checked,
-        consentimiento: !!$('csConsent')?.checked, telefono: $('csTel')?.value || undefined,
+        consentimiento: !!$('csConsent')?.checked, telefono: $('csTel')?.value || undefined, recordarEnDias: +$('csRec').value || null,
       };
       if (yaEnviado) body.enviar = false;
       if (body.enviar && !d.consentimiento && !body.consentimiento) { err.textContent = 'Marcá que el paciente aceptó recibirlo por WhatsApp, o desmarcá “Enviar por WhatsApp”.'; return; }
@@ -107,12 +108,14 @@
   // ─── Dashboard: respuestas que piden atención + resultados ───
   window.renderSeguimiento = async function (id) {
     const box = $(id); if (!box) return;
-    const [al, m] = await Promise.all([
+    const [al, m, rec] = await Promise.all([
       apiFetch('/api/v1/seguimiento/alertas').catch(() => []),
       apiFetch('/api/v1/seguimiento/metricas?dias=90').catch(() => null),
+      apiFetch('/api/v1/seguimiento/recordatorios').catch(() => []),
     ]);
+    const avisados = rec.filter((r) => r.estado === 'avisado'), pend = rec.filter((r) => r.estado === 'pendiente');
     if (!$(id)) return;
-    if (!al.length && !(m && (m.resumenes || m.controles_avisados))) { box.innerHTML = ''; return; }
+    if (!al.length && !rec.length && !(m && (m.resumenes || m.controles_avisados))) { box.innerHTML = ''; return; }
     const ico = { peor: '🔴', igual: '🟡', otro: '💬' }, txt = { peor: 'Está peor', igual: 'Sigue igual', otro: 'Escribió' };
     box.innerHTML = `<div class="card">
       <div class="card-title" style="justify-content:space-between"><span>🩺 Seguimiento de pacientes</span><span class="muted" style="font-size:12px;font-weight:500">últimos 90 días</span></div>
@@ -124,12 +127,22 @@
             <div class="flex" style="gap:6px;margin-top:8px;flex-wrap:wrap">
               ${a.telefono ? `<a class="btn btn-sm btn-ok" target="_blank" rel="noopener" href="${waLink(a.telefono, '')}">WhatsApp</a>` : ''}
               <button class="btn btn-sm btn-outline" onclick="segRevisado('${a.id}',this)">Ya lo contacté</button></div></div></div>`).join('')}
+      ${avisados.map((r) => `<div class="appt-row" style="align-items:flex-start"><div style="font-size:20px">🔔</div>
+          <div style="flex:1;min-width:0"><b style="cursor:pointer" onclick="abrirPaciente('${r.patient_id}')">${e(r.paciente)}</b>
+            <div class="muted" style="font-size:12px">${e(r.nota || (r.condicion === 'si_no_volvio' ? 'No volvió ni escribió' : 'Recordatorio'))}</div>
+            <div class="flex" style="gap:6px;margin-top:8px;flex-wrap:wrap">${r.telefono ? `<a class="btn btn-sm btn-ok" target="_blank" rel="noopener" href="${waLink(r.telefono, '')}">WhatsApp</a>` : ''}
+              <button class="btn btn-sm btn-outline" onclick="recHecho('${r.id}',this)">Listo</button></div></div></div>`).join('')}
+      ${pend.length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">⏰ ${pend.length} recordatorio(s) programado(s). El próximo: ${e(pend[0].paciente)}, ${fmtDate(String(pend[0].avisar_at).slice(0, 10))}.</p>` : ''}
       ${m ? `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:${al.length ? 12 : 0}px">
         <div style="background:#F1F7F4;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700;color:var(--deep)">${m.volvieron}</div><div class="muted" style="font-size:12px">volvieron a sacar turno con el aviso de control${m.controles_avisados ? ` (de ${m.controles_avisados})` : ''}</div></div>
         <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resumenes}</div><div class="muted" style="font-size:12px">resúmenes enviados · ${m.resumenes_vistos} abiertos</div></div>
         <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.respuestas}<span style="font-size:13px;font-weight:500"> / ${m.seguimientos}</span></div><div class="muted" style="font-size:12px">respondieron “¿cómo seguís?” · ${m.mejor} mejor</div></div>
         <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resenas_pedidas}</div><div class="muted" style="font-size:12px">reseñas pedidas</div></div>
       </div>` : ''}</div>`;
+  };
+  window.recHecho = async function (id, btn) {
+    btn.disabled = true;
+    try { await apiFetch(`/api/v1/seguimiento/recordatorios/${id}/hecho`, { method: 'POST' }); btn.closest('.appt-row').remove(); } catch (x) { btn.disabled = false; alert(x.message); }
   };
   window.segRevisado = async function (id, btn) {
     btn.disabled = true;

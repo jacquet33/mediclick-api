@@ -19,6 +19,7 @@ export interface CierreConsultaDto {
   indicaciones?: string;
   controlFecha?: string | null;   // YYYY-MM-DD
   controlEnDias?: number | null;  // alternativa: "control en 90 días"
+  recordarEnDias?: number | null; // avisarle al médico si en N días el paciente no volvió
   enviar?: boolean;               // mandar el resumen y programar seguimiento/control por WhatsApp
   consentimiento?: boolean;       // el paciente aceptó en el consultorio (si no lo aceptó al reservar)
   telefono?: string;
@@ -190,6 +191,11 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
+    if (dto.recordarEnDias && Number(dto.recordarEnDias) > 0) {
+      await this.crearRecordatorio(orgId, userId, t.doctor_id, { patientId: t.patient_id, appointmentId: apptId, enDias: Number(dto.recordarEnDias), soloSiNoVuelve: true,
+        nota: 'No volvió desde la consulta del ' + this.fechaCorta(t.fecha) + '.' }).catch(() => {});
+    }
+
     // Resumen: se envía ahora (si falla, el proceso lo reintenta)
     let envio: { ok: boolean; error?: string } | null = null;
     if (enviar && !cs.resumen_enviado_at) envio = await this.enviarResumen(cs.id);
@@ -350,8 +356,113 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
                   AND a.status <> 'cancelled'
                 ORDER BY c.id, a.created_at) x
         WHERE cs.id = x.cs_id`);
-    if (n) this.logger.log(`Seguimiento de pacientes: ${n} mensajes enviados`);
+    // 5. Recordatorios del médico que vencieron
+    if (horario?.ok) n += await this.procesarRecordatorios();
+    if (n) this.logger.log(`Seguimiento de pacientes: ${n} mensajes/avisos enviados`);
     return { enviados: n };
+  }
+
+  // ═══════════════════════════ Recordatorios para el médico ═══════════════════════════
+
+  /** "Avisame en un mes si no volvió": se descarta solo si el paciente sacó turno o escribió por WhatsApp */
+  private async procesarRecordatorios() {
+    const due = await this.db.queryMany<any>(
+      `SELECT r.*, p.first_name || ' ' || p.last_name AS paciente, p.phone
+         FROM recordatorios_medico r JOIN patients p ON p.id = r.patient_id
+        WHERE r.estado = 'pendiente' AND r.avisar_at <= now() LIMIT 100`);
+    let n = 0;
+    for (const r of due) {
+      if (r.condicion === 'si_no_volvio') {
+        const turno = await this.db.queryOne(
+          `SELECT 1 FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+            WHERE a.patient_id = $1 AND od.doctor_id = $2 AND a.created_at > $3 AND a.status <> 'cancelled'
+              AND ($4::uuid IS NULL OR a.id <> $4)`, [r.patient_id, r.doctor_id, r.created_at, r.appointment_id]);
+        const tel = String(r.phone || '').replace(/\D/g, '').slice(-10);
+        const escribio = !turno && tel.length >= 8 ? await this.db.queryOne(
+          `SELECT 1 FROM whatsapp_events WHERE kind = 'message' AND created_at > $1
+              AND right(regexp_replace(COALESCE(from_phone, ''), '\\D', '', 'g'), 10) = $2 LIMIT 1`, [r.created_at, tel]) : null;
+        if (turno || escribio) {
+          await this.db.query(`UPDATE recordatorios_medico SET estado = 'resuelto', resuelto_motivo = $2 WHERE id = $1`,
+            [r.id, turno ? 'volvio_turno' : 'escribio']);
+          continue;
+        }
+      }
+      const titulo = r.condicion === 'si_no_volvio' ? `🔔 ${r.paciente} no volvió` : `🔔 Recordatorio: ${r.paciente}`;
+      const cuerpo = r.nota ? String(r.nota).slice(0, 160) : (r.condicion === 'si_no_volvio' ? 'No sacó turno ni escribió desde que lo pediste. ¿Le escribís?' : 'Tenías que hacer un seguimiento de este paciente.');
+      await this.db.query(`UPDATE recordatorios_medico SET estado = 'avisado', avisado_at = now() WHERE id = $1`, [r.id]);
+      await this.db.query(
+        `INSERT INTO inbox_notifications (recipient_type, recipient_id, title, body, category, data) VALUES ('doctor', $1, $2, $3, 'seguimiento', $4)`,
+        [r.doctor_id, titulo, cuerpo, JSON.stringify({ link: '/portal#seguimiento', patientId: r.patient_id, recordatorioId: r.id })]).catch(() => {});
+      this.push.sendToDoctor(r.doctor_id, { title: titulo, body: cuerpo, data: { type: 'recordatorio', patientId: r.patient_id }, sound: 'default' }).catch(() => {});
+      n++;
+    }
+    return n;
+  }
+
+  async crearRecordatorio(orgId: string, userId: string, doctorId: string, b: { patientId?: string; appointmentId?: string; nota?: string; enDias?: number; fecha?: string; soloSiNoVuelve?: boolean }) {
+    const pac = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [b.patientId, orgId]);
+    if (!pac) throw new NotFoundException('Paciente no encontrado');
+    let avisar: Date;
+    if (b.fecha && /^\d{4}-\d{2}-\d{2}/.test(b.fecha)) avisar = new Date(b.fecha.length === 10 ? `${b.fecha}T10:00:00-03:00` : b.fecha);
+    else avisar = new Date(Date.now() + Math.min(Math.max(Number(b.enDias || 30), 1), 730) * 86400_000);
+    if (isNaN(avisar.getTime()) || avisar.getTime() < Date.now() - 60_000) throw new BadRequestException('La fecha del recordatorio tiene que ser futura');
+    // A las 10 de la mañana (hora Argentina) del día elegido, si no vino una hora exacta
+    if (!b.fecha || b.fecha.length === 10) avisar = new Date(avisar.toISOString().slice(0, 10) + 'T10:00:00-03:00');
+    const r = await this.db.queryOne(
+      `INSERT INTO recordatorios_medico (organization_id, doctor_id, patient_id, appointment_id, nota, avisar_at, condicion, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, avisar_at, condicion`,
+      [orgId, doctorId, b.patientId, b.appointmentId || null, String(b.nota || '').trim().slice(0, 500) || null, avisar.toISOString(),
+       b.soloSiNoVuelve === false ? 'siempre' : 'si_no_volvio', userId]);
+    return { ok: true, ...r };
+  }
+
+  async recordatorios(doctorIds: string[], patientId?: string) {
+    return this.db.queryMany(
+      `SELECT r.id, r.patient_id, p.first_name || ' ' || p.last_name AS paciente, p.phone AS telefono, r.nota, r.avisar_at, r.condicion,
+              r.estado, r.resuelto_motivo, r.avisado_at, r.created_at
+         FROM recordatorios_medico r JOIN patients p ON p.id = r.patient_id
+        WHERE r.doctor_id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR r.patient_id = $2)
+          AND (r.estado IN ('pendiente','avisado') OR ($2::uuid IS NOT NULL AND r.created_at > now() - interval '1 year'))
+        ORDER BY (r.estado = 'avisado') DESC, r.avisar_at LIMIT 100`, [doctorIds, patientId || null]);
+  }
+
+  async cambiarRecordatorio(doctorIds: string[], id: string, estado: 'resuelto' | 'cancelado') {
+    await this.db.query(
+      `UPDATE recordatorios_medico SET estado = $3, resuelto_motivo = CASE WHEN $3 = 'resuelto' THEN 'hecho' END
+        WHERE id = $1 AND doctor_id = ANY($2::uuid[])`, [id, doctorIds, estado]);
+    return { ok: true };
+  }
+
+  /** Ficha de seguimiento de un paciente: consultas con resumen, respuestas y recordatorios */
+  async paciente(orgId: string, doctorIds: string[], patientId: string) {
+    const p = await this.db.queryOne<any>(
+      `SELECT id, first_name || ' ' || last_name AS nombre, phone, wa_seguimiento_consent_at, wa_seguimiento_consent_origen
+         FROM patients WHERE id = $1 AND organization_id = $2`, [patientId, orgId]);
+    if (!p) throw new NotFoundException('Paciente no encontrado');
+    const consultas = await this.db.queryMany(
+      `SELECT cs.id, cs.appointment_id, to_char(a.date,'YYYY-MM-DD') AS fecha, cs.lo_que_vimos, cs.indicaciones,
+              to_char(cs.control_fecha,'YYYY-MM-DD') AS control_fecha, cs.resumen_enviado_at, cs.resumen_error, cs.visto_at,
+              cs.seguimiento_at, cs.seguimiento_enviado_at, cs.seguimiento_respuesta, cs.seguimiento_comentario, cs.seguimiento_respondido_at,
+              cs.control_aviso_at, cs.control_avisado_at, cs.control_omitido, cs.control_reservado_at
+         FROM consulta_seguimientos cs JOIN appointments a ON a.id = cs.appointment_id
+        WHERE cs.patient_id = $1 AND cs.doctor_id = ANY($2::uuid[])
+        ORDER BY a.date DESC LIMIT 30`, [patientId, doctorIds]);
+    return {
+      paciente: p.nombre, telefono: p.phone, consentimiento: !!p.wa_seguimiento_consent_at, consentimientoOrigen: p.wa_seguimiento_consent_origen,
+      consultas, recordatorios: await this.recordatorios(doctorIds, patientId),
+    };
+  }
+
+  /** Mandar ya el "¿cómo seguís?" de una consulta (en horario se envía en el próximo ciclo) */
+  async seguimientoAhora(doctorIds: string[], id: string) {
+    const r = await this.db.queryOne(
+      `UPDATE consulta_seguimientos SET seguimiento_at = now(), seguimiento_enviado_at = NULL, seguimiento_respondido_at = NULL,
+              seguimiento_respuesta = NULL, seguimiento_comentario = NULL, seguimiento_error = NULL, seguimiento_revisado_at = NULL, updated_at = now()
+        WHERE id = $1 AND doctor_id = ANY($2::uuid[]) AND telefono IS NOT NULL RETURNING id`, [id, doctorIds]);
+    if (!r) throw new BadRequestException('Esa consulta no tiene WhatsApp del paciente para el seguimiento');
+    const h = await this.db.queryOne<{ ok: boolean }>(`SELECT extract(hour from now() AT TIME ZONE '${TZ}') BETWEEN 9 AND 19 AS ok`);
+    if (h?.ok) setImmediate(() => this.db.conBloqueo('tarea:seguimiento-pacientes', () => this.procesar()).catch(() => {}));
+    return { ok: true, programado: h?.ok ? 'ahora' : 'mañana a partir de las 9' };
   }
 
   // ═══════════════════════════ Respuestas del paciente ═══════════════════════════
