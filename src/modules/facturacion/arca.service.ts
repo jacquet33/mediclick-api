@@ -105,6 +105,18 @@ export class ArcaService {
     return Number(tag(xml, 'CbteNro') || 0);
   }
 
+  /** Puntos de venta habilitados para web services (para configurar ARCA_PTO_VTA) */
+  async puntosVenta(): Promise<{ numero: number; tipo: string; bloqueado: string; baja: string | null }[]> {
+    const t = await this.ticket();
+    const xml = await this.post(this.urlWsfe, 'http://ar.gov.afip.dif.FEV1/FEParamGetPtosVenta',
+      this.sobre(`<ar:FEParamGetPtosVenta>${this.auth(t)}</ar:FEParamGetPtosVenta>`));
+    const err = tag(xml, 'Errors');
+    if (err && !/602|sin resultados/i.test(err)) throw new Error(`ARCA: ${tag(err, 'Msg') || 'error'}`);
+    return [...xml.matchAll(/<PtoVenta>([\s\S]*?)<\/PtoVenta>/g)].map((m) => ({
+      numero: Number(tag(m[1], 'Nro')), tipo: tag(m[1], 'EmisionTipo') || '', bloqueado: tag(m[1], 'Bloqueado') || '', baja: tag(m[1], 'FchBaja'),
+    }));
+  }
+
   /** Pide el CAE de una Factura C (tipo 11) por servicios */
   async facturaC(f: FacturaCRequest): Promise<{ numero: number; cae: string; caeVto: string }> {
     const t = await this.ticket();
