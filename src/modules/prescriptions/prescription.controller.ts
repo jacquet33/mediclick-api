@@ -54,7 +54,7 @@ export class PrescriptionController {
       to,
       subject: `Receta — Dr/a. ${rx.doctor_name}`,
       html: this.emailService.wrapTemplate(`
-        <h2 style="color:#2B241F;margin-bottom:12px;">Tu receta electrónica</h2>
+        <h2 style="color:#1B2A20;margin-bottom:12px;">Tu receta electrónica</h2>
         <p>Hola ${rx.patient_name}, te enviamos la receta indicada por Dr/a. ${rx.doctor_name}.</p>
         <p>Podés presentarla en la farmacia desde el celular o impresa. Código de verificación: <b>${rx.verification_code}</b></p>
         <p><a href="${base}/verificar-receta?code=${rx.verification_code}">Verificar la receta</a></p>

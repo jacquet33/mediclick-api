@@ -199,7 +199,7 @@
     await sleep(900);
     guard(my);
 
-    view('<div class="ap-ok"><svg viewBox="0 0 90 90" fill="none"><circle class="c" cx="45" cy="45" r="38" stroke="#2F6F62" stroke-width="5"/><path class="k" d="M28 46l11 11 23-24" stroke="#2F6F62" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+    view('<div class="ap-ok"><svg viewBox="0 0 90 90" fill="none"><circle class="c" cx="45" cy="45" r="38" stroke="#1F5130" stroke-width="5"/><path class="k" d="M28 46l11 11 23-24" stroke="#1F5130" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       '<h4>¡Turno confirmado!</h4><div class="det"><b>Dra. Laura Méndez · Cardiología</b><span>Martes 17 · 9:30 hs</span><span>Urquiza 450, Colón · OSDE</span></div>' +
       '<div class="wa">' + I.waI + 'Te enviamos la confirmación por WhatsApp</div></div>');
     prog(.9);
@@ -265,12 +265,12 @@
     var n = 25, seed = 7, out = '', k = 0;
     function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
     function finder(x, y) {
-      return '<rect x="' + x + '" y="' + y + '" width="7" height="7" rx="1.2" fill="#16211E"/><rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="5" height="5" rx=".8" fill="#fff"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" rx=".5" fill="#16211E"/>';
+      return '<rect x="' + x + '" y="' + y + '" width="7" height="7" rx="1.2" fill="#1B2A20"/><rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="5" height="5" rx=".8" fill="#fff"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" rx=".5" fill="#1B2A20"/>';
     }
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
       var inF = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
       if (inF || rnd() < .52) continue;
-      out += '<rect class="m" x="' + x + '" y="' + y + '" width="1" height="1" fill="#16211E" style="animation-delay:' + ((k++ % 60) * 12 + (x + y) * 8) + 'ms"/>';
+      out += '<rect class="m" x="' + x + '" y="' + y + '" width="1" height="1" fill="#1B2A20" style="animation-delay:' + ((k++ % 60) * 12 + (x + y) * 8) + 'ms"/>';
     }
     return '<svg class="rx-qr" viewBox="-1 -1 ' + (n + 2) + ' ' + (n + 2) + '" shape-rendering="crispEdges"><rect x="-1" y="-1" width="' + (n + 2) + '" height="' + (n + 2) + '" fill="#fff"/>' +
       finder(0, 0) + finder(n - 7, 0) + finder(0, n - 7) + out + '</svg>';
@@ -307,7 +307,7 @@
     var fr = q('.fr', v);
     await tap(fr, 1400);
     prog(.55);
-    q('.extra', v).innerHTML = '<div class="rx-sig fx-pop"><svg viewBox="0 0 200 50" fill="none"><path d="M6 36c10-20 18-28 22-20s-8 22 2 18 14-26 20-22-4 20 4 18 10-14 18-12 0 12 8 10 14-18 22-14 2 12 10 10 16-10 26-12 18 4 30 2" stroke="#1F4E45" stroke-width="2.4" stroke-linecap="round"/></svg>Firma digital · Dra. Laura Méndez</div>';
+    q('.extra', v).innerHTML = '<div class="rx-sig fx-pop"><svg viewBox="0 0 200 50" fill="none"><path d="M6 36c10-20 18-28 22-20s-8 22 2 18 14-26 20-22-4 20 4 18 10-14 18-12 0 12 8 10 14-18 22-14 2 12 10 10 16-10 26-12 18 4 30 2" stroke="#163D24" stroke-width="2.4" stroke-linecap="round"/></svg>Firma digital · Dra. Laura Méndez</div>';
     await sleep(1400);
     guard(my);
 
@@ -325,7 +325,7 @@
       '<div class="sd-li"><span>Profesional</span><b>Dra. L. Méndez · M.P. 12.345</b></div>' +
       '<div class="sd-li"><span>Paciente</span><b>Martín Gómez</b></div>' +
       '<div class="sd-li"><span>Medicamento</span><b>Amoxicilina 500 mg x 16</b></div>' +
-      '<div class="sd-li"><span>Estado</span><b style="color:#1F7A55">Lista para dispensar</b></div></div>' +
+      '<div class="sd-li"><span>Estado</span><b style="color:#3C763D">Lista para dispensar</b></div></div>' +
       '<div class="sd-foot">' + I.info + '<span>Firma verificada y sin uso previo: no se puede dispensar dos veces.</span></div></div>');
     prog(1);
     await sleep(3200);

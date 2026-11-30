@@ -54,7 +54,7 @@
   function pedirCredenciales({ titulo, conArchivo, recordar }) {
     return new Promise((ok) => {
       const fondo = document.createElement('div');
-      fondo.style.cssText = 'position:fixed;inset:0;background:rgba(43,36,31,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px';
+      fondo.style.cssText = 'position:fixed;inset:0;background:rgba(27,42,32,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px';
       fondo.innerHTML = `<div class="card" style="max-width:420px;width:100%;margin:0">
         <div class="card-title">🔐 ${e(titulo)}</div>
         ${conArchivo ? `<div class="field"><label>Certificado (.p12 / .pfx)</label><input type="file" id="fdArch" accept=".p12,.pfx,application/x-pkcs12"></div>` : '<p class="muted" style="margin-bottom:10px">Se usa el certificado guardado en este navegador.</p>'}

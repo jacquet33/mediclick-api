@@ -138,7 +138,7 @@ export class EmailService {
       to: email,
       subject: '¡Bienvenido a TusRecetasMed!',
       html: this.wrapTemplate(`
-        <h2 style="color:#2B241F;margin-bottom:16px;">¡Hola Dr/a. ${name}!</h2>
+        <h2 style="color:#1B2A20;margin-bottom:16px;">¡Hola Dr/a. ${name}!</h2>
         <p>Tu cuenta de TusRecetasMed fue creada exitosamente.</p>
         <p>Ya tenés todo listo para empezar:</p>
         <ul style="padding-left:20px;">
@@ -148,7 +148,7 @@ export class EmailService {
         </ul>
         <p style="margin-top:24px;">
           <a href="https://tusrecetasmed.com/para-medicos"
-             style="background:#9A6B3F;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;">
+             style="background:#1F5130;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;">
             Ver mi panel
           </a>
         </p>
@@ -172,10 +172,10 @@ export class EmailService {
       to: patientEmail,
       subject: `Turno confirmado — Dr/a. ${doctorName}`,
       html: this.wrapTemplate(`
-        <h2 style="color:#2B241F;margin-bottom:16px;">Turno confirmado</h2>
+        <h2 style="color:#1B2A20;margin-bottom:16px;">Turno confirmado</h2>
         <p>Hola ${patientName},</p>
         <p>Tu turno fue confirmado:</p>
-        <div style="background:#F7F2EA;border-radius:12px;padding:20px;margin:16px 0;">
+        <div style="background:#F5F8F4;border-radius:12px;padding:20px;margin:16px 0;">
           <p style="margin:4px 0;"><strong>Doctor/a:</strong> ${doctorName}</p>
           <p style="margin:4px 0;"><strong>Fecha:</strong> ${date}</p>
           <p style="margin:4px 0;"><strong>Hora:</strong> ${time}</p>
@@ -200,10 +200,10 @@ export class EmailService {
       to: patientEmail,
       subject: `Recordatorio: turno mañana con Dr/a. ${doctorName}`,
       html: this.wrapTemplate(`
-        <h2 style="color:#2B241F;margin-bottom:16px;">Recordatorio de turno</h2>
+        <h2 style="color:#1B2A20;margin-bottom:16px;">Recordatorio de turno</h2>
         <p>Hola ${patientName},</p>
         <p>Te recordamos que tenés turno mañana:</p>
-        <div style="background:#F7F2EA;border-radius:12px;padding:20px;margin:16px 0;">
+        <div style="background:#F5F8F4;border-radius:12px;padding:20px;margin:16px 0;">
           <p style="margin:4px 0;"><strong>Doctor/a:</strong> ${doctorName}</p>
           <p style="margin:4px 0;"><strong>Fecha:</strong> ${date}</p>
           <p style="margin:4px 0;"><strong>Hora:</strong> ${time}</p>
@@ -223,10 +223,10 @@ export class EmailService {
       to: email,
       subject: `Pago confirmado — TusRecetasMed ${plan}`,
       html: this.wrapTemplate(`
-        <h2 style="color:#2B241F;margin-bottom:16px;">¡Pago confirmado!</h2>
+        <h2 style="color:#1B2A20;margin-bottom:16px;">¡Pago confirmado!</h2>
         <p>Hola Dr/a. ${name},</p>
         <p>Tu pago fue procesado exitosamente:</p>
-        <div style="background:#F7F2EA;border-radius:12px;padding:20px;margin:16px 0;">
+        <div style="background:#F5F8F4;border-radius:12px;padding:20px;margin:16px 0;">
           <p style="margin:4px 0;"><strong>Plan:</strong> TusRecetasMed ${plan}</p>
           <p style="margin:4px 0;"><strong>Monto:</strong> ${amount}</p>
           <p style="margin:4px 0;"><strong>Estado:</strong> ✅ Aprobado</p>
@@ -249,8 +249,8 @@ export class EmailService {
   <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:white;border-radius:12px;overflow:hidden;margin-top:20px;">
     <!-- Header -->
     <tr>
-      <td style="background:#2B241F;padding:24px 32px;">
-        <h1 style="color:#9A6B3F;margin:0;font-size:24px;font-weight:700;">TusRecetasMed</h1>
+      <td style="background:#1B2A20;padding:24px 32px;">
+        <h1 style="color:#1F5130;margin:0;font-size:24px;font-weight:700;">TusRecetasMed</h1>
       </td>
     </tr>
     <!-- Content -->
@@ -261,11 +261,11 @@ export class EmailService {
     </tr>
     <!-- Footer -->
     <tr>
-      <td style="background:#F7F2EA;padding:16px 32px;text-align:center;">
+      <td style="background:#F5F8F4;padding:16px 32px;text-align:center;">
         <p style="margin:0;color:#999;font-size:12px;">
           © ${new Date().getFullYear()} TusRecetasMed ·
-          <a href="https://tusrecetasmed.com/privacidad" style="color:#9A6B3F;">Privacidad</a> ·
-          <a href="https://tusrecetasmed.com/terminos" style="color:#9A6B3F;">Términos</a>
+          <a href="https://tusrecetasmed.com/privacidad" style="color:#1F5130;">Privacidad</a> ·
+          <a href="https://tusrecetasmed.com/terminos" style="color:#1F5130;">Términos</a>
         </p>
       </td>
     </tr>

@@ -6,20 +6,20 @@
 <title>Farmacias · TusRecetasMed</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F5F1EA;--surface:#FFFDF9;--line:#ECE5D9;--text:#2B241F;--soft:#7A6E62;--muted:#A99D90;--primary:#9A6B3F;--cyan:#C08A55;--deep:#6F4A2A;--ok:#0f6e56;--okbg:#e0f7ed;--bad:#993535;--badbg:#fce8e8;--warn:#85500b;--warnbg:#fff3d9}
+:root{--bg:#F5F8F4;--surface:#FAFCF9;--line:#DCE6DA;--text:#1B2A20;--soft:#4D5E51;--muted:#8A988C;--primary:#1F5130;--cyan:#7FB685;--deep:#163D24;--ok:#3C763D;--okbg:#DFF0D8;--bad:#993535;--badbg:#fce8e8;--warn:#85500b;--warnbg:#fff3d9}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased}
 .wrap{max-width:860px;margin:0 auto;padding:24px 16px 60px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
 .brand{font-weight:700;font-size:18px}.brand span{font-weight:500;color:var(--soft);font-size:13px}
-.card{background:var(--surface);border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(154,107,63,.08);border:1px solid rgba(210,168,119,.12);margin-bottom:14px}
+.card{background:var(--surface);border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(31,81,48,.08);border:1px solid rgba(168,209,172,.12);margin-bottom:14px}
 h2{font-size:15px;margin-bottom:12px}
 label{display:block;font-size:11px;font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
 input,textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:14px;background:#fff;color:var(--text)}
 input:focus{outline:none;border-color:var(--cyan)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .btn{border:none;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--cyan),var(--primary));color:#fff}
-.btn.sec{background:#F5ECE1;color:var(--deep)}.btn.sm{padding:8px 12px;font-size:12px}
+.btn.sec{background:#DFF0D8;color:var(--deep)}.btn.sm{padding:8px 12px;font-size:12px}
 .btn:disabled{opacity:.5;cursor:default}
 .muted{color:var(--muted);font-size:13px}
 .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
@@ -31,11 +31,11 @@ input:focus{outline:none;border-color:var(--cyan)}
 .hidden{display:none!important}
 .err{color:var(--bad);font-size:13px;margin-top:8px}
 video{width:100%;max-height:280px;border-radius:12px;background:#000;margin-top:10px}
-code{background:#F5ECE1;padding:2px 6px;border-radius:6px;font-size:12px}
+code{background:#DFF0D8;padding:2px 6px;border-radius:6px;font-size:12px}
 </style>
 <script src="/js/captcha.js"></script>
 <link rel="icon" type="image/svg+xml" href="/img/logo.svg">
-<meta name="theme-color" content="#7F8F5E">
+<meta name="theme-color" content="#7FB685">
 </head>
 <body>
 <div class="wrap">
@@ -73,7 +73,7 @@ code{background:#F5ECE1;padding:2px 6px;border-radius:6px;font-size:12px}
   <div class="card hidden" id="cardClaveNueva">
     <h2>✅ Farmacia registrada</h2>
     <p>Esta es tu clave. <b>Guardala ahora: se muestra una sola vez.</b></p>
-    <p id="claveNueva" style="font-family:monospace;font-size:15px;background:#F5ECE1;padding:12px;border-radius:10px;margin:10px 0;word-break:break-all;user-select:all"></p>
+    <p id="claveNueva" style="font-family:monospace;font-size:15px;background:#DFF0D8;padding:12px;border-radius:10px;margin:10px 0;word-break:break-all;user-select:all"></p>
     <button class="btn" id="btnUsarClave">Empezar a dispensar</button>
   </div>
 

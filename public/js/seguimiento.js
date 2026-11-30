@@ -38,7 +38,7 @@
       <div class="field"><label>Próximo control</label>
         <div class="chips" id="csChips" style="margin-bottom:8px">${CONTROLES.map(([v, t]) => `<button type="button" class="chip ${chipActivo(v) ? 'active' : ''}" data-v="${v}">${t}</button>`).join('')}</div>
         <input type="date" id="csFecha" value="${e(control)}" min="${masDias(1)}"></div>
-      <div id="csWa" style="border:1.5px solid #E3EAE6;border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:#FBFDFC"></div>
+      <div id="csWa" style="border:1.5px solid #DCE6DA;border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:#FAFCF9"></div>
       <p id="csErr" class="error" style="min-height:0;margin-bottom:8px"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-outline" id="csSolo" style="flex:1">Solo finalizar</button>
@@ -126,9 +126,9 @@
               <button class="btn btn-sm btn-outline" onclick="segRevisado('${a.id}',this)">Ya lo contacté</button></div></div></div>`).join('')}
       ${m ? `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:${al.length ? 12 : 0}px">
         <div style="background:#F1F7F4;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700;color:var(--deep)">${m.volvieron}</div><div class="muted" style="font-size:12px">volvieron a sacar turno con el aviso de control${m.controles_avisados ? ` (de ${m.controles_avisados})` : ''}</div></div>
-        <div style="background:#F6F3EE;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resumenes}</div><div class="muted" style="font-size:12px">resúmenes enviados · ${m.resumenes_vistos} abiertos</div></div>
-        <div style="background:#F6F3EE;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.respuestas}<span style="font-size:13px;font-weight:500"> / ${m.seguimientos}</span></div><div class="muted" style="font-size:12px">respondieron “¿cómo seguís?” · ${m.mejor} mejor</div></div>
-        <div style="background:#F6F3EE;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resenas_pedidas}</div><div class="muted" style="font-size:12px">reseñas pedidas</div></div>
+        <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resumenes}</div><div class="muted" style="font-size:12px">resúmenes enviados · ${m.resumenes_vistos} abiertos</div></div>
+        <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.respuestas}<span style="font-size:13px;font-weight:500"> / ${m.seguimientos}</span></div><div class="muted" style="font-size:12px">respondieron “¿cómo seguís?” · ${m.mejor} mejor</div></div>
+        <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resenas_pedidas}</div><div class="muted" style="font-size:12px">reseñas pedidas</div></div>
       </div>` : ''}</div>`;
   };
   window.segRevisado = async function (id, btn) {

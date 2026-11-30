@@ -7,7 +7,7 @@
 <meta name="description" content="Agenda, turnos online, historia clínica y recetas electrónicas con firma digital. Todo tu consultorio en un solo lugar.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F5F1EA;--surface:#FFFDF9;--line:#ECE5D9;--text:#2B241F;--soft:#7A6E62;--muted:#A99D90;--primary:#9A6B3F;--cyan:#C08A55;--deep:#6F4A2A;--sage:#3E7468;--ok:#0f6e56;--okbg:#e0f7ed;--warn:#B07A12;--bad:#C0392B}
+:root{--bg:#F5F8F4;--surface:#FAFCF9;--line:#DCE6DA;--text:#1B2A20;--soft:#4D5E51;--muted:#8A988C;--primary:#1F5130;--cyan:#7FB685;--deep:#163D24;--sage:#275D2B;--ok:#3C763D;--okbg:#DFF0D8;--warn:#B07A12;--bad:#C0392B}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
 a{color:var(--primary)}
@@ -20,33 +20,33 @@ a{color:var(--primary)}
 .hero p{font-size:17px;color:var(--soft);line-height:1.55;margin-bottom:22px}
 .feat{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-bottom:24px;font-size:14px}
 .feat div{display:flex;gap:8px;align-items:flex-start}.feat span{font-size:18px;line-height:1}
-.cta{display:inline-block;background:linear-gradient(135deg,var(--cyan),var(--primary));color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:15px 26px;box-shadow:0 10px 26px rgba(154,107,63,.3)}
-.mock{background:var(--surface);border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(111,74,42,.18);border:1px solid rgba(210,168,119,.2)}
+.cta{display:inline-block;background:linear-gradient(135deg,var(--cyan),var(--primary));color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:15px 26px;box-shadow:0 10px 26px rgba(31,81,48,.3)}
+.mock{background:var(--surface);border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(22,61,36,.18);border:1px solid rgba(168,209,172,.2)}
 .mock .r{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;font-size:13px;background:#fff}
 .pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.w{background:#fff3d9;color:#85500b}
 .wiz{max-width:1180px;margin:40px auto 60px;padding:0 20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px}
 .steps{display:flex;align-items:center;margin-bottom:26px}
-.steps .dot{width:38px;height:38px;border-radius:50%;background:#E2D8CB;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.steps .dot{width:38px;height:38px;border-radius:50%;background:#DCE6DA;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
 .steps .dot.on{background:linear-gradient(135deg,var(--cyan),var(--primary))}
-.steps .bar{flex:1;height:3px;background:#E2D8CB;margin:0 8px}.steps .bar.on{background:var(--cyan)}
+.steps .bar{flex:1;height:3px;background:#DCE6DA;margin:0 8px}.steps .bar.on{background:var(--cyan)}
 .lbls{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin:-18px 0 24px}
 h2{font-size:30px;letter-spacing:-.5px;margin-bottom:6px}
 .sub{color:var(--soft);margin-bottom:24px}
-.card{background:var(--surface);border-radius:20px;padding:24px;box-shadow:0 6px 24px rgba(154,107,63,.08);border:1px solid rgba(210,168,119,.14)}
+.card{background:var(--surface);border-radius:20px;padding:24px;box-shadow:0 6px 24px rgba(31,81,48,.08);border:1px solid rgba(168,209,172,.14)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
 .f{margin-bottom:14px}.f.full{grid-column:1/-1}
 label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}label i{color:var(--bad);font-style:normal}
 input,select{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:15px;background:#fff;color:var(--text)}
-input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(192,138,85,.15)}
+input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(127,182,133,.15)}
 .seg{display:inline-flex;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:4px}
 .seg button{border:none;background:none;padding:9px 22px;border-radius:9px;font:inherit;font-weight:600;color:var(--soft);cursor:pointer}
 .seg button.on{background:var(--primary);color:#fff}
 .avatar{display:flex;gap:18px;align-items:center;margin-bottom:20px}
-.av{width:96px;height:96px;border-radius:24px;background:#EFE6DA;display:flex;align-items:center;justify-content:center;font-size:40px;overflow:hidden;flex-shrink:0}
+.av{width:96px;height:96px;border-radius:24px;background:#EDF4EA;display:flex;align-items:center;justify-content:center;font-size:40px;overflow:hidden;flex-shrink:0}
 .av img{width:100%;height:100%;object-fit:cover}
 .btn{border:none;border-radius:12px;padding:13px 22px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;background:linear-gradient(135deg,var(--cyan),var(--primary));color:#fff}
-.btn.sec{background:#F2EADF;color:var(--deep)}.btn:disabled{opacity:.5;cursor:default}
-.drop{border:2px dashed #D9CBB8;border-radius:14px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:var(--soft);font-size:14px;background:#fff;overflow:hidden}
+.btn.sec{background:#EDF4EA;color:var(--deep)}.btn:disabled{opacity:.5;cursor:default}
+.drop{border:2px dashed #C9D8C6;border-radius:14px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:var(--soft);font-size:14px;background:#fff;overflow:hidden}
 .drop img{max-width:100%;max-height:220px}
 .hint{font-size:13px;margin-top:6px}.hint.w{color:var(--warn)}.hint.ok{color:var(--ok)}.hint.e{color:var(--bad)}
 .muted{color:var(--muted);font-size:13px}
@@ -61,26 +61,26 @@ input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 
 .drop img{max-width:100%;max-height:220px;border-radius:10px;display:block;margin:0 auto}
 .store small{display:block;font-size:10px;opacity:.75;font-weight:500}
 .lanz{max-width:760px;margin:8px auto 16px;text-align:center;background:#EEF7F2;border:1px solid #CFE6DA;color:#245A4C;border-radius:12px;padding:10px 14px;font-size:14px}
-.per{display:flex;justify-content:center;gap:4px;margin:0 auto 22px;background:#EFE6DA;border-radius:12px;padding:4px;width:max-content}
-.per button{border:none;background:none;font:inherit;font-weight:700;font-size:14px;padding:8px 16px;border-radius:9px;cursor:pointer;color:#7A6E62}
-.per button.on{background:#fff;color:#2B241F;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.per small{color:#3E7468;font-weight:700}
-.precio{margin:4px 0 14px}.precio b{display:block;font-size:30px;letter-spacing:-.8px;color:#2B241F}.precio span{font-size:12px;color:#7A6E62}
+.per{display:flex;justify-content:center;gap:4px;margin:0 auto 22px;background:#EDF4EA;border-radius:12px;padding:4px;width:max-content}
+.per button{border:none;background:none;font:inherit;font-weight:700;font-size:14px;padding:8px 16px;border-radius:9px;cursor:pointer;color:#4D5E51}
+.per button.on{background:#fff;color:#1B2A20;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.per small{color:#275D2B;font-weight:700}
+.precio{margin:4px 0 14px}.precio b{display:block;font-size:30px;letter-spacing:-.8px;color:#1B2A20}.precio span{font-size:12px;color:#4D5E51}
 .pl{display:flex;flex-direction:column}.pl ul{flex:1}
 .pl-btn{display:block;text-align:center;margin-top:16px;padding:11px;border-radius:12px;border:1.5px solid var(--primary);color:var(--primary);font-weight:700;text-decoration:none}
-.pl-mas{font-size:13px;color:#5B5047;margin-top:12px;padding-top:10px;border-top:1px dashed #E6DDD0}.pl-mas b{color:#2B241F}
+.pl-mas{font-size:13px;color:#4D5E51;margin-top:12px;padding-top:10px;border-top:1px dashed #DCE6DA}.pl-mas b{color:#1B2A20}
 .pl-btn.on{background:var(--primary);color:#fff}
 .planes{max-width:1180px;margin:40px auto 60px;padding:0 20px}
 .planes h2{text-align:center;font-size:30px;margin-bottom:8px}
 .pl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1040px;margin:0 auto}
 .pl{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;position:relative}
-.pl.dest{border:2px solid var(--primary);box-shadow:0 10px 30px rgba(154,107,63,.15)}
-.pl h3{font-size:20px}.pl-p{color:var(--text-soft,#7A6E62);font-size:13px;margin:2px 0 12px}
+.pl.dest{border:2px solid var(--primary);box-shadow:0 10px 30px rgba(31,81,48,.15)}
+.pl h3{font-size:20px}.pl-p{color:var(--text-soft,#4D5E51);font-size:13px;margin:2px 0 12px}
 .pl ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
 .pl li:before{content:'✓ ';color:var(--primary);font-weight:700}
 .pl-tag{position:absolute;top:-11px;right:14px;background:var(--primary);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:3px 10px}
 .pl-cta{display:inline-block;margin-top:14px;font-weight:700;color:var(--primary)}
-.mig{margin-top:20px;background:#FFF8EC;border:1px solid #F1DFC0;border-radius:14px;padding:14px 18px;font-size:14px;line-height:1.5}
+.mig{margin-top:20px;background:#FFF8EC;border:1px solid #DFF0D8;border-radius:14px;padding:14px 18px;font-size:14px;line-height:1.5}
 @media(max-width:900px){.pl-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.pl-grid{grid-template-columns:1fr}}
 @media(max-width:900px){.hero,.wiz{grid-template-columns:1fr}.hero h1{font-size:34px}.side{position:static}.mock{display:none}}
@@ -88,11 +88,11 @@ input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 
 </style>
 <script src="/js/captcha.js"></script>
 <link rel="icon" type="image/svg+xml" href="/img/logo.svg">
-<meta name="theme-color" content="#7F8F5E">
+<meta name="theme-color" content="#7FB685">
 </head>
 <body>
 <div class="top">
-  <div class="logo">TusRecetas<b style="font-style:normal;font-weight:inherit;opacity:1;color:#7F8F5E;-webkit-text-fill-color:#7F8F5E">Med</b></div>
+  <div class="logo">TusRecetas<b style="font-style:normal;font-weight:inherit;opacity:1;color:#7FB685;-webkit-text-fill-color:#7FB685">Med</b></div>
   <a class="ing" href="/portal">Ya tengo cuenta</a>
 </div>
 

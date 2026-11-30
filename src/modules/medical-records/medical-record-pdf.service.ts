@@ -11,12 +11,12 @@ const PDFDocument = require('pdfkit');
 // ═══════════════════════════════════════════════════════════
 
 // Brand palette
-const TINTA = '#2B241F';
-const LAVANDA = '#9A6B3F';
-const CREMA = '#F7F2EA';
-const ARENA = '#E3DACC';
-const TEXT_SOFT = '#5B5047';
-const TEXT_MUTED = '#8A7E72';
+const TINTA = '#1B2A20';
+const LAVANDA = '#1F5130';
+const CREMA = '#F5F8F4';
+const ARENA = '#DCE6DA';
+const TEXT_SOFT = '#4D5E51';
+const TEXT_MUTED = '#8A988C';
 
 interface VitalSigns {
   bloodPressure?: string;
@@ -318,7 +318,7 @@ export class MedicalRecordPdfService {
     // Row 4 — Insurance
     y += 10;
     if (patient.insurance_provider) {
-      doc.roundedRect(LEFT, y, W, 30, 6).fill('#F5ECE1');
+      doc.roundedRect(LEFT, y, W, 30, 6).fill('#DFF0D8');
       y += 8;
       this.labelValue(doc, col1, y, colW * 0.6, 'Obra Social', patient.insurance_provider);
       this.labelValue(doc, col1 + colW * 0.6 + 10, y, colW * 0.4, 'Plan', patient.insurance_plan || '—');
@@ -376,7 +376,7 @@ export class MedicalRecordPdfService {
     let y = doc.y;
 
     // Info box
-    doc.roundedRect(LEFT, y, W, 22, 4).fill('#F5ECE1');
+    doc.roundedRect(LEFT, y, W, 22, 4).fill('#DFF0D8');
     doc.fontSize(7.5).font('Helvetica').fillColor(LAVANDA)
       .text(`Periodo: ${this.fmtDate(records[0].date)} - ${this.fmtDate(records[records.length - 1].date)}   |   Total: ${records.length} registro(s)`,
         LEFT + 10, y + 6, { width: W - 20 });
@@ -489,7 +489,7 @@ export class MedicalRecordPdfService {
 
     // Record type badge
     const typeLabel = this.recordTypeLabel(record.record_type);
-    doc.roundedRect(LEFT + 5, y, 85, 15, 3).fill('#F5ECE1');
+    doc.roundedRect(LEFT + 5, y, 85, 15, 3).fill('#DFF0D8');
     doc.fontSize(7.5).font('Helvetica-Bold').fillColor(LAVANDA)
       .text(typeLabel, LEFT + 8, y + 3, { width: 80, align: 'center' });
     y += 20;
@@ -661,7 +661,7 @@ export class MedicalRecordPdfService {
       .text(`${this.fmtDateTime(rx.issued_at)} - Dr/a. ${rx.doctor_name}${rx.doctor_license ? ` (MP ${rx.doctor_license})` : ''}`, LEFT + 5, y);
 
     doc.fontSize(8).font('Helvetica-Bold')
-      .fillColor(rx.status === 'active' ? '#10B981' : TEXT_MUTED)
+      .fillColor(rx.status === 'active' ? '#3C763D' : TEXT_MUTED)
       .text(statusLabel, LEFT + W - 80, y, { width: 75, align: 'right' });
     y += 14;
 
@@ -716,7 +716,7 @@ export class MedicalRecordPdfService {
         .text(apt.reason || '—', LEFT + 288, y + 4, { width: 120 });
 
       doc.fontSize(7).font('Helvetica-Bold')
-        .fillColor(apt.status === 'completed' ? '#10B981' : apt.status === 'cancelled' ? '#EF4444' : TEXT_MUTED)
+        .fillColor(apt.status === 'completed' ? '#3C763D' : apt.status === 'cancelled' ? '#EF4444' : TEXT_MUTED)
         .text(statusLbl, LEFT + W - 70, y + 4, { width: 65, align: 'right' });
 
       doc.y = y + 16;

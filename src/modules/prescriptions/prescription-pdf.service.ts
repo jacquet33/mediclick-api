@@ -106,7 +106,7 @@ export class PrescriptionPdfService {
     const verifyUrl = `${baseUrl}/verificar-receta?code=${rx.verification_code}`;
     let qrDataUrl: string | null = null;
     try {
-      qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1, color: { dark: '#2B241F', light: '#FFFFFF' } });
+      qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1, color: { dark: '#1B2A20', light: '#FFFFFF' } });
     } catch (e) {
       this.logger.warn(`Could not generate QR code: ${e.message}`);
     }
@@ -153,16 +153,16 @@ export class PrescriptionPdfService {
       // ═══════════════════════════════════════════════════════
 
       // Línea superior decorativa
-      doc.rect(LEFT, y, W, 4).fill('#2B241F');
+      doc.rect(LEFT, y, W, 4).fill('#1B2A20');
       y += 4;
-      doc.rect(LEFT, y, W * 0.4, 2).fill('#9A6B3F');
+      doc.rect(LEFT, y, W * 0.4, 2).fill('#1F5130');
       y += 10;
 
       // Marca TusRecetasMed
-      doc.fontSize(18).font('Helvetica-Bold').fillColor('#2B241F')
+      doc.fontSize(18).font('Helvetica-Bold').fillColor('#1B2A20')
         .text('TusRecetasMed', LEFT, y, { width: W / 2 });
 
-      doc.fontSize(8).font('Helvetica').fillColor('#9A6B3F')
+      doc.fontSize(8).font('Helvetica').fillColor('#1F5130')
         .text('RECETARIO DIGITAL', LEFT, y + 20, { width: W / 2 });
 
       // Organización (derecha)
@@ -199,7 +199,7 @@ export class PrescriptionPdfService {
       y += 18;
 
       // Línea separadora
-      doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(1.5).strokeColor('#E3DACC').stroke();
+      doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(1.5).strokeColor('#DCE6DA').stroke();
       y += 10;
 
       // ═══════════════════════════════════════════════════════
@@ -207,7 +207,7 @@ export class PrescriptionPdfService {
       // ═══════════════════════════════════════════════════════
 
       // Fondo crema
-      doc.rect(LEFT, y, W, 52).fill('#F7F2EA');
+      doc.rect(LEFT, y, W, 52).fill('#F5F8F4');
       y += 8;
 
       // Nombre
@@ -249,7 +249,7 @@ export class PrescriptionPdfService {
       // CUERPO DE LA RECETA - Rp./
       // ═══════════════════════════════════════════════════════
 
-      doc.fontSize(14).font('Helvetica-Bold').fillColor('#9A6B3F')
+      doc.fontSize(14).font('Helvetica-Bold').fillColor('#1F5130')
         .text('Rp./', LEFT, y);
       y += 22;
 
@@ -263,7 +263,7 @@ export class PrescriptionPdfService {
 
         // Nombre genérico / DCI (Ley 25.649)
         if ((item as any).generic_name) {
-          doc.fontSize(8).font('Helvetica-Oblique').fillColor('#9A6B3F')
+          doc.fontSize(8).font('Helvetica-Oblique').fillColor('#1F5130')
             .text(`  DCI: ${(item as any).generic_name}`, LEFT + 15, y, { width: W - 30 });
           y += 12;
         }
@@ -375,7 +375,7 @@ export class PrescriptionPdfService {
       // Leyenda de firma digital con certificado (Ley 25.506)
       if (opts.firmaDigital) {
         const f = opts.firmaDigital;
-        doc.fontSize(7).font('Helvetica-Bold').fillColor('#0f6e56')
+        doc.fontSize(7).font('Helvetica-Bold').fillColor('#3C763D')
           .text(`FIRMADO DIGITALMENTE por ${f.titular || ''}${f.cuil ? ' · ' + f.cuil : ''}`, LEFT, signatureY + 62, { width: W, align: 'center' });
         doc.fontSize(6.5).font('Helvetica').fillColor('#555555')
           .text(`Certificado emitido por ${f.emisor || '—'} · Ley 25.506 de Firma Digital`, LEFT, signatureY + 72, { width: W, align: 'center' });
@@ -388,7 +388,7 @@ export class PrescriptionPdfService {
       const footerY = doc.page.height - 120;
 
       // Línea decorativa
-      doc.rect(LEFT, footerY, W, 1).fill('#2B241F');
+      doc.rect(LEFT, footerY, W, 1).fill('#1B2A20');
 
       // QR Code (izquierda)
       const qrSize = 80;
@@ -408,7 +408,7 @@ export class PrescriptionPdfService {
       const textStartX = LEFT + qrSize + 12;
       const textW = W - qrSize - 12;
 
-      doc.fontSize(7).font('Helvetica-Bold').fillColor('#2B241F')
+      doc.fontSize(7).font('Helvetica-Bold').fillColor('#1B2A20')
         .text('RECETA ELECTRÓNICA — Ley 27.553', textStartX, footerY + 8, { width: textW });
 
       doc.fontSize(7).font('Helvetica').fillColor('#555555')
@@ -422,7 +422,7 @@ export class PrescriptionPdfService {
         .text(`${tipoMat} ${rx.doctor_medical_license || 'S/N'}${rx.doctor_license_type === 'MP' && rx.doctor_license_province ? ' (' + rx.doctor_license_province + ')' : ''}`, textStartX, footerY + 44, { width: textW });
 
       // CUIR y firma electrónica
-      doc.fontSize(8).font('Helvetica-Bold').fillColor('#9A6B3F')
+      doc.fontSize(8).font('Helvetica-Bold').fillColor('#1F5130')
         .text(`CUIR: ${rx.cuir || rx.verification_code}   ·   Código: ${rx.verification_code}`, textStartX, footerY + 56, { width: textW });
       if (rx.content_hash) {
         doc.fontSize(6).font('Helvetica').fillColor('#777777')
@@ -437,7 +437,7 @@ export class PrescriptionPdfService {
         );
 
       // Línea inferior decorativa
-      doc.rect(LEFT, footerY + 105, W, 3).fill('#9A6B3F');
+      doc.rect(LEFT, footerY + 105, W, 3).fill('#1F5130');
 
       doc.end();
     });

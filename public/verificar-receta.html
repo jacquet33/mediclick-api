@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#2B241F">
+<meta name="theme-color" content="#1B2A20">
 <title>Verificar receta — TusRecetasMed</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Verificar receta electrónica — TusRecetasMed">
@@ -14,17 +14,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  --crema:#F7F2EA; --arena:#E3DACC; --tinta:#2B241F; --lavanda:#9A6B3F;
-  --bg:#F7F2EA; --surface:#fff; --text:#2B241F; --text-soft:#5B5047;
-  --success:#21BF8C; --danger:#F25C66; --warning:#FFB333;
-  --radius:16px; --shadow:0 4px 20px rgba(46,32,20,.08);
+  --crema:#F5F8F4; --arena:#DCE6DA; --tinta:#1B2A20; --lavanda:#1F5130;
+  --bg:#F5F8F4; --surface:#fff; --text:#1B2A20; --text-soft:#4D5E51;
+  --success:#3C763D; --danger:#F25C66; --warning:#FFB333;
+  --radius:16px; --shadow:0 4px 20px rgba(20,40,26,.08);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height:100dvh;color:var(--tinta);-webkit-font-smoothing:antialiased}
 .wrap{max-width:480px;margin:0 auto;padding:16px;min-height:100dvh;display:flex;flex-direction:column}
 
 .header{background:var(--tinta);border-radius:0 0 28px 28px;padding:24px 20px;color:var(--crema);margin:-16px -16px 24px;position:relative;overflow:hidden;text-align:center}
-.header::before{content:'';position:absolute;top:-40%;right:-20%;width:60%;height:120%;background:radial-gradient(circle,rgba(154,107,63,.15),transparent 70%);pointer-events:none}
+.header::before{content:'';position:absolute;top:-40%;right:-20%;width:60%;height:120%;background:radial-gradient(circle,rgba(31,81,48,.15),transparent 70%);pointer-events:none}
 .header *{position:relative;z-index:1}
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;opacity:.85;font-size:12px;font-weight:600;letter-spacing:.3px}
 .header h1{font-size:18px;font-weight:700}
@@ -67,17 +67,17 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .ped-lista{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px;max-height:280px;overflow:auto}
 .ped-vacio{font-size:13px;color:#888;padding:10px;text-align:center;background:#f7f7f5;border-radius:10px}
 .ped-farm{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1.5px solid #e3e3e0;border-radius:12px;cursor:pointer;text-align:left;background:#fff;font:inherit;width:100%}
-.ped-farm.sel{border-color:#2F6F62;background:#EEF5F2}
+.ped-farm.sel{border-color:#1F5130;background:#EEF5F2}
 .ped-farm b{font-size:14px}.ped-farm small{display:block;color:#777;font-size:12.5px;margin-top:2px}
-.ped-chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:#E3F1EA;color:#1F6B47;margin-left:6px}
+.ped-chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:#DFF0D8;color:#3C763D;margin-left:6px}
 .ped-modo{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}
 .ped-radio{display:flex!important;align-items:center;gap:6px;font-weight:500!important;color:#333!important}
-.ped-btn{width:100%;padding:13px;border:0;border-radius:12px;background:#2F6F62;color:#fff;font-weight:700;font-size:15px;cursor:pointer;margin-top:4px}
+.ped-btn{width:100%;padding:13px;border:0;border-radius:12px;background:#1F5130;color:#fff;font-weight:700;font-size:15px;cursor:pointer;margin-top:4px}
 .ped-btn:disabled{opacity:.6}
 .ped-msg{font-size:13px;margin-top:8px;color:#8A2B2B;text-align:center}
 </style>
 <link rel="icon" type="image/svg+xml" href="/img/logo.svg">
-<meta name="theme-color" content="#7F8F5E">
+<meta name="theme-color" content="#7FB685">
 </head>
 <body>
 <div class="wrap">
@@ -170,7 +170,7 @@ async function verify() {
 
     el.innerHTML = `
       <div class="shield">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#21BF8C" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3C763D" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
         <span>${rx.firma?.valida?'Firma electrónica válida — el contenido no fue modificado':'Receta electrónica — Ley 27.553'}</span>
       </div>
       ${rx.firma&&!rx.firma.valida?`<div class="card" style="border:1.5px solid #F1B9B9;background:#FDF1F1;color:#8A2B2B;font-size:13px">⚠️ ${rx.firma.motivo||'No se pudo validar la firma electrónica'}</div>`:''}
@@ -199,7 +199,7 @@ async function verify() {
         <div style="font-size:12.5px;color:#777;margin-bottom:10px">Por privacidad, ingresá el DNI del paciente.</div>
         <form id="pdfForm" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
           <input id="pdfDni" inputmode="numeric" autocomplete="off" placeholder="DNI del paciente" style="padding:11px 12px;border:1.5px solid #ddd;border-radius:12px;font-size:15px;width:180px">
-          <button type="submit" style="padding:12px 20px;border-radius:12px;border:0;background:#9A6B3F;color:#fff;font-weight:600;cursor:pointer">Descargar PDF</button>
+          <button type="submit" style="padding:12px 20px;border-radius:12px;border:0;background:#1F5130;color:#fff;font-weight:600;cursor:pointer">Descargar PDF</button>
         </form>
         <div id="pdfMsg" style="font-size:13px;color:#8A2B2B;margin-top:8px"></div>
       </div>

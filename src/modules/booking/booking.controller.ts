@@ -48,7 +48,7 @@ export class PublicBookingController {
   async getQr(@Param('slug') slug: string, @Res() res: Response) {
     const p: any = await this.bookingService.getPublicProfile(slug);
     const base = (process.env.BASE_URL || 'https://tusrecetasmed.com').replace(/\/$/, '');
-    const png: Buffer = await QRCode.toBuffer(`${base}/${p.public_slug}`, { width: 720, margin: 2, color: { dark: '#231C17', light: '#FFFFFF' } });
+    const png: Buffer = await QRCode.toBuffer(`${base}/${p.public_slug}`, { width: 720, margin: 2, color: { dark: '#1B2A20', light: '#FFFFFF' } });
     res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'Content-Disposition': `inline; filename="turnos-${p.public_slug}.png"` });
     res.end(png);
   }
@@ -59,17 +59,17 @@ export class PublicBookingController {
     const p: any = await this.bookingService.getPublicProfile(slug);
     const base = (process.env.BASE_URL || 'https://tusrecetasmed.com').replace(/\/$/, '');
     const link = `${base}/${p.public_slug}`;
-    const qr: Buffer = await QRCode.toBuffer(link, { width: 900, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#231C17', light: '#FFFFFF' } });
+    const qr: Buffer = await QRCode.toBuffer(link, { width: 900, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B2A20', light: '#FFFFFF' } });
     const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: `Turnos online — Dr/a. ${p.doctor_name}`, Author: 'TusRecetasMed' } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     const fin = new Promise<Buffer>((ok) => doc.on('end', () => ok(Buffer.concat(chunks))));
     const W = 595.28, H = 841.89, cx = W / 2;
-    const tinta = '#231C17', cara = '#9A6B3F', salvia = '#5E6E44', suave = '#6B5F55';
+    const tinta = '#1B2A20', cara = '#1F5130', salvia = '#3C763D', suave = '#6B5F55';
 
     // Fondo crema y franja superior
-    doc.rect(0, 0, W, H).fill('#FBF7EF');
-    doc.rect(0, 0, W, 150).fill('#2B241F');
+    doc.rect(0, 0, W, H).fill('#FAFCF9');
+    doc.rect(0, 0, W, 150).fill('#1B2A20');
     try { doc.image(join(__dirname, '..', '..', '..', 'public', 'img', 'logo-256.png'), cx - 26, 30, { width: 52 }); } catch { /* sin logo */ }
     doc.font('Helvetica-Bold').fontSize(20).fillColor('#FFFFFF');
     const marca1 = 'TusRecetas', marca2 = 'Med';
@@ -88,7 +88,7 @@ export class PublicBookingController {
 
     // QR en tarjeta blanca
     const q = 300, qx = cx - q / 2, qy = 345;
-    doc.roundedRect(qx - 22, qy - 22, q + 44, q + 44, 26).lineWidth(1.2).fillAndStroke('#FFFFFF', '#E7DED1');
+    doc.roundedRect(qx - 22, qy - 22, q + 44, q + 44, 26).lineWidth(1.2).fillAndStroke('#FFFFFF', '#DCE6DA');
     doc.image(qr, qx, qy, { width: q });
 
     // Link
@@ -105,7 +105,7 @@ export class PublicBookingController {
       doc.font('Helvetica').fontSize(11).fillColor(tinta).text(t, x + 10, py + 36, { width: colW - 20, align: 'center' });
     });
 
-    doc.font('Helvetica').fontSize(9).fillColor('#9A8B7A').text('tusrecetasmed.com · Turnos, recetas e historia clínica', 0, H - 34, { width: W, align: 'center' });
+    doc.font('Helvetica').fontSize(9).fillColor('#8A988C').text('tusrecetasmed.com · Turnos, recetas e historia clínica', 0, H - 34, { width: W, align: 'center' });
     doc.end();
     const pdf = await fin;
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="cartel-turnos-${p.public_slug}.pdf"`, 'Cache-Control': 'no-store' });
