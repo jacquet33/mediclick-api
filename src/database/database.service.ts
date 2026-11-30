@@ -1,6 +1,11 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool, PoolClient, QueryResult } from 'pg';
+import { Pool, PoolClient, QueryResult, types } from 'pg';
+
+// COUNT(*) (int8) y NUMERIC llegan como texto por defecto: las apps esperan números.
+// Montos y conteos de este sistema entran holgados en un número de JavaScript.
+types.setTypeParser(20, (v: string) => (v === null ? null : Number(v)) as any);
+types.setTypeParser(1700, (v: string) => (v === null ? null : Number(v)) as any);
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
