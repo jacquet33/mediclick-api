@@ -50,6 +50,7 @@ export interface CreateBookingDto {
   reason?: string;
   paymentMethod?: 'transfer' | 'cash';
   source?: string;
+  aceptaSeguimientoWa?: boolean;
 }
 
 @Injectable()
@@ -458,6 +459,12 @@ export class BookingService {
         [appt.id, bookingRow.id],
       );
       bookingRow.appointment_id = appt.id;
+      // Consentimiento para recibir resumen, indicaciones y seguimiento por WhatsApp (Ley 25.326)
+      if (dto.aceptaSeguimientoWa && appt.patient_id) {
+        await client.query(
+          `UPDATE patients SET wa_seguimiento_consent_at = COALESCE(wa_seguimiento_consent_at, now()), wa_seguimiento_consent_origen = COALESCE(wa_seguimiento_consent_origen, 'reserva') WHERE id = $1`,
+          [appt.patient_id]);
+      }
 
       // Notificar al médico (push real + DB)
       const pushTitle = status === 'confirmed' ? 'Nuevo turno reservado' : 'Nueva solicitud de turno';
@@ -922,7 +929,7 @@ export class BookingService {
 
   private async uniqueSlug(base: string): Promise<string> {
     // El link corto es tusrecetasmed.com/<slug>: no puede pisar páginas del sitio
-    const reservadas = ['portal', 'medicos', 'reservar', 'registro', 'turno', 'farmacia', 'privacidad', 'terminos', 'api', 'admin', 'app', 'precios', 'login'];
+    const reservadas = ['portal', 'medicos', 'reservar', 'registro', 'turno', 'farmacia', 'privacidad', 'terminos', 'api', 'admin', 'app', 'precios', 'login', 'consulta'];
     if (!base || base.length < 3 || reservadas.includes(base)) base = `dr-${base || 'consultorio'}`;
     let slug = base;
     let n = 1;

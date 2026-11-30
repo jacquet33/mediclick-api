@@ -361,6 +361,10 @@ body{padding-bottom:96px}
         <label>Motivo de consulta</label>
         <textarea id="reason" placeholder="Describí brevemente por qué pedís turno..."></textarea>
       </div>
+      <label class="consent-wa" style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--text-soft,#5B5047);margin-top:4px;cursor:pointer">
+        <input type="checkbox" id="aceptaSeguimientoWa" style="width:20px;height:20px;flex-shrink:0;margin-top:1px;accent-color:var(--tinta,#2B241F)">
+        <span>Acepto recibir por WhatsApp el resumen de la consulta, las indicaciones y el seguimiento del consultorio. <small style="display:block;opacity:.8">Los datos de salud se abren en un link protegido, no van en el mensaje. Podés darlo de baja cuando quieras.</small></span>
+      </label>
     </div>
   </div>
 
@@ -1119,7 +1123,8 @@ async function submitBooking(){
     reason:document.getElementById('reason')?.value.trim()||undefined,
     // Sin elección de medio de pago: particular o con cobertura, se atiende y se abona en el consultorio
     paymentMethod:profile.requires_deposit?'cash':undefined,
-    source:'public_link'
+    source:'public_link',
+    aceptaSeguimientoWa:!!document.getElementById('aceptaSeguimientoWa')?.checked
   };
 
   try{

@@ -16,7 +16,26 @@ export const PLANTILLAS = [
     text: 'Hola {{1}}, tu turno con Dr/a. {{2}} quedó agendado para el {{3}} a las {{4}} hs. Te lo vamos a recordar el día anterior por este medio. Si tenés alguna duda, respondé este mensaje.',
     example: ['Juan', 'Ana Pérez', 'jueves 12/11', '10:00'],
   },
-];
+  // Seguimiento post-consulta. El texto no incluye datos de salud: el detalle se abre en el link (con parte del DNI).
+  {
+    name: 'resumen_consulta',
+    text: 'Hola {{1}}, Dr/a. {{2}} te dejó el resumen de tu consulta del {{3}}, con las indicaciones y el próximo control. Para verlo tocá el botón y confirmá tu identidad.',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
+    buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
+  },
+  {
+    name: 'seguimiento_consulta',
+    text: 'Hola {{1}}, ¿cómo seguís después de tu consulta del {{2}} con Dr/a. {{3}}? Elegí una opción y tu respuesta le llega al consultorio.',
+    example: ['Juan', 'jueves 12/11', 'Ana Pérez'],
+    buttons: [{ type: 'QUICK_REPLY', text: 'Estoy mejor' }, { type: 'QUICK_REPLY', text: 'Sigo igual' }, { type: 'QUICK_REPLY', text: 'Estoy peor' }],
+  },
+  {
+    name: 'control_turno',
+    text: 'Hola {{1}}, Dr/a. {{2}} te indicó un control para {{3}}. Ya podés reservar tu turno desde el botón. Si ya lo sacaste, no hace falta que hagas nada.',
+    example: ['Juan', 'Ana Pérez', 'marzo'],
+    buttons: [{ type: 'URL', text: 'Reservar turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
+  },
+] as { name: string; text: string; example: string[]; buttons?: any[] }[];
 
 export interface CredWa { phoneNumberId: string; token: string }
 
@@ -121,13 +140,38 @@ export class WhatsappAccountService {
     return this.estado(doctorId);
   }
 
-  private async crearPlantillas(wabaId: string, token: string) {
+  /** Componentes de la plantilla para crearla en Meta (los links usan el dominio del sitio) */
+  componentes(p: (typeof PLANTILLAS)[number]) {
+    const base = (this.config.get<string>('BASE_URL') || 'https://tusrecetasmed.com').replace(/\/$/, '');
+    const comps: any[] = [{ type: 'BODY', text: p.text, example: { body_text: [p.example] } }];
+    if (p.buttons?.length) comps.push({ type: 'BUTTONS', buttons: JSON.parse(JSON.stringify(p.buttons).split('{{BASE}}').join(base)) });
+    return comps;
+  }
+
+  /** Crea en las cuentas ya conectadas las plantillas nuevas que todavía no tienen (idempotente) */
+  async sincronizarPlantillas() {
+    const key = this.config.get('ENCRYPTION_KEY');
+    if (!key) return;
+    const cuentas = await this.db.queryMany<any>(
+      `SELECT doctor_id, waba_id, templates, pgp_sym_decrypt(token_enc, $1) AS token FROM doctor_whatsapp_accounts`, [key]).catch(() => []);
+    for (const c of cuentas) {
+      const previas = c.templates || {};
+      const faltan = PLANTILLAS.filter((p) => !previas[p.name] || String(previas[p.name]).startsWith('ERROR'));
+      if (!faltan.length) continue;
+      const nuevas = await this.crearPlantillas(c.waba_id, c.token, faltan);
+      await this.db.query(`UPDATE doctor_whatsapp_accounts SET templates = COALESCE(templates, '{}'::jsonb) || $2::jsonb, updated_at = now() WHERE doctor_id = $1`,
+        [c.doctor_id, JSON.stringify(nuevas)]);
+      this.logger.log(`Plantillas nuevas en la cuenta de un médico: ${Object.entries(nuevas).map(([k, v]) => `${k}=${String(v).slice(0, 40)}`).join(', ')}`);
+    }
+  }
+
+  private async crearPlantillas(wabaId: string, token: string, lista = PLANTILLAS) {
     const out: Record<string, string> = {};
-    for (const p of PLANTILLAS) {
+    for (const p of lista) {
       try {
         const r = await this.graph(`${wabaId}/message_templates`, token, {
           method: 'POST',
-          body: { name: p.name, language: 'es_AR', category: 'UTILITY', components: [{ type: 'BODY', text: p.text, example: { body_text: [p.example] } }] },
+          body: { name: p.name, language: 'es_AR', category: 'UTILITY', components: this.componentes(p) },
         });
         out[p.name] = r?.status || 'PENDING';
       } catch (e: any) {

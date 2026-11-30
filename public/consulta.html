@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2B241F">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Resumen de tu consulta — TusRecetasMed</title>
+<meta property="og:title" content="Resumen de tu consulta">
+<meta property="og:description" content="Abrí el resumen de tu consulta, las indicaciones y tu próximo control.">
+<meta property="og:site_name" content="TusRecetasMed">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--crema:#F7F2EA;--arena:#E3DACC;--tinta:#2B241F;--lavanda:#9A6B3F;--surface:#fff;--soft:#5B5047;--ok:#21BF8C;--danger:#F25C66;--radius:16px;--shadow:0 4px 20px rgba(46,32,20,.08)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height:100dvh;color:var(--tinta);-webkit-font-smoothing:antialiased}
+.wrap{max-width:520px;margin:0 auto;padding:16px;min-height:100dvh;display:flex;flex-direction:column}
+.header{background:var(--tinta);border-radius:0 0 28px 28px;padding:26px 20px 24px;color:var(--crema);margin:-16px -16px 22px;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-40%;right:-20%;width:60%;height:120%;background:radial-gradient(circle,rgba(154,107,63,.18),transparent 70%)}
+.header *{position:relative}
+.brand{font-size:12px;font-weight:600;letter-spacing:.3px;opacity:.8;margin-bottom:8px}
+.header h1{font-size:19px;font-weight:700}
+.header p{font-size:13px;opacity:.8;margin-top:6px}
+.card{background:var(--surface);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);margin-bottom:14px;animation:in .45s cubic-bezier(.2,.8,.2,1) both}
+.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.label{font-size:11px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.txt{font-size:15px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}
+.muted{color:var(--soft);font-size:13px;line-height:1.5}
+.digits{display:flex;gap:10px;justify-content:center;margin:18px 0 8px}
+.digits input{width:52px;height:60px;border:1.5px solid var(--arena);border-radius:14px;text-align:center;font-size:24px;font-weight:700;font-family:inherit;color:var(--tinta);background:#FBF8F3;outline:none;transition:border-color .15s,box-shadow .15s}
+.digits input:focus{border-color:var(--lavanda);box-shadow:0 0 0 4px rgba(154,107,63,.15)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:14px;border:none;background:var(--tinta);color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none;transition:transform .1s,opacity .15s}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.5}
+.btn-ok{background:var(--lavanda)}
+.err{color:var(--danger);font-size:13px;text-align:center;min-height:18px;margin-top:6px}
+.control{display:flex;align-items:center;gap:14px}
+.control .ico{width:48px;height:48px;border-radius:14px;background:#F3EADF;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.control b{font-size:16px}
+.foot{margin-top:auto;text-align:center;font-size:11px;color:var(--soft);padding:18px 8px 6px;line-height:1.5}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.spinner{width:28px;height:28px;border:3px solid var(--arena);border-top-color:var(--lavanda);border-radius:50%;animation:spin .8s linear infinite;margin:30px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="brand">TusRecetasMed</div>
+    <h1 id="titulo">Resumen de tu consulta</h1>
+    <p id="sub"></p>
+  </div>
+  <div id="app"><div class="spinner"></div></div>
+  <div class="foot">Este resumen es personal: no lo compartas. No reemplaza la consulta médica.<br>Si tenés una urgencia, acudí a una guardia o llamá al 107.<br>Para no recibir más resúmenes ni seguimientos, respondé BAJA al WhatsApp del consultorio.</div>
+</div>
+<script>
+const token=location.pathname.split('/').filter(Boolean)[1]||'';
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let info=null;
+
+async function api(path,opt){
+  const r=await fetch('/api/v1/public/consulta/'+encodeURIComponent(token)+(path||''),opt);
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(Array.isArray(d.message)?d.message[0]:(d.message||'No se pudo abrir el resumen'));
+  return d;
+}
+
+function error(msg){app.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:34px;margin-bottom:8px">🔒</div><p class="txt">${esc(msg)}</p></div>`}
+
+async function inicio(){
+  try{info=await api('');}catch(e){return error(e.message)}
+  document.getElementById('sub').textContent=`Dr/a. ${info.medico} · ${info.fecha}`;
+  if(info.bloqueado) return error('Se bloqueó el link por intentos fallidos. Pedile al consultorio que te lo reenvíe.');
+  const v=info.verificacion, que=v.tipo==='dni'?`los últimos ${v.digitos} números de tu DNI`:`los últimos ${v.digitos} números de tu celular`;
+  app.innerHTML=`<div class="card" style="text-align:center">
+    <div style="font-size:34px;margin-bottom:6px">🩺</div>
+    <p class="txt" style="font-weight:600">Para proteger tus datos, confirmá tu identidad</p>
+    <p class="muted" style="margin-top:6px">Ingresá ${que}.</p>
+    <form id="f" autocomplete="off"><div class="digits" id="dg">${Array.from({length:v.digitos},(_, i)=>`<input inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Dígito ${i+1}">`).join('')}</div>
+    <div class="err" id="err"></div>
+    <button class="btn" id="b" type="submit" style="margin-top:10px">Ver mi resumen</button></form></div>`;
+  const ins=[...document.querySelectorAll('#dg input')];
+  ins.forEach((x,i)=>{
+    x.addEventListener('input',()=>{x.value=x.value.replace(/\D/g,'').slice(-1);if(x.value&&ins[i+1])ins[i+1].focus();if(ins.every(y=>y.value))ver(ins)});
+    x.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!x.value&&ins[i-1])ins[i-1].focus()});
+    x.addEventListener('paste',e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'');if(t.length>=ins.length){e.preventDefault();ins.forEach((y,j)=>y.value=t[t.length-ins.length+j]);ver(ins)}});
+  });
+  document.getElementById('f').onsubmit=e=>{e.preventDefault();ver(ins)};
+  ins[0].focus();
+}
+
+let enviando=false;
+async function ver(ins){
+  if(enviando) return;
+  const dig=ins.map(x=>x.value).join('');
+  if(dig.length<ins.length){document.getElementById('err').textContent='Completá todos los números';return}
+  enviando=true;const b=document.getElementById('b');b.disabled=true;
+  try{
+    const d=await api('/ver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({digitos:dig})});
+    mostrar(d);
+  }catch(e){
+    document.getElementById('err').textContent=e.message;
+    const g=document.getElementById('dg');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');
+    ins.forEach(x=>x.value='');ins[0].focus();b.disabled=false;
+    if(/bloque/i.test(e.message)) error(e.message);
+  }finally{enviando=false}
+}
+
+function mostrar(d){
+  document.getElementById('titulo').textContent=`Hola${d.paciente?', '+d.paciente:''}`;
+  document.getElementById('sub').textContent=`Consulta del ${d.fecha} con Dr/a. ${d.medico}${d.especialidad?' · '+d.especialidad:''}`;
+  let h='';
+  if(d.loQueVimos) h+=`<div class="card"><div class="label">🩺 Lo que vimos</div><div class="txt">${esc(d.loQueVimos)}</div></div>`;
+  if(d.indicaciones) h+=`<div class="card"><div class="label">📋 Indicaciones</div><div class="txt">${esc(d.indicaciones)}</div></div>`;
+  if(d.control) h+=`<div class="card"><div class="label">📅 Próximo control</div>
+    <div class="control"><div class="ico">🗓️</div><div><b>${esc(d.control.texto.charAt(0).toUpperCase()+d.control.texto.slice(1))}</b><p class="muted">Te avisamos por WhatsApp unas semanas antes.</p></div></div>
+    ${d.reservar?`<a class="btn btn-ok" style="margin-top:16px" href="${esc(d.reservar)}">Reservar mi turno de control</a>`:''}</div>`;
+  if(!h) h='<div class="card"><p class="txt">El consultorio todavía no cargó el detalle de esta consulta.</p></div>';
+  h+=`<div class="card"><p class="muted">¿Dudas sobre las indicaciones? Respondé el WhatsApp del consultorio. ${esc(d.consultorio||'')}</p></div>`;
+  app.innerHTML=h;
+}
+inicio();
+</script>
+</body>
+</html>

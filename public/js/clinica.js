@@ -369,8 +369,12 @@
       const r = F.recordId
         ? await apiFetch(`/api/v1/medical-records/${F.recordId}`, { method: 'PUT', body })
         : await apiFetch('/api/v1/medical-records', { method: 'POST', body });
-      const id = F.patientId, recId = r?.id || F.recordId, dx = F.diagnosis, code = F.diagnosisCode;
+      const id = F.patientId, recId = r?.id || F.recordId, dx = F.diagnosis, code = F.diagnosisCode, appt = F.appointmentId, nuevo = !F.recordId;
       F = null;
+      // Consulta de un turno: cierre con resumen e indicaciones para el paciente (seguimiento por WhatsApp)
+      if (appt && nuevo && window.abrirCierreConsulta) {
+        await new Promise((ok) => abrirCierreConsulta(appt, { status: 'completed', prefill: { loQueVimos: dx || '' }, onDone: ok }));
+      }
       // Ofrece hacer la receta con el diagnóstico de la consulta
       if (confirm('Consulta guardada. ¿Querés hacer una receta para este paciente?')) return abrirNuevaReceta({ patientId: id, medicalRecordId: recId, diagnosis: dx, diagnosisCode: code });
       if (window.abrirPaciente) abrirPaciente(id); else navigateTo('historial');

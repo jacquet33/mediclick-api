@@ -7,6 +7,7 @@ import { WhatsappAccountService, CredWa } from '../reminders/whatsapp-account.se
 import { AppointmentService } from '../appointments/appointment.service';
 import { PushNotificationService } from '../push/push.service';
 import { PlanesService } from '../subscriptions/planes.service';
+import { SeguimientoService } from '../seguimiento/seguimiento.service';
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
@@ -46,6 +47,7 @@ export class WhatsappRespuestasService {
     private push: PushNotificationService,
     private planes: PlanesService,
     private colas: QueueService,
+    private seguimiento: SeguimientoService,
   ) {
     this.colas.procesar('wa-respuesta', (d: { v: any }) => this.procesar(d.v));
   }
@@ -76,6 +78,7 @@ export class WhatsappRespuestasService {
 
     // Próximo turno de ese paciente (comparando los últimos 10 dígitos, así da igual el 9 o el 15)
     const clave = (WhatsappReminderService.normalizarCelular('+' + from) || from).slice(-10);
+    const medicosDelNumero = cuenta ? await this.cuentas.doctoresDelNumero(cuenta.doctor_id) : null;
     const turno = await this.db.queryOne<any>(
       `SELECT a.id, a.organization_id, a.status, to_char(a.date,'YYYY-MM-DD') AS fecha, extract(dow from a.date)::int AS dow,
               to_char(a.date,'DD/MM') AS ddmm, to_char(a.start_time,'HH24:MI') AS hora, a.paciente_confirmo_at,
@@ -92,13 +95,13 @@ export class WhatsappRespuestasService {
           AND ($2::uuid[] IS NULL AND NOT EXISTS (SELECT 1 FROM doctor_whatsapp_accounts w WHERE w.doctor_id = od.doctor_id)
                OR od.doctor_id = ANY($2::uuid[]))
         ORDER BY a.date, a.start_time LIMIT 1`,
-      [clave, cuenta ? await this.cuentas.doctoresDelNumero(cuenta.doctor_id) : null],
+      [clave, medicosDelNumero],
     );
     const doctorId = turno?.doctor_id || cuenta?.doctor_id || null;
 
     const conf = doctorId ? await this.db.queryOne<{ wa_respuestas_auto: boolean; wa_respuesta_texto: string | null }>(
       `SELECT wa_respuestas_auto, wa_respuesta_texto FROM doctor_reminder_settings WHERE doctor_id = $1`, [doctorId]) : null;
-    if (conf && conf.wa_respuestas_auto === false) return; // el médico responde a mano
+    const autoOff = !!conf && conf.wa_respuestas_auto === false; // el médico responde a mano
 
     const responder = async (msg: string, tipo = 'respuesta') => {
       try {
@@ -108,6 +111,21 @@ export class WhatsappRespuestasService {
         this.logger.warn(`No se pudo enviar la respuesta automática: ${String(e?.message).replace(/\d{6,}/g, '#').slice(0, 200)}`);
       }
     };
+    if (/^(baja|dar de baja|no quiero recibir mas( mensajes)?|stop)$/.test(normalizarTexto(texto))
+        && await this.seguimiento.baja(clave, medicosDelNumero).catch(() => false)) {
+      if (!autoOff) await responder('Listo, no te vamos a enviar más resúmenes ni seguimientos de tus consultas por este medio. Los avisos de tus turnos siguen llegando.', 'respuesta_seguimiento');
+      return;
+    }
+    // Respuesta al seguimiento post-consulta (Estoy mejor / Sigo igual / Estoy peor): se registra siempre
+    const esBoton = !!(m?.button || m?.interactive);
+    const seg = await this.seguimiento.registrarRespuesta(clave, medicosDelNumero, texto, esBoton,
+      !!turno && intencion(texto) !== 'otro').catch((e) => { this.logger.warn(`Seguimiento: ${String(e?.message).slice(0, 160)}`); return null; });
+    if (seg) {
+      if (!autoOff && seg.mensaje) await responder(seg.mensaje, 'respuesta_seguimiento');
+      return;
+    }
+    if (autoOff) return;
+
     const cuando = turno ? `${DIAS[turno.dow]} ${turno.ddmm} a las ${turno.hora} hs` : '';
     const link = turno?.public_slug ? `${this.base}/${turno.public_slug}` : this.base;
     const accion = intencion(texto);

@@ -22,6 +22,9 @@ import { PlanesService } from '../subscriptions/planes.service';
  *   Hola {{1}}, te recordamos tu turno de mañana con Dr/a. {{2}} a las {{3}} hs en {{4}}.
  *   Si no podés asistir, avisá al consultorio.
  */
+/** Plantillas del seguimiento post-consulta: si no están aprobadas, se reintenta más tarde (nunca hello_world) */
+const SIN_HELLO_WORLD = ['resumen_consulta', 'seguimiento_consulta', 'control_turno'];
+
 @Injectable()
 export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WhatsappReminderService.name);
@@ -363,15 +366,20 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Envía una plantilla desde el WhatsApp del médico (`cred`). El número central solo para la tienda o si WHATSAPP_CENTRAL_MEDICOS=true */
-  private async enviarPlantilla(to: string, vars: string[], plantilla?: string, cred?: CredWa | null): Promise<string | null> {
-    if (cred) return this.enviarPlantillaNumero(to, vars, plantilla, cred);
-    if (!this.centralMedicos && !String(plantilla || '').startsWith('tienda_')) throw new Error('El médico no tiene su WhatsApp conectado');
-    return this.enviarPlantillaNumero(to, vars, plantilla, null);
+  /** Plantilla desde el WhatsApp del médico (o el central si está habilitado). boton = parte variable del link del botón. */
+  async enviarPlantillaMedico(to: string, plantilla: string, vars: string[], cred: CredWa | null, boton?: string): Promise<string | null> {
+    return this.enviarPlantilla(to, vars, plantilla, cred, boton);
   }
 
-  private async enviarPlantillaNumero(to: string, vars: string[], plantilla?: string, cred?: CredWa | null): Promise<string | null> {
+  private async enviarPlantilla(to: string, vars: string[], plantilla?: string, cred?: CredWa | null, boton?: string): Promise<string | null> {
+    if (cred) return this.enviarPlantillaNumero(to, vars, plantilla, cred, boton);
+    if (!this.centralMedicos && !String(plantilla || '').startsWith('tienda_')) throw new Error('El médico no tiene su WhatsApp conectado');
+    return this.enviarPlantillaNumero(to, vars, plantilla, null, boton);
+  }
+
+  private async enviarPlantillaNumero(to: string, vars: string[], plantilla?: string, cred?: CredWa | null, boton?: string): Promise<string | null> {
     try {
-      return await this.enviarPlantillaA(to, vars, plantilla, cred);
+      return await this.enviarPlantillaA(to, vars, plantilla, cred, boton);
     } catch (e: any) {
       // Celulares argentinos: Meta a veces registra el número sin el 9 (54 + característica + número).
       // Si responde "no está en la lista permitida" (131030) o "número inválido" (131026), se reintenta sin el 9.
@@ -382,7 +390,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         let ultimo = e;
         for (const [i, v] of variantes.entries()) {
           try {
-            const id = await this.enviarPlantillaA(v, vars, plantilla, cred);
+            const id = await this.enviarPlantillaA(v, vars, plantilla, cred, boton);
             this.logger.log(`WhatsApp enviado con la variante ${i + 1} del número argentino`);
             return id;
           } catch (e2: any) {
@@ -396,7 +404,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async enviarPlantillaA(to: string, vars: string[], plantilla?: string, cred?: CredWa | null) {
+  private async enviarPlantillaA(to: string, vars: string[], plantilla?: string, cred?: CredWa | null, boton?: string) {
     const phoneId = cred?.phoneNumberId || await this.phoneIdCentral();
     const token = cred?.token || this.config.get('WHATSAPP_TOKEN');
     const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
@@ -410,7 +418,10 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         template: {
           name: plantilla || this.config.get('WHATSAPP_TEMPLATE') || 'recordatorio_turno',
           language: { code: cred ? 'es_AR' : (this.config.get('WHATSAPP_TEMPLATE_LANG') || 'es_AR') },
-          components: [{ type: 'body', parameters: vars.map(text => ({ type: 'text', text: String(text).slice(0, 200) })) }],
+          components: [
+            { type: 'body', parameters: vars.map(text => ({ type: 'text', text: String(text).slice(0, 200) })) },
+            ...(boton ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: boton }] }] : []),
+          ],
         },
       }),
       signal: AbortSignal.timeout(15_000),
@@ -418,7 +429,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     if (!r.ok) {
       const body = await r.text().catch(() => '');
       // Número central de prueba: si la plantilla todavía no está aprobada (132001), se manda la de ejemplo de Meta
-      if (!cred && plantilla !== 'hello_world' && !String(plantilla || '').startsWith('tienda_') && /"code":\s*13200[01]/.test(body)) {
+      if (!cred && plantilla !== 'hello_world' && !String(plantilla || '').startsWith('tienda_') && !SIN_HELLO_WORLD.includes(String(plantilla)) && /"code":\s*13200[01]/.test(body)) {
         this.logger.warn(`Plantilla ${plantilla} sin aprobar en el número central; se envía hello_world`);
         return this.enviarHelloWorld(to, phoneId, token);
       }

@@ -73,6 +73,11 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(50)
   source?: string;
+
+  /** Acepta recibir el resumen de la consulta, indicaciones y seguimiento por WhatsApp */
+  @IsOptional()
+  @IsBoolean()
+  aceptaSeguimientoWa?: boolean;
 }
 
 // ─── Booking settings (lado médico) ─────────────────────

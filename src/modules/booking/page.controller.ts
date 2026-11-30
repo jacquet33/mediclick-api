@@ -32,6 +32,12 @@ export class BookingPageController {
     res.sendFile(join(__dirname, '..', '..', '..', 'public', 'cobertura.html'));
   }
 
+  /** Resumen de la consulta que recibe el paciente por WhatsApp: /consulta/:token */
+  @Get('consulta/:token')
+  serveConsulta(@Param('token') token: string, @Res() res: Response) {
+    res.sendFile(join(__dirname, '..', '..', '..', 'public', 'consulta.html'));
+  }
+
   /** Seguimiento de reserva: /turno/:token */
   @Get('turno/:token')
   serveStatus(@Param('token') token: string, @Res() res: Response) {

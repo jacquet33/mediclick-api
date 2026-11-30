@@ -19,7 +19,7 @@ const PLAN_POR_PRODUCTO: Record<string, PlanId> = { pro: 'profesional', centro: 
 const COMPARTIDOS = ['centro', 'centro10', 'clinica'];
 
 /** Tipos de envío que cuentan para el cupo mensual (las respuestas a mensajes del paciente no cuentan) */
-const TIPOS_CUPO = ['confirmacion', 'recordatorio'];
+const TIPOS_CUPO = ['confirmacion', 'recordatorio', 'resumen', 'seguimiento', 'control'];
 
 /**
  * Plan efectivo de cada médico: lo que pagó por Mercado Pago (o lo que le asignó un administrador),
