@@ -1,0 +1,24 @@
+# Mantenimiento del servidor (se ejecuta a mano).
+# Solo borra la caché de compilación de Docker: no toca código, imágenes en uso, contenedores, volúmenes ni datos.
+name: Mantenimiento servidor
+on: workflow_dispatch
+jobs:
+  limpiar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Liberar caché de compilación de Docker
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+        run: |
+          install -m 600 /dev/null k && printf '%s\n' "$KEY" > k
+          ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=20 "$USER@$HOST" '
+            echo "ANTES disco=$(df -h / | awk "NR==2{print \$3\" usados de \"\$2\" (\"\$5\")\"}")"
+            docker system df --format "ANTES {{.Type}}={{.Size}} (liberable {{.Reclaimable}})" 2>/dev/null
+            docker builder prune -f >/dev/null 2>&1 && echo "CACHE borrada"
+            echo "DESPUES disco=$(df -h / | awk "NR==2{print \$3\" usados de \"\$2\" (\"\$5\")\"}")"
+            docker system df --format "DESPUES {{.Type}}={{.Size}}" 2>/dev/null
+            echo "CONTENEDORES $(docker ps --format "{{.Names}}:{{.Status}}" | tr "\n" " " | head -c 600)"
+            echo "BACKUPS cantidad=$(ls /opt/mediclick/backups/*.sql.gz 2>/dev/null | wc -l) ultimo=$(ls -t /opt/mediclick/backups/*.sql.gz 2>/dev/null | head -1 | xargs -r stat -c %y | cut -c1-16) tamano=$(du -sh /opt/mediclick/backups 2>/dev/null | cut -f1)"
+          '
