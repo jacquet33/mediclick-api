@@ -32,7 +32,7 @@ export class FiscalizacionService implements OnApplicationBootstrap {
 
   async cargar() {
     const ya = await this.db.queryOne(`SELECT value FROM platform_settings WHERE key = 'fiscalizacion_seed'`).catch(() => null);
-    if (ya) return this.ejemplos();
+    if (ya) { await this.actualizarEmails(); return this.ejemplos(); }
     this.logger.log('Cargando datos ficticios del entorno de fiscalización');
     // Receta electrónica prendida en este entorno
     await this.db.query(
@@ -80,6 +80,15 @@ export class FiscalizacionService implements OnApplicationBootstrap {
     await this.db.query(`INSERT INTO platform_settings (key, value, updated_at) VALUES ('fiscalizacion_seed', $1, now()) ON CONFLICT (key) DO NOTHING`, [new Date().toISOString()]);
     this.logger.log(`Datos ficticios listos. Médicos: ${medicos.map((m) => this.email(m.tag)).join(', ')}`);
     await this.ejemplos();
+  }
+
+  /** Si se configuró un email real después de la carga, las cuentas de prueba pasan a usarlo (con +fisc-…) */
+  private async actualizarEmails() {
+    for (const [tag, dni] of [['medico-mp', '90000001'], ['medico-mn', '90000002']]) {
+      const email = this.email(tag);
+      if (email.endsWith('@fiscalizacion.tusrecetasmed.com')) continue;
+      await this.db.query(`UPDATE doctors SET email = $2 WHERE dni = $1 AND email LIKE '%@fiscalizacion.tusrecetasmed.com'`, [dni, email]).catch(() => undefined);
+    }
   }
 
   /** Recetas de ejemplo, una por escenario. Se reintentan en cada arranque hasta que salgan todas. */

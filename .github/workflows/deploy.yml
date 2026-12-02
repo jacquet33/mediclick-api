@@ -227,6 +227,11 @@ jobs:
               ( umask 077; printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\nJWT_REFRESH_SECRET=%s\nENCRYPTION_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" "$(openssl rand -hex 48)" "$(openssl rand -hex 32)" > .env )
             fi
             IMG="${{ env.IMAGE_NAME }}:${{ github.sha }}"
+            # Email para las cuentas de prueba: la variable FISCALIZACION_EMAIL o, si no está, el del administrador de la plataforma
+            PU=$(docker exec mediclick-db printenv POSTGRES_USER); PD=$(docker exec mediclick-db printenv POSTGRES_DB)
+            FE="${{ vars.FISCALIZACION_EMAIL }}"
+            [ -n "$FE" ] || FE=$(docker exec mediclick-db psql -U "$PU" -d "$PD" -At -c "select email from doctors where is_platform_admin and is_active order by created_at limit 1" 2>/dev/null)
+            ( umask 077; grep -v '^FISCALIZACION_EMAIL=' .env > .env.tmp; echo "FISCALIZACION_EMAIL=$FE" >> .env.tmp; mv .env.tmp .env )
             cat > docker-compose.yml <<YAML
             services:
               fisc-db:
@@ -269,7 +274,7 @@ jobs:
                   API_BASE_URL: https://fiscalizacion.tusrecetasmed.com
                   CORS_ORIGINS: https://fiscalizacion.tusrecetasmed.com
                   PLATFORM_ADMIN_EMAILS: "${{ secrets.PLATFORM_ADMIN_EMAILS }}"
-                  FISCALIZACION_EMAIL: "${{ vars.FISCALIZACION_EMAIL }}"
+                  FISCALIZACION_EMAIL: \${FISCALIZACION_EMAIL}
                   SMTP_HOST: "${{ secrets.SMTP_HOST }}"
                   SMTP_PORT: "${{ secrets.SMTP_PORT }}"
                   SMTP_USER: "${{ secrets.SMTP_USER }}"
@@ -323,7 +328,6 @@ jobs:
             docker compose -p trm-fiscalizacion up -d fisc-db
             for i in $(seq 1 30); do docker exec trm-fisc-db pg_isready -U trm_fisc -d trm_fiscalizacion >/dev/null 2>&1 && break; sleep 2; done
             if [ "$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select to_regclass('public.doctors') is not null" 2>/dev/null)" != "t" ]; then
-              PU=$(docker exec mediclick-db printenv POSTGRES_USER); PD=$(docker exec mediclick-db printenv POSTGRES_DB)
               docker exec mediclick-db pg_dump -U "$PU" -d "$PD" --schema-only --no-owner --no-privileges | docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion >/dev/null 2>fisc-esquema.log || true
               docker exec mediclick-db pg_dump -U "$PU" -d "$PD" --data-only --no-owner -t schema_migrations -t roles -t permissions -t role_permissions -t insurers -t medicamentos -t mp_plans | docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion >/dev/null 2>>fisc-esquema.log || true
               echo "Esquema de fiscalización copiado ($(grep -c ERROR fisc-esquema.log) avisos)"

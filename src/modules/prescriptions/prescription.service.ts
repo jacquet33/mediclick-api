@@ -245,8 +245,8 @@ export class PrescriptionService {
            item.medicationName || item.medication_name || item.genericName || item.generic_name,
            // Nombre genérico obligatorio (Ley 25.649): si no viene, se usa el indicado
            item.genericName || item.generic_name || item.medicationName || item.medication_name,
-           item.dosage || null,
-           item.frequency || null,
+           item.dosage || (tipo === 'practica' ? '' : null),
+           item.frequency || (tipo === 'practica' ? '' : null),
            item.duration || null,
            item.quantity || null,
            item.instructions || null,
