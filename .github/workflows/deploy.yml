@@ -332,4 +332,6 @@ jobs:
               docker exec mediclick-db pg_dump -U "$PU" -d "$PD" --data-only --no-owner -t schema_migrations -t roles -t permissions -t role_permissions -t insurers -t medicamentos -t mp_plans | docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion >/dev/null 2>>fisc-esquema.log || true
               echo "Esquema de fiscalización copiado ($(grep -c ERROR fisc-esquema.log) avisos)"
             fi
-            docker compose -p trm-fiscalizacion up -d --remove-orphans && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"
+            # Restos de una recreación cortada (contenedores "<id>_trm-fisc-api")
+            docker ps -a --format "{{.Names}}" | grep -E "^[0-9a-f]{12}_trm-fisc-" | xargs -r docker rm -f >/dev/null
+            docker compose -p trm-fiscalizacion up -d --remove-orphans --force-recreate fisc-api && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"
