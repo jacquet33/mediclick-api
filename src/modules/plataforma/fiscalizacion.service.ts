@@ -32,7 +32,7 @@ export class FiscalizacionService implements OnApplicationBootstrap {
 
   async cargar() {
     const ya = await this.db.queryOne(`SELECT value FROM platform_settings WHERE key = 'fiscalizacion_seed'`).catch(() => null);
-    if (ya) return;
+    if (ya) return this.ejemplos();
     this.logger.log('Cargando datos ficticios del entorno de fiscalización');
     // Receta electrónica prendida en este entorno
     await this.db.query(
@@ -77,12 +77,30 @@ export class FiscalizacionService implements OnApplicationBootstrap {
       pid[p.k] = r.id;
     }
 
-    // Recetas de ejemplo, una por escenario (con una sesión de doble factor abierta solo para la carga)
+    await this.db.query(`INSERT INTO platform_settings (key, value, updated_at) VALUES ('fiscalizacion_seed', $1, now()) ON CONFLICT (key) DO NOTHING`, [new Date().toISOString()]);
+    this.logger.log(`Datos ficticios listos. Médicos: ${medicos.map((m) => this.email(m.tag)).join(', ')}`);
+    await this.ejemplos();
+  }
+
+  /** Recetas de ejemplo, una por escenario. Se reintentan en cada arranque hasta que salgan todas. */
+  async ejemplos() {
+    const hecho = await this.db.queryOne(`SELECT value FROM platform_settings WHERE key = 'fiscalizacion_ejemplos'`).catch(() => null);
+    if (hecho) return;
+    const org = await this.db.queryOne(`SELECT id FROM organizations WHERE name = 'Consultorio de Prueba (Fiscalización)' LIMIT 1`);
+    if (!org) return;
+    const ids: Record<string, string> = {};
+    for (const [tag, dni] of [['medico-mp', '90000001'], ['medico-mn', '90000002']]) ids[tag] = (await this.db.queryOne(`SELECT id FROM doctors WHERE dni = $1`, [dni]))?.id;
+    const pid: Record<string, string> = {};
+    for (const [k, dni] of [['p1', '90000101'], ['p2', '90000102'], ['p3', '90000103'], ['p4', '90000104']]) pid[k] = (await this.db.queryOne(`SELECT id FROM patients WHERE dni = $1 AND organization_id = $2`, [dni, org.id]))?.id;
+    let fallas = 0;
+    const yaEmitidas = new Set((await this.db.queryMany(`SELECT notes FROM prescriptions WHERE organization_id = $1`, [org.id])).map((r) => r.notes));
+    // Sesión de doble factor abierta solo para la carga
     const sesion = async (doctorId: string) => (await this.db.queryOne(
       `INSERT INTO segundo_factor_sesiones (doctor_id, metodo, expira_at) VALUES ($1, 'email', now() + interval '10 minutes') RETURNING id`, [doctorId])).id;
     const emitir = async (doctor: string, dto: any) => {
+      if (yaEmitidas.has(dto.notes)) return;
       try { await this.rx.create(org.id, ids[doctor], dto, { sesion2fa: await sesion(ids[doctor]), ip: 'carga-fiscalizacion' }); }
-      catch (e) { this.logger.warn(`Ejemplo "${dto.notes}": ${e.message}`); }
+      catch (e) { fallas++; this.logger.warn(`Ejemplo "${dto.notes}": ${e.message}`); }
     };
     await emitir('medico-mp', { patientId: pid.p1, diagnosis: 'Faringitis aguda', diagnosisCode: 'J02.9', notes: 'Caso 1: medicamento venta bajo receta',
       items: [{ genericName: 'Ibuprofeno', medicationName: 'Ibupirac', presentation: '400 mg comp. x 20', pharmaceuticalForm: 'Comprimidos', dosage: '1 comprimido', frequency: 'Cada 8 horas', duration: '5 días', quantity: 1 }] });
@@ -97,7 +115,9 @@ export class FiscalizacionService implements OnApplicationBootstrap {
     await emitir('medico-mn', { patientId: pid.p4, diagnosis: 'Diabetes mellitus tipo 2', diagnosisCode: 'E11.9', notes: 'Caso 5: vigencia que empieza mañana', startsAt: manana,
       items: [{ genericName: 'Metformina', presentation: '850 mg comp. x 60', pharmaceuticalForm: 'Comprimidos', dosage: '1 comprimido', frequency: 'Con almuerzo y cena', duration: '30 días', quantity: 1 }] });
 
-    await this.db.query(`INSERT INTO platform_settings (key, value, updated_at) VALUES ('fiscalizacion_seed', $1, now()) ON CONFLICT (key) DO NOTHING`, [new Date().toISOString()]);
-    this.logger.log(`Datos ficticios listos. Médicos: ${medicos.map((m) => this.email(m.tag)).join(', ')}`);
+    if (!fallas) {
+      await this.db.query(`INSERT INTO platform_settings (key, value, updated_at) VALUES ('fiscalizacion_ejemplos', $1, now()) ON CONFLICT (key) DO NOTHING`, [new Date().toISOString()]);
+      this.logger.log('Recetas de ejemplo listas');
+    }
   }
 }

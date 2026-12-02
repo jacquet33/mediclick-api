@@ -227,7 +227,6 @@ jobs:
               ( umask 077; printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\nJWT_REFRESH_SECRET=%s\nENCRYPTION_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" "$(openssl rand -hex 48)" "$(openssl rand -hex 32)" > .env )
             fi
             IMG="${{ env.IMAGE_NAME }}:${{ github.sha }}"
-            docker pull -q "$IMG" >/dev/null && docker run --rm --entrypoint cat "$IMG" /app/migrations/init.sql > init.sql.tmp && [ -s init.sql.tmp ] && { [ -s init.sql ] || mv init.sql.tmp init.sql; rm -f init.sql.tmp; }
             cat > docker-compose.yml <<YAML
             services:
               fisc-db:
@@ -240,7 +239,6 @@ jobs:
                   POSTGRES_PASSWORD: \${DB_PASSWORD}
                 volumes:
                   - fiscdata:/var/lib/postgresql/data
-                  - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
                 healthcheck:
                   test: ["CMD-SHELL", "pg_isready -U trm_fisc"]
                   interval: 10s
@@ -310,14 +308,24 @@ jobs:
                 external: true
             YAML
             sed -i 's/^            //' docker-compose.yml
-            # Si la base de fiscalización quedó sin datos de prueba (instalación fallida), se recrea vacía.
-            # Nunca se toca si ya tiene la carga de prueba hecha.
+            # Si la base de fiscalización quedó incompleta (sin datos de prueba o con el esquema a medias), se recrea vacía.
+            # Solo tiene datos ficticios; nunca se toca una que esté completa.
             if docker ps -a --format "{{.Names}}" | grep -qx trm-fisc-db; then
               SEMBRADA=$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select count(*) from platform_settings where key='fiscalizacion_seed'" 2>/dev/null || echo 0)
               MEDICOS=$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select count(*) from doctors" 2>/dev/null || echo 0)
-              if [ "$SEMBRADA" = "0" ] && [ "$MEDICOS" = "0" ]; then
-                echo "Fiscalización sin datos: se recrea la base de prueba"
+              COMPLETA=$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select to_regclass('public.consulta_seguimientos') is not null" 2>/dev/null || echo f)
+              if { [ "$SEMBRADA" = "0" ] && [ "$MEDICOS" = "0" ]; } || [ "$COMPLETA" != "t" ]; then
+                echo "Fiscalización incompleta: se recrea la base de prueba"
                 docker compose -p trm-fiscalizacion down -v
               fi
+            fi
+            # Base nueva: mismo esquema que producción (sin datos) + tablas de referencia públicas
+            docker compose -p trm-fiscalizacion up -d fisc-db
+            for i in $(seq 1 30); do docker exec trm-fisc-db pg_isready -U trm_fisc -d trm_fiscalizacion >/dev/null 2>&1 && break; sleep 2; done
+            if [ "$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select to_regclass('public.doctors') is not null" 2>/dev/null)" != "t" ]; then
+              PU=$(docker exec mediclick-db printenv POSTGRES_USER); PD=$(docker exec mediclick-db printenv POSTGRES_DB)
+              docker exec mediclick-db pg_dump -U "$PU" -d "$PD" --schema-only --no-owner --no-privileges | docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion >/dev/null 2>fisc-esquema.log || true
+              docker exec mediclick-db pg_dump -U "$PU" -d "$PD" --data-only --no-owner -t schema_migrations -t roles -t permissions -t role_permissions -t insurers -t medicamentos -t mp_plans | docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion >/dev/null 2>>fisc-esquema.log || true
+              echo "Esquema de fiscalización copiado ($(grep -c ERROR fisc-esquema.log) avisos)"
             fi
             docker compose -p trm-fiscalizacion up -d --remove-orphans && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"
