@@ -310,4 +310,14 @@ jobs:
                 external: true
             YAML
             sed -i 's/^            //' docker-compose.yml
+            # Si la base de fiscalización quedó sin datos de prueba (instalación fallida), se recrea vacía.
+            # Nunca se toca si ya tiene la carga de prueba hecha.
+            if docker ps -a --format "{{.Names}}" | grep -qx trm-fisc-db; then
+              SEMBRADA=$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select count(*) from platform_settings where key='fiscalizacion_seed'" 2>/dev/null || echo 0)
+              MEDICOS=$(docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select count(*) from doctors" 2>/dev/null || echo 0)
+              if [ "$SEMBRADA" = "0" ] && [ "$MEDICOS" = "0" ]; then
+                echo "Fiscalización sin datos: se recrea la base de prueba"
+                docker compose -p trm-fiscalizacion down -v
+              fi
+            fi
             docker compose -p trm-fiscalizacion up -d --remove-orphans && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"

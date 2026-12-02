@@ -77,7 +77,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     try {
       await c.query(`CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())`);
       const done = new Set((await c.query('SELECT filename FROM schema_migrations')).rows.map((r) => r.filename));
-      if (done.size === 0) {
+      // Bases viejas creadas sin registro de migraciones: se toman como aplicadas hasta la 019.
+      // Una base nueva (creada con init.sql, p. ej. el entorno de fiscalización) corre todas.
+      if (done.size === 0 && process.env.ENTORNO !== 'fiscalizacion') {
         const existing = await c.query(`SELECT to_regclass('public.doctors') IS NOT NULL AS ok`);
         if (existing.rows[0].ok) {
           for (const f of files.filter((f) => f < '020')) {

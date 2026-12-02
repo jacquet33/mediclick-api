@@ -215,7 +215,8 @@ export class PrescriptionService {
       const diagnosisCode = dto.diagnosisCode || dto.diagnosis_code;
       const notes = dto.notes;
 
-      const dias = [30, 60, 90].includes(Number(dto.expiresInDays || dto.expires_in_days)) ? Number(dto.expiresInDays || dto.expires_in_days) : 30;
+      const pedidos = Math.round(Number(dto.expiresInDays || dto.expires_in_days));
+      const dias = Number.isFinite(pedidos) && pedidos >= 1 && pedidos <= 365 ? pedidos : 30;
       const expiresAt = new Date(desde);
       expiresAt.setDate(expiresAt.getDate() + dias);
 

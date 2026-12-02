@@ -446,12 +446,7 @@
          },
          "expiresInDays": {
           "type": "integer",
-          "description": "30, 60 o 90 días desde el inicio de vigencia",
-          "enum": [
-           30,
-           60,
-           90
-          ]
+          "description": "Días de validez desde el inicio de vigencia (1 a 365, por defecto 30)"
          },
          "condicionExpendio": {
           "type": "string",
