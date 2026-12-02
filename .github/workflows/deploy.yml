@@ -220,3 +220,94 @@ jobs:
             docker image prune -f
             sleep 8
             curl -sf http://localhost:3100/api/v1/health && echo "API OK" || echo "API WARN"
+            # ── Entorno de fiscalización (Disp. 1/2025 DNSISA, Anexo I) ─────────────────────────────
+            # Misma imagen que producción, base y secretos propios, datos ficticios. https://fiscalizacion.tusrecetasmed.com
+            mkdir -p /opt/mediclick/fiscalizacion && cd /opt/mediclick/fiscalizacion
+            if [ ! -s .env ]; then
+              ( umask 077; printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\nJWT_REFRESH_SECRET=%s\nENCRYPTION_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" "$(openssl rand -hex 48)" "$(openssl rand -hex 32)" > .env )
+            fi
+            IMG="${{ env.IMAGE_NAME }}:${{ github.sha }}"
+            docker pull -q "$IMG" >/dev/null && docker run --rm --entrypoint cat "$IMG" /app/migrations/init.sql > init.sql.tmp && [ -s init.sql.tmp ] && { [ -s init.sql ] || mv init.sql.tmp init.sql; rm -f init.sql.tmp; }
+            cat > docker-compose.yml <<YAML
+            services:
+              fisc-db:
+                image: postgres:16-alpine
+                container_name: trm-fisc-db
+                restart: unless-stopped
+                environment:
+                  POSTGRES_DB: trm_fiscalizacion
+                  POSTGRES_USER: trm_fisc
+                  POSTGRES_PASSWORD: \${DB_PASSWORD}
+                volumes:
+                  - fiscdata:/var/lib/postgresql/data
+                  - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+                healthcheck:
+                  test: ["CMD-SHELL", "pg_isready -U trm_fisc"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 10
+                deploy:
+                  resources:
+                    limits:
+                      memory: 384M
+                networks: [fisc-net]
+              fisc-api:
+                image: $IMG
+                container_name: trm-fisc-api
+                restart: unless-stopped
+                depends_on:
+                  fisc-db:
+                    condition: service_healthy
+                environment:
+                  NODE_ENV: production
+                  PORT: 3000
+                  ENTORNO: fiscalizacion
+                  FISCALIZACION_SEED: "true"
+                  DATABASE_URL: postgresql://trm_fisc:\${DB_PASSWORD}@fisc-db:5432/trm_fiscalizacion
+                  JWT_SECRET: \${JWT_SECRET}
+                  JWT_REFRESH_SECRET: \${JWT_REFRESH_SECRET}
+                  ENCRYPTION_KEY: \${ENCRYPTION_KEY}
+                  BASE_URL: https://fiscalizacion.tusrecetasmed.com
+                  API_BASE_URL: https://fiscalizacion.tusrecetasmed.com
+                  CORS_ORIGINS: https://fiscalizacion.tusrecetasmed.com
+                  PLATFORM_ADMIN_EMAILS: "${{ secrets.PLATFORM_ADMIN_EMAILS }}"
+                  FISCALIZACION_EMAIL: "${{ vars.FISCALIZACION_EMAIL }}"
+                  SMTP_HOST: "${{ secrets.SMTP_HOST }}"
+                  SMTP_PORT: "${{ secrets.SMTP_PORT }}"
+                  SMTP_USER: "${{ secrets.SMTP_USER }}"
+                  SMTP_PASS: "${{ secrets.SMTP_PASS }}"
+                  SMTP_FROM: "${{ secrets.SMTP_FROM }}"
+                  RENAPDIS_PLATFORM_ID: "${{ vars.RENAPDIS_PLATFORM_ID }}"
+                  RENAPDIS_REPOSITORY_ID: "${{ vars.RENAPDIS_REPOSITORY_ID }}"
+                  # Repositorio de prueba del Ministerio (cuando lo entreguen)
+                  MSAL_REPO_URL: "${{ vars.MSAL_REPO_URL_FISCALIZACION }}"
+                  MSAL_REPO_TOKEN: "${{ secrets.MSAL_REPO_TOKEN_FISCALIZACION }}"
+                  AI_PROVIDER: none
+                healthcheck:
+                  test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/v1/health"]
+                  interval: 30s
+                  timeout: 10s
+                  retries: 3
+                  start_period: 60s
+                deploy:
+                  resources:
+                    limits:
+                      memory: 512M
+                labels:
+                  - "traefik.enable=true"
+                  - "traefik.http.routers.trm-fisc.rule=Host(\`fiscalizacion.tusrecetasmed.com\`)"
+                  - "traefik.http.routers.trm-fisc.entrypoints=websecure"
+                  - "traefik.http.routers.trm-fisc.tls=true"
+                  - "traefik.http.routers.trm-fisc.tls.certresolver=letsencrypt"
+                  - "traefik.http.services.trm-fisc.loadbalancer.server.port=3000"
+                  - "traefik.docker.network=traefik-public"
+                networks: [fisc-net, traefik-public]
+            volumes:
+              fiscdata:
+            networks:
+              fisc-net:
+              traefik-public:
+                external: true
+            YAML
+            sed -i 's/^            //' docker-compose.yml
+            docker compose -p trm-fiscalizacion up -d --remove-orphans && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"

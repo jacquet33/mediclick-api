@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
+import { BUSCADOR_MEDICAMENTOS, NOMBRE_CONDICION } from './condicion-expendio';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const PDFDocument = require('pdfkit');
@@ -74,7 +75,8 @@ export class PrescriptionPdfService {
         d.email AS doctor_email, d.phone AS doctor_phone,
         d.medical_license AS doctor_medical_license, d.specialty AS doctor_specialty,
         d.license_type AS doctor_license_type, d.medical_license_province AS doctor_license_province, d.dni AS doctor_dni,
-        d.signature_image AS doctor_signature_image,
+        d.signature_image AS doctor_signature_image, d.refeps_code AS doctor_refeps, d.title_prefix AS doctor_title,
+        p.address AS patient_address, p.city AS patient_city,
         p.first_name AS patient_first_name, p.last_name AS patient_last_name,
         p.dni AS patient_dni, p.date_of_birth AS patient_date_of_birth,
         p.gender AS patient_gender, p.blood_type AS patient_blood_type,
@@ -146,6 +148,13 @@ export class PrescriptionPdfService {
       const patientName = `${rx.patient_first_name} ${rx.patient_last_name}`.toUpperCase();
       const gender = rx.patient_gender === 'female' ? 'Femenino' : rx.patient_gender === 'male' ? 'Masculino' : 'Otro';
 
+      // Entorno de fiscalización: marca de agua para que nunca se confunda con una receta real
+      if (process.env.ENTORNO === 'fiscalizacion') {
+        doc.save().rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] })
+          .fontSize(46).font('Helvetica-Bold').fillColor('#C2414B').fillOpacity(0.12)
+          .text('FISCALIZACIÓN · SIN VALIDEZ', 0, doc.page.height / 2 - 30, { width: doc.page.width, align: 'center' })
+          .restore().fillOpacity(1);
+      }
       let y = doc.page.margins.top;
 
       // ═══════════════════════════════════════════════════════
@@ -188,12 +197,21 @@ export class PrescriptionPdfService {
         .text(`Dr/a. ${doctorName}`, LEFT, y, { width: W, align: 'center' });
       y += 15;
 
+      const r: any = rx;
+      const matricula = r.doctor_license_type === 'MN'
+        ? `Matrícula Nacional ${r.doctor_medical_license || 'S/N'} (Ministerio de Salud de la Nación)`
+        : `Matrícula Provincial ${r.doctor_medical_license || 'S/N'}${r.doctor_license_province ? ' · ' + r.doctor_license_province : ''}`;
       doc.fontSize(9).font('Helvetica').fillColor('#555555')
-        .text(`${rx.doctor_specialty || 'MÉDICO'}  |  Matrícula Prov.: ${rx.doctor_medical_license || 'S/N'}`, LEFT, y, { width: W, align: 'center' });
-      y += 18;
+        .text(`Médico/a${rx.doctor_specialty ? ' · ' + rx.doctor_specialty : ''}  |  ${matricula}`, LEFT, y, { width: W, align: 'center' });
+      y += 12;
+      const domProf = [rx.org_address, rx.org_city, rx.org_province].filter(Boolean).join(', ');
+      doc.fontSize(8).fillColor('#666666')
+        .text([r.doctor_refeps ? `REFEPS ${r.doctor_refeps}` : '', domProf ? `Domicilio profesional: ${domProf}` : ''].filter(Boolean).join('  |  '), LEFT, y, { width: W, align: 'center' });
+      y += 14;
 
-      // Fechas
-      const dateBlock = `Creada: ${fmtDate(rx.issued_at)}     Válida hasta: ${fmtDate(rx.expires_at)}`;
+      // Fechas (Res. 2214/2025: confección e inicio de vigencia)
+      const desde = r.starts_at || rx.issued_at;
+      const dateBlock = `Fecha de emisión: ${fmtDate(rx.issued_at)}     Válida desde: ${fmtDate(desde)}     Válida hasta: ${fmtDate(rx.expires_at)}`;
       doc.fontSize(8).font('Helvetica').fillColor('#666666')
         .text(dateBlock, LEFT, y, { width: W, align: 'center' });
       y += 18;
@@ -228,16 +246,20 @@ export class PrescriptionPdfService {
       }
       y += 14;
 
-      // Obra social
-      if (rx.patient_insurance_provider) {
-        const insurance = [
-          rx.patient_insurance_provider,
-          rx.patient_insurance_plan ? `PLAN: ${rx.patient_insurance_plan}` : null,
-          rx.patient_insurance_number ? `N° Credencial: ${rx.patient_insurance_number}` : null,
-        ].filter(Boolean).join(' | ');
-
-        doc.fontSize(8).font('Helvetica-Bold').fillColor('#444444')
-          .text(insurance, LEFT + 10, y, { width: W - 20 });
+      // Cobertura usada en la receta (las nuevas la guardan; las viejas usan la del paciente)
+      const cob = r.firma_v3
+        ? { n: r.cobertura_nombre, p: r.cobertura_plan, a: r.cobertura_afiliado }
+        : { n: rx.patient_insurance_provider, p: rx.patient_insurance_plan, a: rx.patient_insurance_number };
+      const insurance = cob.n ? [
+        `Cobertura: ${cob.n}`,
+        cob.p ? `Plan: ${cob.p}` : null,
+        cob.a ? `N° de afiliado: ${cob.a}` : null,
+      ].filter(Boolean).join(' | ') : 'Cobertura: sin cobertura (particular)';
+      doc.fontSize(8).font('Helvetica-Bold').fillColor('#444444')
+        .text(insurance, LEFT + 10, y, { width: W / 2 + 40 });
+      if (r.patient_address) {
+        doc.fontSize(8).font('Helvetica').fillColor('#555555')
+          .text(`Domicilio: ${[r.patient_address, r.patient_city].filter(Boolean).join(', ')}`, LEFT + W / 2 + 40, y, { width: W / 2 - 50, align: 'right' });
       }
       y += 20;
 
@@ -249,23 +271,28 @@ export class PrescriptionPdfService {
       // CUERPO DE LA RECETA - Rp./
       // ═══════════════════════════════════════════════════════
 
+      const practica = r.tipo === 'practica';
       doc.fontSize(14).font('Helvetica-Bold').fillColor('#1F5130')
-        .text('Rp./', LEFT, y);
+        .text(practica ? 'Orden de estudios / prácticas' : 'Rp./', LEFT, y);
+      if (!practica && r.condicion_expendio) {
+        doc.fontSize(8).font('Helvetica-Bold').fillColor('#555555')
+          .text(NOMBRE_CONDICION[r.condicion_expendio] || '', LEFT, y + 4, { width: W, align: 'right' });
+      }
       y += 22;
 
-      // Medicamentos
+      // Ítems: el principio activo (IFA) va primero y más destacado que la marca (Res. 2214/2025, Anexo II)
       for (const item of rx.items) {
-        // Bullet + nombre comercial
-        doc.fontSize(10).font('Helvetica-Bold').fillColor('#333333')
+        const it: any = item;
+        const ifa = it.generic_name || item.medication_name;
+        doc.fontSize(11).font('Helvetica-Bold').fillColor('#1B2A20')
           .text('•', LEFT + 5, y, { continued: true })
-          .text(` ${item.medication_name}`, { continued: false });
-        y += 14;
+          .text(` ${ifa}${practica && it.codigo ? '  (código ' + it.codigo + ')' : ''}`, { continued: false });
+        y += 15;
 
-        // Nombre genérico / DCI (Ley 25.649)
-        if ((item as any).generic_name) {
-          doc.fontSize(8).font('Helvetica-Oblique').fillColor('#1F5130')
-            .text(`  DCI: ${(item as any).generic_name}`, LEFT + 15, y, { width: W - 30 });
-          y += 12;
+        if (!practica && it.generic_name && item.medication_name && item.medication_name.trim().toLowerCase() !== it.generic_name.trim().toLowerCase()) {
+          doc.fontSize(8).font('Helvetica').fillColor('#666666')
+            .text(`  Marca sugerida: ${item.medication_name}`, LEFT + 15, y, { width: W - 30 });
+          y += 11;
         }
         if ((item as any).cuir) {
           doc.fontSize(7).font('Helvetica').fillColor('#777777')
@@ -412,7 +439,7 @@ export class PrescriptionPdfService {
         .text('RECETA ELECTRÓNICA — Ley 27.553', textStartX, footerY + 8, { width: textW });
 
       doc.fontSize(7).font('Helvetica').fillColor('#555555')
-        .text(`Emitida: ${fmtDate(rx.issued_at)}  |  Vence: ${fmtDate(rx.expires_at)}`, textStartX, footerY + 20, { width: textW });
+        .text(`Emitida: ${fmtDate(rx.issued_at)}  |  Desde: ${fmtDate(desde)}  |  Vence: ${fmtDate(rx.expires_at)}`, textStartX, footerY + 20, { width: textW });
 
       doc.fontSize(7).font('Helvetica').fillColor('#555555')
         .text(`${rx.doctor_specialty?.toUpperCase() || 'MÉDICO'} — ${doctorName}`, textStartX, footerY + 32, { width: textW });
@@ -429,11 +456,17 @@ export class PrescriptionPdfService {
           .text(`Firma electrónica: SHA-256 ${rx.content_hash.slice(0, 32)}… · clave ${rx.signature_key_id || ''}`, textStartX, footerY + 68, { width: textW });
       }
 
+      // Buscador Nacional de Medicamentos (Disp. 1/2025 DNSISA, art. 5)
+      if (!practica) {
+        doc.fontSize(6.5).font('Helvetica').fillColor('#1F5130')
+          .text(`Consultá precios y alternativas en el Buscador Nacional de Medicamentos: ${BUSCADOR_MEDICAMENTOS.replace('https://', '')}`,
+            LEFT, footerY + 84, { width: W, align: 'center', link: BUSCADOR_MEDICAMENTOS, underline: false });
+      }
       // Leyenda legal
       doc.fontSize(6).font('Helvetica-Oblique').fillColor('#AAAAAA')
         .text(
-          'Receta generada electrónicamente conforme Ley 27.553. Escanee el código QR para verificar autenticidad.',
-          LEFT, footerY + 92, { width: W, align: 'center' },
+          'Receta generada electrónicamente conforme Ley 27.553 y Res. 2214/2025. Escanee el código QR para verificar autenticidad.',
+          LEFT, footerY + 94, { width: W, align: 'center' },
         );
 
       // Línea inferior decorativa

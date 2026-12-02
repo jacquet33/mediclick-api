@@ -24,6 +24,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Error interno del servidor';
     let errors: string[] | undefined;
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -34,6 +35,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       } else if (typeof exResponse === 'object' && exResponse !== null) {
         const r = exResponse as any;
         message = r.message || r.error || message;
+        if (typeof r.code === 'string') code = r.code;  // p. ej. 'segundo_factor': la app sabe qué pedir
 
         // class-validator returns message as array
         if (Array.isArray(r.message)) {
@@ -66,6 +68,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       statusCode: status,
       message,
       ...(errors && { errors }),
+      ...(code && { code }),
       ...(requestId && { requestId }),
       timestamp: new Date().toISOString(),
       path: request.url,

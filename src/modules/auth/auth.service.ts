@@ -6,6 +6,14 @@ import * as bcrypt from 'bcrypt';
 import { DatabaseService } from '../../database/database.service';
 import { EmailService } from '../email/email.service';
 import { createHash, timingSafeEqual, randomUUID } from 'crypto';
+import { problemaClave } from '../../common/cifrado';
+import { RegistroActividadService } from '../../common/registro-actividad.service';
+
+/** Rechaza contraseñas que no cumplen la política (10+ caracteres, mayúscula, minúscula, número y símbolo) */
+export function exigirClaveSegura(clave: string) {
+  const p = problemaClave(clave);
+  if (p) throw new BadRequestException(p);
+}
 
 const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
 const safeEqual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -80,13 +88,14 @@ export class AuthService {
     private config: ConfigService,
     private emailService: EmailService,
     private avisos: AvisosAdminService,
+    private registro: RegistroActividadService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
   // LOGIN UNIFICADO
   // ═══════════════════════════════════════════════════════════
 
-  async login(dto: LoginDto): Promise<AuthSession> {
+  async login(dto: LoginDto, ip?: string): Promise<AuthSession> {
     const email = dto.email.toLowerCase().trim();
 
     // Buscar en la vista unificada
@@ -95,10 +104,21 @@ export class AuthService {
       [email],
     );
 
-    if (!user) throw new UnauthorizedException('Credenciales inválidas');
+    if (!user) {
+      this.registro.registrar({ actorTipo: 'publico', accion: 'login_fallido', recurso: 'login', ip, detalle: { email } });
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
 
     const valid = await bcrypt.compare(dto.password, user.password_hash);
-    if (!valid) throw new UnauthorizedException('Credenciales inválidas');
+    if (!valid) {
+      this.registro.registrar({ actorTipo: user.user_type, actorId: user.user_id, accion: 'login_fallido', recurso: 'login', ip });
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
+    this.registro.registrar({ actorTipo: user.user_type, actorId: user.user_id, accion: 'login', recurso: 'login', ip });
+    // Si la contraseña no cumple la política vigente, se le pide cambiarla (y no puede recetar hasta hacerlo)
+    const claveSegura = !problemaClave(dto.password);
+    if (user.user_type === 'doctor') await this.db.query(`UPDATE doctors SET clave_segura = $2 WHERE id = $1`, [user.user_id, claveSegura]).catch(() => undefined);
+    if (!claveSegura) user.debe_cambiar_clave = true;
 
     switch (user.user_type) {
       case 'doctor': return this.buildDoctorSession(user);
@@ -232,6 +252,7 @@ export class AuthService {
       throw new ConflictException('Ya existe una cuenta con ese email. Ingresá con tu contraseña o recuperala.');
     }
 
+    exigirClaveSegura(dto.password);
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     // Transacción: crear doctor + org individual + agenda default + booking page
@@ -312,6 +333,7 @@ export class AuthService {
     const existingAuth = await this.db.queryOne('SELECT id FROM patient_auth WHERE email = $1', [email]);
     if (existingAuth) throw new ConflictException('Ya tenés una cuenta con este email');
 
+    exigirClaveSegura(dto.password);
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     // Vincular con un paciente existente solo si se demuestra que es la misma persona:
@@ -394,6 +416,7 @@ export class AuthService {
     const exists = await this.db.queryOne('SELECT id FROM staff WHERE email = $1', [email]);
     if (exists) throw new ConflictException('Email ya registrado');
 
+    exigirClaveSegura(dto.password);
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const staffMember = await this.db.queryOne(
       `INSERT INTO staff (email, password_hash, first_name, last_name, phone)
@@ -465,12 +488,56 @@ export class AuthService {
       if (user) {
         const valid = await bcrypt.compare(currentPassword, user.password_hash);
         if (!valid) throw new UnauthorizedException('Contraseña actual incorrecta');
+        exigirClaveSegura(newPassword);
         const newHash = await bcrypt.hash(newPassword, 12);
         await this.db.query(`UPDATE ${table} SET password_hash = $1, refresh_token_hash = NULL WHERE id = $2`, [newHash, userId]);
+        if (table === 'doctors') await this.db.query(`UPDATE doctors SET clave_segura = true WHERE id = $1`, [userId]).catch(() => undefined);
+        this.registro.registrar({ actorTipo: table === 'doctors' ? 'doctor' : table === 'staff' ? 'staff' : 'patient', actorId: userId, accion: 'cambio_clave', recurso: 'login' });
         return;
       }
     }
     throw new UnauthorizedException('Usuario no encontrado');
+  }
+
+  // ─── Recuperar contraseña ───────────────────────────────
+
+  async pedirRecuperacion(emailIn: string, ip?: string) {
+    const email = emailIn.toLowerCase().trim();
+    if (!email.includes('@')) return;
+    const user = await this.db.queryOne(`SELECT user_id, user_type FROM v_login_lookup WHERE email = $1 AND is_active = true`, [email]);
+    if (!user) return;
+    const recientes = await this.db.queryOne(`SELECT count(*)::int AS n FROM clave_recuperaciones WHERE email = $1 AND created_at > now() - interval '1 hour'`, [email]);
+    if (recientes.n >= 3) return;
+    const token = randomUUID() + randomUUID().replace(/-/g, '');
+    await this.db.query(
+      `INSERT INTO clave_recuperaciones (email, user_id, user_type, token_hash, expira_at) VALUES ($1,$2,$3,$4, now() + interval '1 hour')`,
+      [email, user.user_id, user.user_type, sha256(token)]);
+    const base = this.config.get('BASE_URL') || 'https://tusrecetasmed.com';
+    const link = `${base}/portal#nueva-clave=${token}`;
+    await this.emailService.send({
+      to: email,
+      subject: 'Elegí una contraseña nueva en TusRecetasMed',
+      html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto"><h2 style="color:#1F5130">Recuperar contraseña</h2>
+        <p>Recibimos un pedido para cambiar la contraseña de tu cuenta. El enlace vale 1 hora y sirve una sola vez.</p>
+        <p><a href="${link}" style="display:inline-block;background:#1F5130;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none">Elegir contraseña nueva</a></p>
+        <p style="color:#666;font-size:13px">Si no lo pediste vos, ignorá este mail: tu contraseña no cambia.</p></div>`,
+    });
+    this.registro.registrar({ actorTipo: user.user_type, actorId: user.user_id, accion: 'recuperar_clave', recurso: 'login', ip });
+  }
+
+  async restablecerClave(token: string, password: string, ip?: string) {
+    const r = await this.db.queryOne(
+      `SELECT id, user_id, user_type FROM clave_recuperaciones WHERE token_hash = $1 AND usado_at IS NULL AND expira_at > now()`, [sha256(token)]);
+    if (!r) throw new BadRequestException('El enlace venció o ya se usó. Pedí uno nuevo.');
+    exigirClaveSegura(password);
+    const table = r.user_type === 'doctor' ? 'doctors' : r.user_type === 'staff' ? 'staff' : 'patient_auth';
+    const hash = await bcrypt.hash(password, 12);
+    await this.db.query(`UPDATE ${table} SET password_hash = $1, refresh_token_hash = NULL WHERE id = $2`, [hash, r.user_id]);
+    if (table === 'doctors') await this.db.query(`UPDATE doctors SET clave_segura = true WHERE id = $1`, [r.user_id]);
+    await this.db.query(`UPDATE clave_recuperaciones SET usado_at = now() WHERE id = $1`, [r.id]);
+    // Cierra las sesiones de prescripción abiertas
+    if (table === 'doctors') await this.db.query(`UPDATE segundo_factor_sesiones SET cerrada_at = now() WHERE doctor_id = $1 AND cerrada_at IS NULL`, [r.user_id]).catch(() => undefined);
+    this.registro.registrar({ actorTipo: r.user_type, actorId: r.user_id, accion: 'cambio_clave', recurso: 'login', ip, detalle: { via: 'recuperacion' } });
   }
 
   // ─── Helpers ────────────────────────────────────────────

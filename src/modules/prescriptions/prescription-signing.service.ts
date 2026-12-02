@@ -50,6 +50,7 @@ export class PrescriptionSigningService {
   async contenido(prescriptionId: string) {
     const rx = await this.db.queryOne(
       `SELECT rx.id, rx.cuir, rx.cuir_group, rx.verification_code, rx.issued_at, rx.expires_at, rx.diagnosis, rx.diagnosis_code,
+              rx.firma_v3, rx.starts_at, rx.tipo, rx.condicion_expendio, rx.cobertura_nombre, rx.cobertura_plan, rx.cobertura_afiliado,
               d.first_name AS d_fn, d.last_name AS d_ln, d.medical_license, d.license_type, d.medical_license_province, d.dni AS d_dni, d.specialty,
               p.first_name AS p_fn, p.last_name AS p_ln, p.dni AS p_dni, rx.patient_cuil, p.gender AS p_sexo, p.date_of_birth, p.insurance_provider, p.insurance_number, p.insurance_plan,
               d.refeps_code,
@@ -63,13 +64,14 @@ export class PrescriptionSigningService {
     );
     if (!rx) return null;
     const items = await this.db.queryMany(
-      `SELECT cuir, generic_name, medication_name, presentation, pharmaceutical_form, dosage, frequency, duration, quantity
+      `SELECT cuir, generic_name, medication_name, presentation, pharmaceutical_form, dosage, frequency, duration, quantity, codigo
        FROM prescription_items WHERE prescription_id = $1 ORDER BY sort_order, created_at`,
       [prescriptionId],
     );
     const t = (x: any) => (x == null ? '' : String(x).trim());
     // v1: recetas firmadas antes del CUIR numérico (se verifican con el formato con el que se firmaron)
     const v2 = rx.cuir_group != null;
+    const v3 = rx.firma_v3 === true;
     const out: any = {
       v: v2 ? 2 : 1,
       cuir: t(rx.cuir),
@@ -92,6 +94,14 @@ export class PrescriptionSigningService {
         forma: t(i.pharmaceutical_form), dosis: t(i.dosage), frecuencia: t(i.frequency), duracion: t(i.duration), cantidad: t(i.quantity),
       })),
     };
+    if (v3) {
+      out.v = 3;
+      out.tipo = t(rx.tipo);
+      out.condicion = t(rx.condicion_expendio);
+      out.desde = rx.starts_at ? new Date(rx.starts_at).toISOString() : out.emitida;
+      out.cobertura = { nombre: t(rx.cobertura_nombre), plan: t(rx.cobertura_plan), afiliado: t(rx.cobertura_afiliado) };
+      out.items.forEach((x: any, i: number) => { x.codigo = t(items[i].codigo); });
+    }
     if (!v2) {
       delete out.prescriptor.refeps; delete out.paciente.cuil; delete out.paciente.sexo;
       out.items.forEach((x: any) => delete x.cuir);
@@ -129,13 +139,15 @@ export class PrescriptionSigningService {
     const dig = (v: any, n: number) => String(v || '').replace(/\D/g, '').slice(-n).padStart(n, '0');
     const plataforma = dig(this.config.get('RENAPDIS_PLATFORM_ID'), 4);
     const repositorio = dig(this.config.get('RENAPDIS_REPOSITORY_ID') || this.config.get('RENAPDIS_PLATFORM_ID'), 4);
-    const tipo = dig(this.config.get('CUIR_TIPO_MEDICAMENTO') || '0100', 4);
     const rx = await this.db.queryOne(
-      `SELECT o.province AS org_prov, d.medical_license_province AS lic_prov
+      `SELECT o.province AS org_prov, d.medical_license_province AS lic_prov, d.license_type, rx.tipo, rx.condicion_expendio
        FROM prescriptions rx JOIN organizations o ON o.id = rx.organization_id JOIN doctors d ON d.id = rx.doctor_id WHERE rx.id = $1`,
       [prescriptionId],
     );
-    const juris = codigoProvincia(rx?.org_prov) !== '00' ? codigoProvincia(rx?.org_prov) : codigoProvincia(rx?.lic_prov);
+    const tipo = dig(this.moduloTipo(rx?.tipo, rx?.condicion_expendio), 4);
+    // Módulo 3: jurisdicción de la matrícula usada (la provincial si es M.P.; con M.N., la del consultorio)
+    const lic = rx?.license_type !== 'MN' ? codigoProvincia(rx?.lic_prov) : '00';
+    const juris = lic !== '00' ? lic : codigoProvincia(rx?.org_prov);
     const grupo = (await this.db.queryOne(`SELECT nextval('cuir_group_seq')::text AS n`)).n;
     const base = `${plataforma}${repositorio}${juris}${tipo}${grupo}`;
     await this.db.query(`UPDATE prescriptions SET cuir = $2, cuir_group = $3 WHERE id = $1 AND cuir IS NULL`, [prescriptionId, base, grupo]);
@@ -146,6 +158,23 @@ export class PrescriptionSigningService {
       [prescriptionId, base],
     );
     return base;
+  }
+
+  /**
+   * Módulo 4 del CUIR: tipo (2) + subtipo (2). Medicamento = 01 con la condición de expendio
+   * (01 libre, 02 bajo receta, 03 bajo receta archivada); estudios, prácticas y dispositivos completan con 00.
+   * Los valores se pueden ajustar por variable de entorno si la DNSISA publica otra tabla.
+   */
+  moduloTipo(tipo?: string, condicion?: string) {
+    if (tipo === 'practica') return this.config.get('CUIR_TIPO_PRACTICA') || '0200';
+    const env = this.config.get<string>('CUIR_TIPO_MEDICAMENTO');
+    const sub: Record<string, string> = {
+      libre: this.config.get('CUIR_SUBTIPO_LIBRE') || '01',
+      bajo_receta: this.config.get('CUIR_SUBTIPO_BAJO_RECETA') || '02',
+      archivada: this.config.get('CUIR_SUBTIPO_ARCHIVADA') || '03',
+    };
+    if (condicion && sub[condicion]) return '01' + sub[condicion];
+    return env && env !== '0100' ? env : '01' + sub.bajo_receta;
   }
 
   /** Revisa que la receta no se haya modificado y que la firma sea de la plataforma */

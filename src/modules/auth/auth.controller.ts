@@ -43,7 +43,7 @@ export class AuthController {
       throw new HttpException('Demasiados intentos fallidos con este email. Esperá 15 minutos o recuperá tu contraseña.', 429);
     }
     try {
-      const r: any = await this.authService.login(dto);
+      const r: any = await this.authService.login(dto, this.ctx(req).ip);
       await this.redis.client?.del(this.claveBloqueo(dto.email)).catch(() => undefined);
       this.act.registrar({ kind: 'login_ok', userType: r?.userType || r?.user?.user_type, userId: r?.user?.id || r?.user?.user_id, email: dto.email, ...this.ctx(req) });
       return r;
@@ -88,6 +88,23 @@ export class AuthController {
     // Era público y permitía sumarse a cualquier consultorio: ahora el titular crea las cuentas desde Equipo
     // (POST /api/v1/organizations/:orgId/members/staff).
     throw new ForbiddenException('Las cuentas de secretaría las crea el médico titular desde Equipo y roles');
+  }
+
+  /** Recuperar contraseña: manda un enlace por mail (siempre responde igual, para no revelar qué emails existen) */
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @StrictThrottle()
+  async forgot(@Body('email') email: string, @Req() req: Request) {
+    await this.authService.pedirRecuperacion(String(email || ''), this.ctx(req).ip).catch(() => undefined);
+    return { message: 'Si el email está registrado, te mandamos un enlace para elegir una contraseña nueva.' };
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @StrictThrottle()
+  async reset(@Body('token') token: string, @Body('password') password: string, @Req() req: Request) {
+    await this.authService.restablecerClave(String(token || ''), String(password || ''), this.ctx(req).ip);
+    return { message: 'Contraseña actualizada. Ya podés ingresar.' };
   }
 
   @Post('refresh')

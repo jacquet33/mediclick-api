@@ -506,6 +506,7 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
       </div>
       <div id="loginError" class="error hidden"></div>
       <button type="submit" class="btn btn-primary mt-16" style="width:100%">Ingresar</button>
+      <p class="center" style="margin-top:10px;font-size:13px"><a href="#" onclick="olvideClave();return false" style="color:var(--primary)">¿Olvidaste tu contraseña?</a></p>
       </form>
       
       <div style="display:flex;align-items:center;gap:12px;margin:16px 0">
@@ -527,7 +528,7 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
       <div class="field"><label>Apellido</label><input id="regLN" placeholder="Pérez"></div>
       <div class="field"><label>Email</label><input id="regEM" type="email" placeholder="tu@email.com"></div>
       <div class="field"><label>Celular</label><input id="regPH" type="tel" placeholder="3447412345"></div>
-      <div class="field"><label>Contraseña</label><input id="regPW" type="password" placeholder="Mín. 6 caracteres"></div>
+      <div class="field"><label>Contraseña</label><input id="regPW" type="password" autocomplete="new-password" placeholder="10+ caracteres, mayúscula, número y símbolo"></div>
       <div id="regError" class="error hidden"></div>
       <button class="btn btn-primary mt-8" onclick="doRegister()">Crear cuenta</button>
       <button class="btn btn-outline mt-8" onclick="hideRegister()">Volver al login</button>
@@ -551,13 +552,15 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
     </div>
     <nav id="navMenu"></nav>
     <div class="nav-bottom">
-      <div class="nav-item" onclick="logout()" style="--c:#C2414B"><span class="icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></span>Cerrar sesión</div>
+      <div class="nav-item" onclick="cerrarSesionSegura()" style="--c:#C2414B"><span class="icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></span>Cerrar sesión</div>
     </div>
   </aside>
   <main class="main" id="mainContent"></main>
 </div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="/js/clave.js"></script>
+<script src="/js/seguridad.js"></script>
 <script src="/js/hc-data.js"></script>
 <script src="/js/vademecum.js"></script>
 <script>
@@ -593,7 +596,7 @@ async function doRegister(){
   const em=document.getElementById('regEM').value.trim();
   const ph=document.getElementById('regPH').value.trim();
   const pw=document.getElementById('regPW').value;
-  if(!fn||!ln||!em||!ph||pw.length<6){document.getElementById('regError').textContent='Completá todos los campos (contraseña mín. 6)';document.getElementById('regError').classList.remove('hidden');return}
+  if(!fn||!ln||!em||!ph||problemaClave(pw)){document.getElementById('regError').textContent=!fn||!ln||!em||!ph?'Completá todos los campos':problemaClave(pw);document.getElementById('regError').classList.remove('hidden');return}
   try{
     const r=await apiFetch('/api/v1/auth/register/patient',{method:'POST',body:{firstName:fn,lastName:ln,email:em,phone:'+54'+ph.replace(/\D/g,''),password:pw}});
     saveSession(r);initApp();
@@ -612,7 +615,7 @@ function saveSession(r){
   if(r.organizations) localStorage.setItem('mediclick_orgs',JSON.stringify(r.organizations));
 }
 
-function logout(){localStorage.removeItem('mediclick_token');localStorage.removeItem('mediclick_refreshToken');localStorage.removeItem('mediclick_userId');localStorage.removeItem('mediclick_userType');localStorage.removeItem('mediclick_user');localStorage.removeItem('mediclick_orgs');location.reload()}
+function logout(){try{sessionStorage.removeItem('trm_sf')}catch{}localStorage.removeItem('mediclick_token');localStorage.removeItem('mediclick_refreshToken');localStorage.removeItem('mediclick_userId');localStorage.removeItem('mediclick_userType');localStorage.removeItem('mediclick_user');localStorage.removeItem('mediclick_orgs');location.reload()}
 
 let googleIntent='patient';
 function cargarGoogleConfig(){
@@ -660,6 +663,8 @@ async function apiBlob(path){
   if(token) headers['Authorization']='Bearer '+token;
   const orgs=JSON.parse(localStorage.getItem('mediclick_orgs')||'[]');
   if(orgs[0]) headers['x-organization-id']=orgs[0].org_id||orgs[0].organization_id||'';
+  const sf=window.sesionSegundoFactor?window.sesionSegundoFactor():'';
+  if(sf) headers['x-segundo-factor']=sf;
   const r=await fetch(API+path,{headers});
   if(!r.ok){let m='No se pudo abrir el archivo';try{m=(await r.json()).message||m}catch{};throw new Error(m)}
   return r.blob();
@@ -701,7 +706,12 @@ async function apiFetch(path,opts={}){
   }
 
   const d=await r.json();
-  if(!r.ok) throw new Error(d.message||'Error');
+  // Doble factor para recetar: se pide el código y se reintenta una vez
+  if(r.status===428 && d.code==='segundo_factor' && !opts._sf && window.pedirSegundoFactor){
+    if(await window.pedirSegundoFactor()) return apiFetch(path,{...opts,_sf:true});
+    const ex=new Error('Hace falta el código de verificación para recetar');ex.code='segundo_factor';throw ex;
+  }
+  if(!r.ok){const ex=new Error(d.message||'Error');ex.status=r.status;ex.code=d.code;throw ex}
   return d;
 }
 
@@ -721,6 +731,7 @@ function initApp(){
   navigateTo(_h&&/^[a-z-]+$/.test(_h)&&document.querySelector(`.nav-item[data-id="${_h}"]`)?_h:getDefaultSection());
   if(_h) history.replaceState(null,'',location.pathname);
   bannerApp();
+  if(userData?.debe_cambiar_clave) setTimeout(()=>cambiarClave(true),400);
 }
 
 // Médicos: invitación a bajar la app (se puede cerrar)
@@ -767,6 +778,7 @@ function buildNav(){
         {id:'equipo',icon:'👔',label:'Equipo y roles'},
         {id:'facturacion',icon:'💰',label:'Facturación'},
         {id:'matricula',icon:'📇',label:'Matrícula y firma'},
+        {id:'seguridad',icon:'🔐',label:'Seguridad'},
         {id:'plan',icon:'⭐',label:'Mi plan'},
         {id:'config',icon:'⚙️',label:'Configuración'},
       ]},
@@ -824,6 +836,7 @@ function navigateTo(id){
     'dashboard':loadDoctorDashboard,
     'turnos':loadTurnos,
     'matricula':()=>abrirMatricula(),
+    'seguridad':()=>loadSeguridad(),
     'config-agenda':loadConfigAgenda,
     'sala-espera':loadWaitingRoom,
     'agenda':loadAgenda,

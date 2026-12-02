@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entorno de fiscalización y casos de prueba · TusRecetasMed</title>
+<link rel="icon" href="/img/logo.svg">
+<style>
+  :root{--verde:#1F5130;--oscuro:#1B2A20;--claro:#F5F8F4;--borde:#DCE6DA}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--claro);color:var(--oscuro);line-height:1.55}
+  header{background:var(--oscuro);color:#fff;padding:26px 20px}
+  .w{max-width:1000px;margin:0 auto}
+  header a{color:#fff;text-decoration:none}
+  h1{margin:10px 0 4px;font-size:26px}
+  main{padding:20px}
+  section{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+  h2{font-size:18px;margin:0 0 10px;color:var(--verde)}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{border-bottom:1px solid var(--borde);padding:8px 6px;text-align:left;vertical-align:top}
+  th{background:var(--claro);font-weight:600}
+  td:first-child{font-family:ui-monospace,monospace;white-space:nowrap;font-weight:600}
+  code{font-family:ui-monospace,monospace;font-size:12.5px;background:var(--claro);padding:1px 5px;border-radius:5px}
+  ul{margin:6px 0 0 18px;padding:0}
+  a{color:var(--verde)}
+  @media print{header{background:#fff;color:#000}header a{color:#000}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="w"><a href="/"><b>TusRecetas<span style="color:#7FB685">Med</span></b></a>
+  <h1>Entorno de fiscalización y casos de prueba</h1>
+  <div style="opacity:.85;font-size:14px">Disposición 1/2025 DNSISA, Anexo I · Resolución 2214/2025 MS · Ley 27.553</div>
+</div></header>
+<main class="w">
+<section>
+  <h2>Ambientes</h2>
+  <table>
+    <tr><th>Ambiente</th><th>Dirección</th><th>Datos</th></tr>
+    <tr><td>Fiscalización</td><td><a href="https://fiscalizacion.tusrecetasmed.com/portal">fiscalizacion.tusrecetasmed.com</a></td><td>Misma versión que producción (se actualiza en el mismo despliegue), base de datos y claves propias, datos ficticios. Los PDF llevan la marca "FISCALIZACIÓN · SIN VALIDEZ".</td></tr>
+    <tr><td>Producción</td><td><a href="https://tusrecetasmed.com">tusrecetasmed.com</a></td><td>Datos reales. La emisión de recetas se habilita al aprobarse la inscripción.</td></tr>
+    <tr><td>Desarrollo</td><td>Equipos del desarrollador</td><td>Base local, sin datos reales.</td></tr>
+  </table>
+  <p style="font-size:14px;margin-top:10px">Documentación de la API: <a href="/api-docs">/api-docs</a> (OpenAPI 3, <a href="/openapi.json">openapi.json</a>). Disponibilidad: <a href="/estado">/estado</a>.</p>
+</section>
+
+<section>
+  <h2>Datos de prueba (ficticios)</h2>
+  <table>
+    <tr><th>Rol</th><th>Datos</th></tr>
+    <tr><td>Médica M.P.</td><td>Ana Prueba · DNI 90000001 · Matrícula provincial FISC-99001 (Entre Ríos) · REFEPS 90000001 · Clínica médica</td></tr>
+    <tr><td>Médico M.N.</td><td>Bruno Ensayo · DNI 90000002 · Matrícula nacional FISC-99002 · REFEPS 90000002 · Cardiología</td></tr>
+    <tr><td>Paciente 1</td><td>Paciente Uno Prueba · DNI 90000101 · F · 12/04/1985 · OSDE 210, afiliado 00000000101</td></tr>
+    <tr><td>Paciente 2</td><td>Paciente Dos Prueba · DNI 90000102 · M · 30/09/1952 · dos coberturas: IOSPER (00000000102) y Swiss Medical SMG20 (00000000202)</td></tr>
+    <tr><td>Paciente 3</td><td>Paciente Tres Prueba · DNI 90000103 · X · 20/01/2001 · sin cobertura</td></tr>
+    <tr><td>Paciente 4</td><td>Paciente Cuatro Prueba · DNI 90000104 · F · 05/06/1970 · PAMI · con domicilio cargado</td></tr>
+  </table>
+  <p style="font-size:14px;margin-top:10px">Las credenciales de acceso se entregan por separado al equipo de la DNSISA. El entorno ya trae cinco recetas de ejemplo, una por escenario (casos 1 a 5).</p>
+</section>
+
+<section>
+  <h2>Escenario A · Prescripción de medicamentos</h2>
+  <table>
+    <tr><th>Caso</th><th>Pasos</th><th>Resultado esperado</th></tr>
+    <tr><td>A1</td><td>Ingresar como médica M.P. · Recetas → Nueva receta · Paciente 1 · Diagnóstico J02.9 · Ibuprofeno 400 mg, marca sugerida Ibupirac · Emitir · Ingresar el código de verificación.</td><td>Receta emitida. CUIR de 4+4+2+4+grupo+2 dígitos con jurisdicción 30 (Entre Ríos, código INDEC) y módulo 4 = <code>0102</code> (medicamento, venta bajo receta). En el PDF el principio activo (Ibuprofeno) aparece primero y destacado; la marca, como "Marca sugerida". Aparecen REFEPS, matrícula con jurisdicción, domicilio profesional, CUIL, fecha de nacimiento, sexo, cobertura, fecha de emisión, válida desde, válida hasta, QR, firma y el link al Buscador Nacional de Medicamentos.</td></tr>
+    <tr><td>A2</td><td>Igual que A1 con Amoxicilina 500 mg y condición "Venta bajo receta".</td><td>La plataforma la emite como <b>venta bajo receta archivada</b> (antimicrobiano, Ley 27.680): no permite una condición más laxa. Módulo 4 del CUIR = <code>0103</code>.</td></tr>
+    <tr><td>A3</td><td>Receta con dos medicamentos.</td><td>Un CUIR de grupo y un CUIR por ítem (sufijo 01 y 02). El FHIR tiene un MedicationRequest por ítem con el mismo groupIdentifier.</td></tr>
+    <tr><td>A4</td><td>Paciente 4 · Metformina · "Válida desde" = mañana.</td><td>La verificación pública muestra "VÁLIDA DESDE EL …"; la farmacia no puede dispensarla hasta esa fecha.</td></tr>
+    <tr><td>A5</td><td>Intentar recetar Morfina a un paciente sin domicilio cargado.</td><td>Rechazada: los medicamentos de expendio legalmente restringido exigen el domicilio del paciente.</td></tr>
+    <tr><td>A6</td><td>Paciente sin fecha de nacimiento o sin sexo.</td><td>Rechazada con el mensaje del dato que falta (Res. 2214/2025, Anexo II).</td></tr>
+    <tr><td>A7</td><td>CUIL que no corresponde al DNI.</td><td>Rechazada: "El CUIL no corresponde al DNI del paciente".</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Escenario B · Prescripción de estudios, prácticas o procedimientos</h2>
+  <table>
+    <tr><th>Caso</th><th>Pasos</th><th>Resultado esperado</th></tr>
+    <tr><td>B1</td><td>Nueva receta → "Estudios y prácticas" · Paciente 3 · Z00.0 · Hemograma completo (66.0475) y Glucemia (66.0412, en ayunas).</td><td>Orden emitida con CUIR cuyo módulo 4 termina en <code>00</code>. El PDF se titula "Orden de estudios / prácticas" y muestra los códigos. El FHIR contiene ServiceRequest (no MedicationRequest).</td></tr>
+    <tr><td>B2</td><td>Una farmacia intenta dispensar la orden B1.</td><td>Rechazado: "Es una orden de estudios o prácticas".</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Escenario C · Pacientes con varias coberturas o sin cobertura</h2>
+  <table>
+    <tr><th>Caso</th><th>Pasos</th><th>Resultado esperado</th></tr>
+    <tr><td>C1</td><td>Paciente 2 · en "Cobertura para esta receta" elegir Swiss Medical.</td><td>La receta, el PDF y el FHIR (Coverage) muestran Swiss Medical SMG20, afiliado 00000000202, aunque la cobertura principal sea IOSPER.</td></tr>
+    <tr><td>C2</td><td>Paciente 2 · elegir "Sin cobertura (particular)".</td><td>Cobertura "particular"; en FHIR, Coverage tipo <code>pay</code> (el paciente paga).</td></tr>
+    <tr><td>C3</td><td>Paciente 3 (sin cobertura).</td><td>Se emite como particular sin pedir obra social.</td></tr>
+    <tr><td>C4</td><td>"Verificar en padrón" sobre un paciente.</td><td>Consulta la cobertura en PUCO / SSSalud y permite usar la que figure.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Escenario D · Seguridad y trazabilidad</h2>
+  <table>
+    <tr><th>Caso</th><th>Pasos</th><th>Resultado esperado</th></tr>
+    <tr><td>D1</td><td>Emitir sin haber ingresado el código de verificación.</td><td>La API responde 428 <code>segundo_factor</code>; el portal pide el código (mail, o app de autenticación TOTP si está activada en Seguridad).</td></tr>
+    <tr><td>D2</td><td>Ingresar un código incorrecto 5 veces.</td><td>El código queda invalidado; hay que pedir uno nuevo. Cada intento queda en el registro de actividad.</td></tr>
+    <tr><td>D3</td><td>Dejar el portal 30 minutos sin uso.</td><td>Aviso a los 28 minutos y cierre de sesión a los 30. La sesión de prescripción también vence a los 30 minutos sin uso en el servidor.</td></tr>
+    <tr><td>D4</td><td>Cambiar la contraseña a "abc12345".</td><td>Rechazada: tiene que tener 10 o más caracteres, con mayúscula, minúscula, número y símbolo.</td></tr>
+    <tr><td>D5</td><td>Ver la actividad de una receta (<code>GET /prescriptions/{id}/actividad</code>).</td><td>Emisión (con método de doble factor), consultas, descargas, verificaciones públicas, dispensas y anulación, con fecha, actor e IP. Detalle cifrado con AES-256-GCM.</td></tr>
+    <tr><td>D6</td><td>Intentar modificar o borrar una fila del registro en la base.</td><td>La base lo rechaza: el registro es de solo agregado. Cada fila encadena el hash SHA-256 de la anterior y cada día se sella el último hash.</td></tr>
+    <tr><td>D7</td><td>Modificar un dato de una receta firmada directamente en la base y verificarla.</td><td>La verificación informa "El contenido fue modificado después de firmarse".</td></tr>
+    <tr><td>D8</td><td>Verificar por CUIR: <code>GET /api/v1/prescriptions/verify-cuir/{cuir}</code>.</td><td>Devuelve el estado de la receta (pública, 24/7). Sin DNI no muestra diagnóstico ni nombre completo.</td></tr>
+    <tr><td>D9</td><td>Anular una receta ya dispensada.</td><td>Rechazado. La anulación de una receta no dispensada pide motivo y queda registrada.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Interoperabilidad</h2>
+  <ul style="font-size:14px">
+    <li>HL7 FHIR R4: <code>GET /prescriptions/{id}/fhir</code> (Bundle con Patient, Practitioner, Organization, Coverage y MedicationRequest o ServiceRequest, identificados por CUIR).</li>
+    <li>Diagnósticos en CIE-10. Provincias con código INDEC. Paciente identificado por CUIL.</li>
+    <li>Envío al repositorio nacional: fecha, profesional (REFEPS, matrícula, nombre), CUIL del paciente, CUIR, id de transacción y URL del documento. Queda en cola y se envía apenas se configure la conexión del repositorio.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

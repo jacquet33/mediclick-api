@@ -3,6 +3,7 @@ import * as crypto from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { PrescriptionSigningService } from '../prescriptions/prescription-signing.service';
 import { DigitalSignatureService } from '../prescriptions/digital-signature.service';
+import { RegistroActividadService } from '../../common/registro-actividad.service';
 
 /**
  * Repositorio de recetas para farmacias (Ley 27.553): cada farmacia habilitada accede con su clave,
@@ -11,7 +12,7 @@ import { DigitalSignatureService } from '../prescriptions/digital-signature.serv
 @Injectable()
 export class PharmacyService {
   private readonly logger = new Logger(PharmacyService.name);
-  constructor(private db: DatabaseService, private signing: PrescriptionSigningService, private digital: DigitalSignatureService) {}
+  constructor(private db: DatabaseService, private signing: PrescriptionSigningService, private digital: DigitalSignatureService, private registro: RegistroActividadService) {}
 
   private static hash(k: string) { return crypto.createHash('sha256').update(k).digest('hex'); }
 
@@ -28,6 +29,7 @@ export class PharmacyService {
   private log(pharmacyId: string, prescriptionId: string | null, action: string, ip?: string) {
     this.db.query(`INSERT INTO pharmacy_access_log (pharmacy_id, prescription_id, action, ip) VALUES ($1,$2,$3,$4)`,
       [pharmacyId, prescriptionId, action, ip || null]).catch(() => undefined);
+    if (prescriptionId) this.registro.registrar({ actorTipo: 'farmacia', actorId: pharmacyId, accion: action.startsWith('dispensa') ? 'dispensa' : `farmacia_${action}`.slice(0, 40), recurso: 'receta', recursoId: prescriptionId, ip, detalle: { accion: action } });
   }
 
   /** Busca la receta por código de verificación o CUIR, y exige que el DNI sea el del paciente */
@@ -72,11 +74,14 @@ export class PharmacyService {
          JOIN pharmacies ph ON ph.id = d.pharmacy_id WHERE d.prescription_id = $1 ORDER BY d.created_at`, [rx.id]),
     ]);
     const vencida = rx.expires_at && new Date(rx.expires_at) < new Date();
-    const dispensable = ['active', 'partially_dispensed'].includes(rx.status) && !vencida && rx.license_status === 'verified' && firma?.valida !== false;
+    const noEmpezo = rx.starts_at && new Date(rx.starts_at) > new Date();
+    const dispensable = ['active', 'partially_dispensed'].includes(rx.status) && !vencida && !noEmpezo && rx.tipo !== 'practica' && rx.license_status === 'verified' && firma?.valida !== false;
     return {
       codigo: rx.verification_code, cuir: rx.cuir, estado: vencida && rx.status === 'active' ? 'expired' : rx.status,
-      emitida: rx.issued_at, vence: rx.expires_at, dispensable,
+      emitida: rx.issued_at, desde: rx.starts_at || rx.issued_at, vence: rx.expires_at, dispensable, tipo: rx.tipo, condicion: rx.condicion_expendio,
       motivoNoDispensable: dispensable ? null
+        : rx.tipo === 'practica' ? 'Es una orden de estudios o prácticas'
+        : noEmpezo ? `Válida desde el ${new Date(rx.starts_at).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}`
         : rx.status === 'cancelled' ? 'Receta anulada por el médico'
         : rx.status === 'dispensed' ? 'Receta ya dispensada'
         : vencida ? 'Receta vencida'
@@ -111,6 +116,8 @@ export class PharmacyService {
     const rx = await this.receta(codigo, body.dni);
     const vencida = rx.expires_at && new Date(rx.expires_at) < new Date();
     if (!['active', 'partially_dispensed'].includes(rx.status) || vencida) throw new BadRequestException('La receta no se puede dispensar (anulada, vencida o ya dispensada)');
+    if (rx.starts_at && new Date(rx.starts_at) > new Date()) throw new BadRequestException(`La receta es válida desde el ${new Date(rx.starts_at).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}`);
+    if (rx.tipo === 'practica') throw new BadRequestException('Es una orden de estudios o prácticas: no se dispensa en farmacia');
     if (rx.license_status !== 'verified') throw new ForbiddenException('El médico no tiene la matrícula verificada');
     const firma = await this.signing.verificar(rx.id).catch(() => null);
     if (firma && firma.firmada && !firma.valida) throw new ForbiddenException('La firma de la receta no es válida');

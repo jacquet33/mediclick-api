@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documentación de la API · TusRecetasMed</title>
+<link rel="icon" href="/img/logo.svg">
+<style>
+  :root{--verde:#1F5130;--oscuro:#1B2A20;--claro:#F5F8F4;--borde:#DCE6DA}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--claro);color:var(--oscuro);line-height:1.5}
+  header{background:var(--oscuro);color:#fff;padding:26px 20px}
+  .w{max-width:960px;margin:0 auto}
+  header a{color:#fff;text-decoration:none}
+  h1{margin:10px 0 4px;font-size:26px}
+  main{padding:20px}
+  .intro{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:16px 20px;white-space:pre-line;font-size:14px}
+  h2{font-size:18px;margin:26px 0 10px;color:var(--verde)}
+  details{background:#fff;border:1px solid var(--borde);border-radius:14px;margin-bottom:8px}
+  summary{cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  .m{font:700 11px ui-monospace,monospace;padding:4px 8px;border-radius:6px;color:#fff;min-width:54px;text-align:center}
+  .GET{background:#2F6FA8}.POST{background:var(--verde)}.PATCH{background:#9A6B1F}.PUT{background:#9A6B1F}.DELETE{background:#C2414B}
+  code,.p{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .cuerpo{padding:0 16px 14px;font-size:14px}
+  .cuerpo pre{background:#0F1A13;color:#DDEBDF;padding:12px;border-radius:10px;overflow:auto;font-size:12px}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+  td,th{border-bottom:1px solid var(--borde);padding:6px;text-align:left;vertical-align:top}
+  .pub{font-size:11px;background:#E5F1E6;color:var(--verde);padding:2px 8px;border-radius:999px}
+  a{color:var(--verde)}
+</style>
+</head>
+<body>
+<header><div class="w"><a href="/"><b>TusRecetas<span style="color:#7FB685">Med</span></b></a>
+  <h1>Documentación de la API</h1>
+  <div style="opacity:.8;font-size:14px">OpenAPI 3 · <a href="/openapi.json" style="color:#B7D9BA">descargar openapi.json</a> · <a href="/fiscalizacion" style="color:#B7D9BA">casos de prueba</a> · <a href="/estado" style="color:#B7D9BA">estado del servicio</a></div>
+</div></header>
+<main class="w" id="doc"><p>Cargando…</p></main>
+<script>
+(async function () {
+  const e = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const md = (t) => e(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const spec = await fetch('/openapi.json').then((r) => r.json());
+  const tabla = (sch) => {
+    if (!sch || !sch.properties) return '';
+    const req = new Set(sch.required || []);
+    return `<table><tr><th>Campo</th><th>Tipo</th><th>Descripción</th></tr>${Object.entries(sch.properties).map(([k, v]) => `<tr><td><code>${e(k)}</code>${req.has(k) ? ' *' : ''}</td><td>${e(v.type || (v.oneOf ? 'uno de' : ''))}${v.enum ? '<br><small>' + e(v.enum.join(' | ')) + '</small>' : ''}</td><td>${md(v.description || '')}</td></tr>`).join('')}</table>`;
+  };
+  const porTag = {};
+  for (const [ruta, ops] of Object.entries(spec.paths)) for (const [met, op] of Object.entries(ops)) (porTag[(op.tags || ['Otros'])[0]] ||= []).push({ ruta, met: met.toUpperCase(), op });
+  document.getElementById('doc').innerHTML = `
+    <div class="intro">${md(spec.info.description)}\n\nServidores: ${spec.servers.map((s) => `<code>${e(s.url)}</code> (${e(s.description)})`).join(' · ')}</div>
+    ${spec.tags.map((t) => porTag[t.name] ? `<h2>${e(t.name)}</h2>${porTag[t.name].map(({ ruta, met, op }) => {
+      const rb = op.requestBody?.content?.['application/json'];
+      const ejemplos = rb?.examples ? Object.entries(rb.examples).map(([k, v]) => `<p><b>Ejemplo: ${e(k)}</b></p><pre>${e(JSON.stringify(v.value, null, 2))}</pre>`).join('') : rb?.example ? `<pre>${e(JSON.stringify(rb.example, null, 2))}</pre>` : '';
+      return `<details><summary><span class="m ${met}">${met}</span><span class="p">${e(ruta)}</span><span style="flex:1;font-size:14px">${e(op.summary || '')}</span>${Array.isArray(op.security) && !op.security.length ? '<span class="pub">pública</span>' : ''}</summary>
+        <div class="cuerpo">${op.description ? `<p>${md(op.description).replace(/\n/g, '<br>')}</p>` : ''}
+          ${(op.parameters || []).length ? `<p><b>Parámetros</b></p><table>${op.parameters.map((p) => `<tr><td><code>${e(p.name)}</code>${p.required ? ' *' : ''}</td><td>${e(p.in)}</td><td>${e(p.schema?.type || '')}</td></tr>`).join('')}</table>` : ''}
+          ${rb ? `<p><b>Cuerpo</b></p>${tabla(rb.schema)}${ejemplos}` : ''}
+          <p><b>Respuestas</b></p><table>${Object.entries(op.responses || {}).map(([c, r]) => `<tr><td><code>${e(c)}</code></td><td>${md(r.description || '')}</td></tr>`).join('')}</table>
+        </div></details>`;
+    }).join('')}` : '').join('')}`;
+})();
+</script>
+</body>
+</html>

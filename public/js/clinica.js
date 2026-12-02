@@ -431,7 +431,8 @@
   };
   window.recetaAnular = async function (id) {
     if (!confirm('¿Anular la receta? La farmacia la va a ver como anulada.')) return;
-    try { await apiFetch(`/api/v1/prescriptions/${id}/cancel`, { method: 'PATCH' }); navigateTo(currentSection); } catch (err) { alert(err.message); }
+    const motivo = prompt('Motivo de la anulación (queda en el registro):', '') ?? null; if (motivo === null) return;
+    try { await apiFetch(`/api/v1/prescriptions/${id}/cancel`, { method: 'PATCH', body: { motivo } }); navigateTo(currentSection); } catch (err) { alert(err.message); }
   };
 
   const ESTADO_RX = { active: ['Vigente', 'confirmed'], cancelled: ['Anulada', 'cancelled'], dispensed: ['Dispensada', 'completed'], partially_dispensed: ['Dispensa parcial', 'pending'], expired: ['Vencida', 'no_show'] };
@@ -476,7 +477,8 @@
 
   window.abrirNuevaReceta = async function (opts) {
     const v = await verificacion(true);
-    R = { patientId: opts.patientId || '', patient: null, medicalRecordId: opts.medicalRecordId || null, diagnosis: opts.diagnosis || '', diagnosisCode: opts.diagnosisCode || '', expiresInDays: 30, notes: '', items: [], templates: [], frecuentes: [], recientes: [], inicio: Date.now(), confirmaAlertas: false };
+    R = { patientId: opts.patientId || '', patient: null, medicalRecordId: opts.medicalRecordId || null, diagnosis: opts.diagnosis || '', diagnosisCode: opts.diagnosisCode || '', expiresInDays: 30, notes: '', items: [], templates: [], frecuentes: [], recientes: [], inicio: Date.now(), confirmaAlertas: false,
+      tipo: opts.tipo === 'practica' ? 'practica' : 'medicamento', practicas: [], startsAt: hoyISO(), condicion: '', cobSel: 0 };
     const [pac, tpls, frec] = await Promise.all([
       R.patientId ? apiFetch(`/api/v1/patients/${R.patientId}`).catch(() => null) : null,
       apiFetch('/api/v1/prescription-templates').catch(() => []),
@@ -488,6 +490,16 @@
     pintarReceta(v);
   };
 
+  const hoyISO = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const practicaVacia = () => ({ nombre: '', codigo: '', cantidad: '1', indicaciones: '' });
+  // Coberturas del paciente para elegir en la receta: la principal, las adicionales y "sin cobertura"
+  function opcionesCobertura(p) {
+    const l = [];
+    if (p && !esParticular(p)) l.push({ nombre: p.insurance_provider, plan: p.insurance_plan || '', afiliado: p.insurance_number || '' });
+    for (const c of (Array.isArray(p?.coberturas_extra) ? p.coberturas_extra : [])) if (c && c.nombre) l.push(c);
+    l.push({ particular: true, nombre: 'Sin cobertura (particular)' });
+    return l;
+  }
   async function cargarRecientes() {
     R.recientes = R.patientId ? asList(await apiFetch(`/api/v1/prescriptions/patient/${R.patientId}/recent`).catch(() => [])) : [];
   }
@@ -659,8 +671,14 @@
       <div class="card"><div class="card-title">👤 Paciente</div>
         ${p ? `<div class="appt-row"><div class="who"><strong>${e(p.first_name)} ${e(p.last_name)}</strong><small>${e([p.dni ? 'DNI ' + p.dni : 'Sin DNI', p.date_of_birth ? edadDe(p.date_of_birth) : ''].filter(Boolean).join(' · '))}</small></div><button class="btn btn-sm btn-soft" id="rxCambiarPac">Cambiar</button></div>
           ${coberturaHtml(p)}
+          ${!R.editCob ? (() => { const ops = opcionesCobertura(p); return `<div class="rx-cob-extra">
+            ${ops.length > 2 || (ops.length === 2 && !ops[0].particular) ? `<div class="field" style="max-width:420px;margin:8px 0 0"><label for="rxCobSel">Cobertura para esta receta</label><select id="rxCobSel">${ops.map((c, i) => `<option value="${i}" ${R.cobSel === i ? 'selected' : ''}>${e(c.particular ? c.nombre : [c.nombre, c.plan ? 'plan ' + c.plan : '', c.afiliado ? 'afiliado ' + c.afiliado : ''].filter(Boolean).join(' · '))}</option>`).join('')}</select></div>` : ''}
+            ${(Array.isArray(p.coberturas_extra) ? p.coberturas_extra : []).length < 4 ? `<button class="btn btn-sm btn-outline" id="rxCobMas" type="button" style="margin-top:8px">＋ Otra cobertura</button>` : ''}
+            <div id="rxCobNueva" class="hidden" style="margin-top:8px"><div class="rx-cob-grid"><div class="field"><label>Obra social / prepaga</label><input id="cnOs" placeholder="Ej: IOSPER"></div><div class="field"><label>Plan</label><input id="cnPlan"></div><div class="field"><label>Nº de afiliado</label><input id="cnNum" inputmode="numeric"></div></div>
+              <button class="btn btn-sm btn-primary" id="cnOk" type="button">Agregar</button> <span id="cnErr" class="error"></span></div></div>`; })() : ''}
           ${(listaP(p.allergies).length || listaP(p.current_medications).length) ? `<div class="rx-pac-info">${listaP(p.allergies).length ? `<div><span class="chip-al">Alergias</span> ${listaP(p.allergies).map(e).join(', ')}</div>` : ''}${listaP(p.current_medications).length ? `<div><span class="chip-med">Medicación actual</span> ${listaP(p.current_medications).map(e).join(', ')}</div>` : ''}</div>` : ''}
           ${!sinDni ? `<div class="field" style="max-width:320px;margin-top:8px"><label>CUIL del paciente *</label><input id="rxCuil" value="${e(R.cuil || p.cuil || cuilDesdeDni(p.dni, p.gender) || '')}" inputmode="numeric" placeholder="Ej: 20301112223"></div>` : ''}
+          ${!sinDni && (!p.date_of_birth || !['male', 'female', 'other'].includes(p.gender)) ? `<p class="error">La receta electrónica necesita ${[!p.date_of_birth ? 'la fecha de nacimiento' : '', !['male', 'female', 'other'].includes(p.gender) ? 'el sexo (como figura en el DNI)' : ''].filter(Boolean).join(' y ')} del paciente. <a href="#" onclick="abrirPaciente('${p.id}');setTimeout(()=>editarPaciente('${p.id}'),900);return false" style="color:var(--primary)">Cargarlo</a></p>` : ''}
           ${sinDni ? `<p class="error">La receta electrónica necesita el DNI del paciente. <a href="#" onclick="abrirPaciente('${p.id}');setTimeout(()=>editarPaciente('${p.id}'),900);return false" style="color:var(--primary)">Cargarlo</a></p>` : ''}`
         : `<div class="field"><label>Buscar paciente</label><input id="rxPacQ" placeholder="Nombre, DNI o teléfono" autocomplete="off"></div><div id="rxPacRes"></div>`}
       </div>
@@ -674,7 +692,24 @@
         ${R.recientes.length ? `<div class="rx-at-l">Repetir una receta anterior</div><div class="rx-rep">${R.recientes.slice(0, 4).map((r, i) => `<button class="rx-rep-b" data-rep="${i}"><b>${new Date(r.issued_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit' })}</b> ${e(r.diagnosis || '')}<small>${e((r.items || []).map((x) => x.generic_name || x.medication_name).join(' · '))}</small></button>`).join('')}</div>` : ''}
         ${R.frecuentes.length ? `<div class="rx-at-l">Tus medicamentos frecuentes</div><div class="rx-frec">${R.frecuentes.map((f, i) => `<button class="rx-chip" data-frec="${i}" title="${e([f.presentation, f.dosage, f.frequency, f.duration].filter(Boolean).join(' · '))}">+ ${e(f.generico)}${f.presentation ? ` <small>${e(f.presentation)}</small>` : ''}</button>`).join('')}</div>` : ''}
       </div>` : ''}
-      <div class="card"><div class="card-title" style="justify-content:space-between"><span>💊 Medicamentos</span>
+      <div class="rx-tipo" role="tablist" style="display:flex;gap:8px;margin:0 0 12px">
+        <button type="button" role="tab" class="btn btn-sm ${R.tipo === 'medicamento' ? 'btn-primary' : 'btn-outline'}" data-tipo="medicamento" aria-selected="${R.tipo === 'medicamento'}">💊 Medicamentos</button>
+        <button type="button" role="tab" class="btn btn-sm ${R.tipo === 'practica' ? 'btn-primary' : 'btn-outline'}" data-tipo="practica" aria-selected="${R.tipo === 'practica'}">🔬 Estudios y prácticas</button>
+      </div>
+      ${R.tipo === 'practica' ? `<div class="card"><div class="card-title">🔬 Estudios, prácticas o procedimientos</div>
+        ${!R.practicas.length ? '<p class="muted center" style="padding:14px 0 6px">Agregá los estudios o prácticas que indicás.</p>' : ''}
+        ${R.practicas.map((x, i) => `<div class="card" style="background:#FAFCF9;border:1px solid #DCE6DA;box-shadow:none">
+          <div class="flex-between"><b style="font-size:13px">Estudio ${i + 1}</b><button class="btn btn-sm btn-no" data-qpr="${i}" type="button">Quitar</button></div>
+          <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr);gap:0 12px;margin-top:8px">
+            <div class="field"><label>Estudio o práctica *</label><input data-pr="${i}" data-f="nombre" value="${e(x.nombre)}" placeholder="Ej: Hemograma completo" list="rxPrList"></div>
+            <div class="field"><label>Código (nomenclador)</label><input data-pr="${i}" data-f="codigo" value="${e(x.codigo)}" placeholder="Ej: 66.0475"></div>
+            <div class="field"><label>Cantidad</label><input data-pr="${i}" data-f="cantidad" value="${e(x.cantidad)}" inputmode="numeric"></div>
+          </div>
+          <div class="field"><label>Indicaciones</label><input data-pr="${i}" data-f="indicaciones" value="${e(x.indicaciones)}" placeholder="Ej: en ayunas de 8 horas"></div></div>`).join('')}
+        <datalist id="rxPrList">${['Hemograma completo', 'Glucemia', 'Hemoglobina glicosilada (HbA1c)', 'Perfil lipídico', 'Uremia', 'Creatininemia', 'Hepatograma', 'TSH', 'T4 libre', 'Orina completa', 'Urocultivo', 'Eritrosedimentación (VSG)', 'Proteína C reactiva', 'Ionograma', 'PSA total', 'Radiografía de tórax (frente)', 'Ecografía abdominal', 'Ecografía tiroidea', 'Electrocardiograma', 'Ergometría', 'Ecocardiograma Doppler', 'Mamografía bilateral', 'Densitometría ósea', 'Resonancia magnética', 'Tomografía computada', 'Kinesiología (sesiones)'].map((x) => `<option value="${e(x)}">`).join('')}</datalist>
+        <button class="btn btn-primary rx-agregar" id="rxMasPr" type="button">＋ Agregar estudio o práctica</button>
+      </div>` : ''}
+      <div class="card" ${R.tipo === 'practica' ? 'style="display:none"' : ''}><div class="card-title" style="justify-content:space-between"><span>💊 Medicamentos</span>
         ${R.templates.length ? `<select id="rxTpl" style="padding:8px;border:1.5px solid #DCE6DA;border-radius:10px;font:inherit;font-size:13px"><option value="">Usar plantilla…</option>${R.templates.map((t) => `<option value="${t.id}">${e(t.name)}</option>`).join('')}</select>` : ''}</div>
         ${!R.items.length ? `<p class="muted center" style="padding:14px 0 6px">Todavía no agregaste medicamentos a esta receta.</p>` : ''}
         ${R.items.map((it, i) => `<div class="card" style="background:#FAFCF9;border:1px solid #DCE6DA;box-shadow:none">
@@ -698,6 +733,8 @@
         <div id="rxAlertas"></div>
       </div>
       <div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px">
+        <div class="field"><label for="rxDesde">Válida desde</label><input type="date" id="rxDesde" value="${e(R.startsAt)}" min="${hoyISO()}"></div>
+        ${R.tipo === 'medicamento' ? `<div class="field"><label for="rxCond">Condición de expendio</label><select id="rxCond">${[['', 'Automática según el medicamento'], ['bajo_receta', 'Venta bajo receta'], ['archivada', 'Venta bajo receta archivada'], ['libre', 'Expendio libre']].map(([v, l]) => `<option value="${v}" ${R.condicion === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
         <div class="field"><label>Validez</label><select id="rxVence">${[[30, '30 días'], [60, '60 días'], [90, '90 días (tratamiento prolongado)']].map(([d, l]) => `<option value="${d}" ${R.expiresInDays == d ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Notas para la farmacia (opcional)</label><input id="rxNotas" value="${e(R.notes)}"></div></div>
         ${_cert && !_cert.vencido ? `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0 12px"><input type="checkbox" id="rxDigital" checked style="width:18px;height:18px;accent-color:var(--primary)"> 🔐 Firmar digitalmente con mi certificado (${e(_cert.subject_cn)})</label>` : `<p class="muted" style="font-size:12px;margin-bottom:10px">Podés sumar firma digital con certificado (Ley 25.506) cargándolo en <a href="#" onclick="abrirMatricula();return false" style="color:var(--primary)">Matrícula y firma</a>.</p>`}
@@ -723,6 +760,10 @@
     const c = $('rxCie'); if (c) R.diagnosisCode = c.value.split(' ')[0];
     const ve = $('rxVence'); if (ve) R.expiresInDays = +ve.value;
     const n = $('rxNotas'); if (n) R.notes = n.value;
+    const de = $('rxDesde'); if (de && de.value) R.startsAt = de.value;
+    const co = $('rxCond'); if (co) R.condicion = co.value;
+    const cs = $('rxCobSel'); if (cs) R.cobSel = +cs.value;
+    main().querySelectorAll('[data-pr][data-f]').forEach((i) => { R.practicas[+i.dataset.pr][i.dataset.f] = i.value; });
     main().querySelectorAll('[data-i][data-f]').forEach((i) => { R.items[+i.dataset.i][i.dataset.f] = i.value; });
   }
 
@@ -770,6 +811,19 @@
       } catch (ex) { alert(ex.message); }
     };
     const mas = $('rxMas'); if (mas) mas.onclick = () => { leerReceta(); buscadorMedicamentos(v); };
+    m.querySelectorAll('[data-tipo]').forEach((b) => b.onclick = () => { leerReceta(); R.tipo = b.dataset.tipo; if (R.tipo === 'practica' && !R.practicas.length) R.practicas.push(practicaVacia()); pintarReceta(v); });
+    const mpr = $('rxMasPr'); if (mpr) mpr.onclick = () => { leerReceta(); R.practicas.push(practicaVacia()); pintarReceta(v); setTimeout(() => main().querySelector(`[data-pr="${R.practicas.length - 1}"][data-f="nombre"]`)?.focus(), 30); };
+    m.querySelectorAll('[data-qpr]').forEach((b) => b.onclick = () => { leerReceta(); R.practicas.splice(+b.dataset.qpr, 1); pintarReceta(v); });
+    m.querySelectorAll('[data-pr][data-f]').forEach((i) => i.oninput = () => { R.practicas[+i.dataset.pr][i.dataset.f] = i.value; });
+    const cm = $('rxCobMas'); if (cm) cm.onclick = () => { $('rxCobNueva').classList.toggle('hidden'); $('cnOs')?.focus(); };
+    const cn = $('cnOk'); if (cn) cn.onclick = async () => {
+      const c = { nombre: $('cnOs').value.trim(), plan: $('cnPlan').value.trim(), afiliado: $('cnNum').value.trim() };
+      if (!c.nombre) { $('cnErr').textContent = 'Indicá la obra social o prepaga'; return; }
+      leerReceta();
+      const lista = [...(Array.isArray(R.patient.coberturas_extra) ? R.patient.coberturas_extra : []), c];
+      try { await apiFetch(`/api/v1/patients/${R.patientId}`, { method: 'PUT', body: { coberturasExtra: lista } }); R.patient = { ...R.patient, coberturas_extra: lista }; R.cobSel = opcionesCobertura(R.patient).length - 2; pintarReceta(v); }
+      catch (ex) { $('cnErr').textContent = ex.message; }
+    };
     enlazarCobertura(v);
     if (!window._catMed) apiFetch('/api/v1/medicamentos/estado').then((c) => { window._catMed = c; pintarCatInfo(); }).catch(() => {}); else pintarCatInfo();
     m.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = () => { leerReceta(); R.items.splice(+b.dataset.quitar, 1); pintarReceta(v); });
@@ -807,10 +861,15 @@
     if (emitir) emitir.onclick = async () => {
       leerReceta();
       const err = $('rxErr');
-      const items = R.items.filter((x) => (x.genericName || '').trim());
+      const esPr = R.tipo === 'practica';
+      const items = esPr ? [] : R.items.filter((x) => (x.genericName || '').trim());
+      const practicas = esPr ? R.practicas.filter((x) => (x.nombre || '').trim()) : [];
       const sinDosis = items.findIndex((x) => !(x.dosage || '').trim() || !(x.frequency || '').trim());
-      const fallo = !R.patientId ? 'Elegí el paciente' : !R.diagnosis.trim() ? 'Indicá el diagnóstico' : !items.length ? 'Agregá al menos un medicamento con su nombre genérico' : sinDosis >= 0 ? `Completá dosis y frecuencia del medicamento ${sinDosis + 1}` : '';
-      const alertas = alertasReceta();
+      const pp = R.patient || {};
+      const fallo = !R.patientId ? 'Elegí el paciente' : !pp.date_of_birth ? 'Cargá la fecha de nacimiento del paciente' : !['male', 'female', 'other'].includes(pp.gender) ? 'Cargá el sexo del paciente' : !R.diagnosis.trim() ? 'Indicá el diagnóstico'
+        : esPr ? (!practicas.length ? 'Agregá al menos un estudio o práctica' : '')
+        : !items.length ? 'Agregá al menos un medicamento con su nombre genérico' : sinDosis >= 0 ? `Completá dosis y frecuencia del medicamento ${sinDosis + 1}` : '';
+      const alertas = esPr ? [] : alertasReceta();
       const falloAl = !fallo && alertas.some((a) => a.nivel === 'alta') && !R.confirmaAlertas ? 'Hay alertas importantes: revisalas y marcá la confirmación antes de emitir' : '';
       if (fallo || falloAl) { err.textContent = fallo || falloAl; err.classList.remove('hidden'); if (falloAl) $('rxAlertas')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       emitir.disabled = true; emitir.textContent = 'Firmando…';
@@ -818,13 +877,16 @@
         const r = await apiFetch('/api/v1/prescriptions', { method: 'POST', body: {
           patientId: R.patientId, patientCuil: R.cuil || undefined, medicalRecordId: R.medicalRecordId || undefined, diagnosis: R.diagnosis.trim(), diagnosisCode: R.diagnosisCode || undefined,
           expiresInDays: R.expiresInDays, notes: R.notes || undefined,
+          tipo: R.tipo, startsAt: R.startsAt || undefined, condicionExpendio: !esPr && R.condicion ? R.condicion : undefined,
+          cobertura: (() => { const c = opcionesCobertura(pp)[R.cobSel] || opcionesCobertura(pp)[0]; return c.particular ? 'particular' : { nombre: c.nombre, afiliado: c.afiliado || undefined }; })(),
           composeSeconds: Math.round((Date.now() - R.inicio) / 1000), alertsAcknowledged: alertas.length ? alertas : undefined,
-          items: items.map((x) => ({ genericName: x.genericName.trim(), medicationName: (x.medicationName || '').trim() || x.genericName.trim(), pharmaceuticalForm: x.pharmaceuticalForm || undefined, presentation: x.presentation || undefined, dosage: x.dosage || undefined, frequency: x.frequency || undefined, duration: x.duration || undefined, quantity: parseInt(x.quantity, 10) || undefined, instructions: x.instructions || undefined })),
+          items: esPr ? practicas.map((x) => ({ practiceName: x.nombre.trim(), codigo: (x.codigo || '').trim() || undefined, quantity: parseInt(x.cantidad, 10) || 1, instructions: (x.indicaciones || '').trim() || undefined }))
+            : items.map((x) => ({ genericName: x.genericName.trim(), medicationName: (x.medicationName || '').trim() || x.genericName.trim(), pharmaceuticalForm: x.pharmaceuticalForm || undefined, presentation: x.presentation || undefined, dosage: x.dosage || undefined, frequency: x.frequency || undefined, duration: x.duration || undefined, quantity: parseInt(x.quantity, 10) || undefined, instructions: x.instructions || undefined })),
         } });
         const p = R.patient || {};
         const digital = $('rxDigital')?.checked ? await firmarRecetaDigital(r.id) : false;
         main().innerHTML = `<div class="card center" style="padding:30px">
-          <p style="font-size:42px">✅</p><h2 style="margin:6px 0">Receta emitida y firmada</h2>
+          <p style="font-size:42px">✅</p><h2 style="margin:6px 0">${R.tipo === 'practica' ? 'Orden emitida y firmada' : 'Receta emitida y firmada'}</h2>
           <p class="muted">CUIR <b>${e(r.cuir || r.verification_code)}</b> · código ${e(r.verification_code)}</p>
           <p class="muted" style="font-size:12px;margin-top:4px">⏱️ La armaste en ${(() => { const sg = Math.round((Date.now() - R.inicio) / 1000); return sg < 60 ? sg + ' segundos' : Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s'; })()}</p>
           <p style="margin-top:8px;font-size:13px">${digital ? '🔐 Con firma digital de tu certificado (Ley 25.506)' : '🔏 Con firma electrónica de la plataforma'}</p>

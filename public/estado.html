@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estado del servicio · TusRecetasMed</title>
+<meta name="description" content="Disponibilidad de la plataforma TusRecetasMed: portal, base de datos, verificación de recetas y envío al repositorio nacional.">
+<link rel="icon" href="/img/logo.svg">
+<style>
+  :root{--verde:#1F5130;--oscuro:#1B2A20;--claro:#F5F8F4;--borde:#DCE6DA;--ok:#3C763D;--mal:#C2414B;--gris:#C9D3CC}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--claro);color:var(--oscuro)}
+  header{background:var(--oscuro);color:#fff;padding:28px 20px}
+  header .w,main{max-width:860px;margin:0 auto}
+  header a{color:#fff;text-decoration:none;font-weight:700;font-size:18px}
+  header a span{color:#7FB685}
+  h1{font-size:26px;margin:16px 0 4px}
+  .sub{opacity:.8;font-size:14px}
+  main{padding:20px}
+  .resumen{background:#fff;border:1px solid var(--borde);border-radius:18px;padding:18px 20px;display:flex;align-items:center;gap:14px;margin:-34px 0 18px;box-shadow:0 6px 20px rgba(27,42,32,.06)}
+  .punto{width:14px;height:14px;border-radius:50%;flex:none}
+  .srv{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+  .srv-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .srv-h b{font-size:15px}
+  .chip{font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600}
+  .barras{display:flex;gap:2px;margin-top:12px;height:30px;align-items:stretch}
+  .barras i{flex:1;border-radius:3px;background:var(--gris)}
+  .pie{display:flex;justify-content:space-between;font-size:12px;color:#667;margin-top:6px}
+  .nota{font-size:13px;color:#556;line-height:1.55;margin-top:20px}
+  @media (prefers-reduced-motion:no-preference){.barras i{transition:opacity .2s}.barras i:hover{opacity:.7}}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <a href="/">TusRecetas<span>Med</span></a>
+  <h1>Estado del servicio</h1>
+  <div class="sub">Se prueba cada minuto, automáticamente. Objetivo: 99,8% de disponibilidad mensual.</div>
+</div></header>
+<main>
+  <div class="resumen" id="resumen" aria-live="polite"><span class="punto" style="background:var(--gris)"></span><span>Cargando…</span></div>
+  <div id="servicios"></div>
+  <p class="nota">Las barras muestran los últimos 90 días: verde es 99,8% o más del día, amarillo es entre 95% y 99,8%, rojo es menos de 95% y gris es un día sin mediciones.
+  La verificación de recetas por código QR o por CUIR está disponible las 24 horas para farmacias y repositorios.
+  Si notás un problema escribinos a <a href="mailto:support@tusrecetasmed.com" style="color:var(--verde)">support@tusrecetasmed.com</a>.</p>
+</main>
+<script>
+(async function () {
+  const fmt = (n) => n == null ? '—' : n.toLocaleString('es-AR', { maximumFractionDigits: 3 }) + '%';
+  const color = (p) => p == null ? 'var(--gris)' : p >= 99.8 ? 'var(--ok)' : p >= 95 ? '#D9A93B' : 'var(--mal)';
+  try {
+    const r = await fetch('/api/v1/public/estado').then((x) => x.json());
+    const todos = r.servicios.every((s) => s.estado === 'operativo');
+    const alguno = r.servicios.some((s) => s.estado === 'falla');
+    document.getElementById('resumen').innerHTML = `<span class="punto" style="background:${todos ? 'var(--ok)' : alguno ? 'var(--mal)' : 'var(--gris)'}"></span>
+      <div><b>${todos ? 'Todos los servicios funcionan con normalidad' : alguno ? 'Hay un servicio con problemas' : 'Recolectando mediciones'}</b><div style="font-size:12px;color:#667">Actualizado ${new Date(r.actualizado).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</div></div>`;
+    const hoy = new Date();
+    document.getElementById('servicios').innerHTML = r.servicios.map((s) => {
+      const porDia = Object.fromEntries(s.dias.map((d) => [d.dia, d.pct]));
+      const barras = Array.from({ length: 90 }, (_, i) => {
+        const d = new Date(hoy); d.setDate(d.getDate() - (89 - i));
+        const k = new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10);
+        const p = porDia[k];
+        return `<i style="background:${color(p)}" title="${k}: ${fmt(p)}"></i>`;
+      }).join('');
+      const ok = s.estado === 'operativo';
+      return `<section class="srv" aria-label="${s.nombre}">
+        <div class="srv-h"><b>${s.nombre}</b><span class="chip" style="background:${ok ? '#E5F1E6' : s.estado === 'falla' ? '#F8E3E5' : '#EEF1EF'};color:${ok ? 'var(--ok)' : s.estado === 'falla' ? 'var(--mal)' : '#667'}">${ok ? 'Operativo' : s.estado === 'falla' ? 'Con problemas' : 'Sin datos'}</span></div>
+        <div class="barras" role="img" aria-label="Disponibilidad diaria de los últimos 90 días">${barras}</div>
+        <div class="pie"><span>Hace 90 días</span><span>Este mes: <b>${fmt(s.mes)}</b> · 90 días: <b>${fmt(s.dias90)}</b></span><span>Hoy</span></div>
+      </section>`;
+    }).join('');
+  } catch (e) {
+    document.getElementById('resumen').innerHTML = '<span class="punto" style="background:var(--mal)"></span><b>No pudimos consultar el estado. Si el problema sigue, la plataforma puede estar caída.</b>';
+  }
+})();
+</script>
+</body>
+</html>

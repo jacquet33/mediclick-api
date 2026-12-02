@@ -149,7 +149,10 @@ async function verify() {
 
     const now = new Date();
     const expires = new Date(rx.expires_at);
-    const isValid = ['active','partially_dispensed'].includes(rx.status) && expires > now;
+    const noEmpezo = rx.todavia_no_vigente === true;
+    const isValid = ['active','partially_dispensed'].includes(rx.status) && expires > now && !noEmpezo;
+    const esPractica = rx.tipo === 'practica';
+    const COND = { libre: 'Expendio libre', bajo_receta: 'Venta bajo receta', archivada: 'Venta bajo receta archivada' };
     const isExpired = expires <= now;
     const isCancelled = rx.status === 'cancelled';
 
@@ -160,6 +163,8 @@ async function verify() {
       statusClass = 'status-cancelled'; statusText = 'DISPENSADA'; statusIcon = '🏪';
     } else if (isExpired) {
       statusClass = 'status-expired'; statusText = 'VENCIDA'; statusIcon = '⏰';
+    } else if (noEmpezo && ['active','partially_dispensed'].includes(rx.status)) {
+      statusClass = 'status-expired'; statusText = 'VÁLIDA DESDE EL ' + fmtDate(rx.vigente_desde); statusIcon = '🗓️';
     } else if (isValid) {
       statusClass = 'status-valid'; statusText = 'VÁLIDA'; statusIcon = '✅';
     } else {
@@ -269,9 +274,18 @@ async function verify() {
             <div class="field-value">${fmtDate(rx.issued_at)}</div>
           </div>
           <div class="field">
+            <div class="field-label">Válida desde</div>
+            <div class="field-value">${fmtDate(rx.vigente_desde || rx.issued_at)}</div>
+          </div>
+          <div class="field">
             <div class="field-label">Válida hasta</div>
             <div class="field-value">${fmtDate(rx.expires_at)}</div>
           </div>
+          <div class="field">
+            <div class="field-label">${esPractica ? 'Tipo' : 'Condición de expendio'}</div>
+            <div class="field-value">${esPractica ? 'Orden de estudios / prácticas' : (COND[rx.condicion_expendio] || 'Venta bajo receta')}</div>
+          </div>
+          ${rx.cuir ? `<div class="field" style="grid-column:1/-1"><div class="field-label">CUIR</div><div class="field-value" style="font-family:ui-monospace,monospace;font-size:13px;word-break:break-all">${rx.cuir}</div></div>` : ''}
         </div>
 
         ${rx.dni_ok ? `<div class="field">
@@ -282,17 +296,18 @@ async function verify() {
         ${rx.items && rx.items.length ? `
           <hr class="divider">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-            <span style="font-size:18px">💊</span>
-            <span style="font-size:15px;font-weight:600">Medicamentos (${rx.items.length})</span>
+            <span style="font-size:18px">${esPractica ? '🔬' : '💊'}</span>
+            <span style="font-size:15px;font-weight:600">${esPractica ? 'Estudios y prácticas' : 'Medicamentos'} (${rx.items.length})</span>
           </div>
           ${rx.items.map(it => `
             <div class="med-item">
-              <div class="med-name">${it.generic_name || it.medication_name}</div>
+              <div class="med-name">${it.generic_name || it.medication_name}${it.codigo ? ' <small style="font-weight:400;color:#666">(código ' + it.codigo + ')</small>' : ''}</div>
               ${it.generic_name && it.medication_name && it.generic_name !== it.medication_name ? `<div class="med-detail" style="font-style:italic">Marca sugerida: ${it.medication_name}</div>` : ''}
               ${[it.pharmaceutical_form, it.presentation].filter(Boolean).length ? `<div class="med-detail">${[it.pharmaceutical_form, it.presentation].filter(Boolean).join(' · ')}</div>` : ''}
               <div class="med-detail">${[it.dosage, it.frequency, it.duration, it.quantity ? 'Cant: '+it.quantity : ''].filter(Boolean).join(' — ')}</div>
             </div>
           `).join('')}
+          ${!esPractica ? `<a href="${rx.buscador_medicamentos || 'https://www.argentina.gob.ar/buscador-de-precios-de-medicamentos'}" target="_blank" rel="noopener" style="display:block;margin-top:12px;padding:12px 14px;border-radius:12px;background:#F5F8F4;border:1px solid #DCE6DA;color:#1F5130;text-decoration:none;font-size:14px">🔎 <b>Buscador Nacional de Medicamentos</b><br><small style="color:#555">Consultá precios y otras marcas del mismo principio activo (Ministerio de Salud)</small></a>` : ''}
         ` : ''}
       </div>
 

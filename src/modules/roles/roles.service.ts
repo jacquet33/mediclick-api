@@ -1,3 +1,4 @@
+import { exigirClaveSegura } from '../auth/auth.service';
 import { Injectable, Logger, ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { DatabaseService } from '../../database/database.service';
@@ -144,6 +145,7 @@ export class RolesService {
         return { ok: true, staffId: staff.id, existing: true };
       }
     } else {
+      exigirClaveSegura(dto.password);
       const hash = await bcrypt.hash(dto.password, 12);
       staff = await this.db.queryOne<{ id: string }>(
         `INSERT INTO staff (email, password_hash, first_name, last_name, phone) VALUES ($1,$2,$3,$4,$5) RETURNING id`,

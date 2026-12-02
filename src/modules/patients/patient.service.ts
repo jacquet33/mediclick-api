@@ -143,6 +143,17 @@ export class PatientService {
       }
     }
 
+    // Coberturas adicionales (la principal va en insurance_*): [{ nombre, plan, afiliado }], hasta 4
+    const extraIn = (dto as any).coberturasExtra ?? (dto as any).coberturas_extra;
+    if (extraIn !== undefined) {
+      const lista = (Array.isArray(extraIn) ? extraIn : []).map((c: any) => ({
+        nombre: String(c?.nombre || '').trim().slice(0, 200), plan: String(c?.plan || '').trim().slice(0, 100), afiliado: String(c?.afiliado || '').trim().slice(0, 50),
+      })).filter((c: any) => c.nombre).slice(0, 4);
+      fields.push(`coberturas_extra = $${idx}::jsonb`);
+      values.push(JSON.stringify(lista));
+      idx++;
+    }
+
     if (fields.length === 0) return this.findById(orgId, id);
 
     values.push(id, orgId);

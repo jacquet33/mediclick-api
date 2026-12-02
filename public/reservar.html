@@ -403,7 +403,7 @@ body{padding-bottom:96px}
       </div>
       <div class="field">
         <label>Contraseña</label>
-        <input id="regPassword" name="new-password" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+        <input id="regPassword" name="new-password" type="password" autocomplete="new-password" placeholder="10+ caracteres, mayúscula, número y símbolo">
       </div>
       <button class="btn btn-primary mt-8" onclick="registerAccount()">Crear cuenta</button>
     </div>
@@ -1331,7 +1331,8 @@ function openMercadoPago(alias){
 async function registerAccount(){
   const email=document.getElementById('regEmail').value.trim();
   const pw=document.getElementById('regPassword').value;
-  if(!email||pw.length<6){showToast('Ingresá email y contraseña (mín. 6 caracteres)');return}
+  if(!email){showToast('Ingresá tu email');return}
+  if(problemaClave(pw)){showToast(problemaClave(pw));return}
 
   const btn=document.querySelector('#registerForm .btn-primary');btn.disabled=true;btn.textContent='Creando...';
 
@@ -1408,5 +1409,6 @@ window.addEventListener('pageshow', (e) => {
   }
 });
 </script>
+<script src="/js/clave.js"></script>
 </body>
 </html>

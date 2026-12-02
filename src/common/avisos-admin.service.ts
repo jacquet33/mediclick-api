@@ -3,10 +3,10 @@ import { DatabaseService } from '../database/database.service';
 import { EmailService } from '../modules/email/email.service';
 import { PushNotificationService } from '../modules/push/push.service';
 
-export type TipoAvisoAdmin = 'registro' | 'intento_app' | 'matricula' | 'pago' | 'pago_rechazado' | 'factura' | 'factura_error' | 'baja';
+export type TipoAvisoAdmin = 'registro' | 'intento_app' | 'matricula' | 'pago' | 'pago_rechazado' | 'factura' | 'factura_error' | 'baja' | 'sello' | 'seguridad';
 
 const ICONO: Record<TipoAvisoAdmin, string> = {
-  registro: '🆕', intento_app: '📱', matricula: '🪪', pago: '💰', pago_rechazado: '⚠️', factura: '🧾', factura_error: '❗', baja: '👋',
+  registro: '🆕', intento_app: '📱', matricula: '🪪', pago: '💰', pago_rechazado: '⚠️', factura: '🧾', factura_error: '❗', baja: '👋', sello: '🔒', seguridad: '🛡️',
 };
 
 /**

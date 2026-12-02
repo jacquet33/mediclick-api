@@ -2,6 +2,11 @@ import { PlataformaService } from './modules/plataforma/plataforma.service';
 import { PlataformaController } from './modules/plataforma/plataforma.controller';
 import { QueueService } from './common/queue.service';
 import { AvisosAdminService } from './common/avisos-admin.service';
+import { RegistroActividadService } from './common/registro-actividad.service';
+import { SegundoFactorService } from './modules/auth/segundo-factor.service';
+import { SegundoFactorController } from './modules/auth/segundo-factor.controller';
+import { EstadoService, EstadoController, RegistroActividadController } from './modules/plataforma/estado.service';
+import { FiscalizacionService } from './modules/plataforma/fiscalizacion.service';
 import { SeguimientoService } from './modules/seguimiento/seguimiento.service';
 import { CobrosService } from './modules/cobros/cobros.service';
 import { ArcaService } from './modules/facturacion/arca.service';
@@ -161,6 +166,8 @@ class HealthController {
     return {
       // Servicios prendidos desde el panel de administración (p. ej. receta electrónica)
       ...(await this.plataforma.publica()),
+      // produccion | fiscalizacion (en fiscalización la web muestra un aviso de datos ficticios)
+      entorno: process.env.ENTORNO || 'produccion',
       googleClientId: this.config.get('GOOGLE_CLIENT_ID_WEB') || this.config.get('GOOGLE_CLIENT_ID') || '',
       appleSignInEnabled: !!this.config.get('APPLE_CLIENT_ID'),
       // Clave pública de Cloudflare Turnstile (captcha). Vacía = sin captcha
@@ -197,6 +204,9 @@ class HealthController {
     TiendaController,
     TiendaFarmaciaController,
     OAuthController,
+    SegundoFactorController,
+    EstadoController,
+    RegistroActividadController,
     OrganizationController,
     InvitationController,
     PatientController,
@@ -242,6 +252,10 @@ class HealthController {
     RedisService,
     QueueService,
     AvisosAdminService,
+    RegistroActividadService,
+    SegundoFactorService,
+    EstadoService,
+    FiscalizacionService,
     SeguimientoService,
     CobrosService,
     ArcaService,
@@ -326,7 +340,7 @@ function snakeToCamel(obj: any): any {
 const RUTAS_RESERVADAS = new Set([
   'api', 'js', 'css', 'img', 'shots', 'assets', 'public', 'app', 'admin', 'www', 'static',
   'portal', 'medicos', 'para-medicos', 'reservar', 'registro', 'turno', 'cobertura', 'farmacia', 'farmacias',
-  'privacidad', 'terminos', 'pedido', 'pedidos', 'pedido-tienda', 'farmacia-tienda', 'tienda', 'f', 'verificar-receta', 'receta', 'recetas', 'payment-result', 'index', 'health',
+  'privacidad', 'terminos', 'pedido', 'pedidos', 'pedido-tienda', 'farmacia-tienda', 'tienda', 'f', 'verificar-receta', 'receta', 'recetas', 'payment-result', 'index', 'health', 'estado', 'api-docs', 'fiscalizacion', 'seguridad',
   'login', 'ingresar', 'registrarse', 'precios', 'planes', 'ayuda', 'soporte', 'contacto', 'blog', 'favicon',
   'robots', 'sitemap', 'manifest', 'hospital', 'clinica', 'consultorio', 'tuconsultorio', 'tuconsultorioonline', 'tusrecetasmed', 'tusrecetas', 'rispy',
 ]);
@@ -435,6 +449,8 @@ async function bootstrap() {
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(self), usb=(), interest-cohort=()');
     next();
   });
+  // Entorno de fiscalización: que los buscadores no lo indexen
+  if (process.env.ENTORNO === 'fiscalizacion') app.use((_req: any, res: any, next: any) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); });
   app.useStaticAssets(join(__dirname, '..', 'public'), { extensions: ['html'] });
   
   // Auto-convert snake_case → camelCase on all incoming JSON bodies.

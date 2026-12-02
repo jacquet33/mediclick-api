@@ -187,7 +187,7 @@ input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 
         <div class="grid">
           <div class="f full"><label>Email <i>*</i></label><input id="email" type="email" autocomplete="email"></div>
           <div class="f"><label>Celular <i>*</i></label><input id="celular" inputmode="tel" placeholder="Código de área + número"></div>
-          <div class="f"><label>Contraseña <i>*</i></label><input id="password" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
+          <div class="f"><label>Contraseña <i>*</i></label><input id="password" type="password" autocomplete="new-password" placeholder="10+ caracteres, mayúscula, número y símbolo"></div>
         </div>
         <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:13px;margin-top:6px"><input type="checkbox" id="acepto" style="width:18px;height:18px;margin-top:1px;accent-color:var(--primary)"> Declaro que los datos son verdaderos y acepto los términos del servicio y la política de privacidad (Ley 25.326).</label>
         <p class="hint e hidden" id="err"></p>
@@ -301,7 +301,7 @@ async function api(path,{method='GET',body,token,org}={}){
 $('crear').onclick=async()=>{
   const err=$('err');err.classList.add('hidden');
   const email=$('email').value.trim(),pass=$('password').value,cel=$('celular').value.replace(/\D/g,'');
-  const fallo=!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)?'Ingresá un email válido':cel.length<8?'Ingresá tu celular con código de área':pass.length<8?'La contraseña tiene que tener al menos 8 caracteres':!$('acepto').checked?'Tenés que aceptar los términos':'';
+  const fallo=!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)?'Ingresá un email válido':cel.length<8?'Ingresá tu celular con código de área':problemaClave(pass)?problemaClave(pass):!$('acepto').checked?'Tenés que aceptar los términos':'';
   if(fallo){err.textContent=fallo;err.classList.remove('hidden');return}
   const b=$('crear');b.disabled=true;b.textContent='Creando tu consultorio…';
   try{
@@ -324,5 +324,6 @@ $('crear').onclick=async()=>{
   }catch(e){err.textContent=e.message;err.classList.remove('hidden');b.disabled=false;b.textContent='Crear mi consultorio'}
 };
 </script>
+<script src="/js/clave.js"></script>
 </body>
 </html>

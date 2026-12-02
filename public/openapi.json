@@ -1,0 +1,1049 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "TusRecetasMed — API de prescripción electrónica",
+  "version": "2026.12",
+  "description": "API de la plataforma de prescripción TusRecetasMed (Ley 27.553, Res. 2214/2025 MS, Disp. 1/2025 DNSISA).\n\nAutenticación: `Authorization: Bearer <accessToken>` (JWT) obtenido en `/auth/login`, más `x-organization-id` para elegir el consultorio.\n\nDoble factor: emitir una receta exige el header `X-Segundo-Factor` con una sesión abierta en `/segundo-factor/verificar` (código por email o app TOTP). Sin sesión válida la API responde **428** con `code: \"segundo_factor\"`. La sesión se cierra tras 30 minutos sin uso y dura como máximo 12 horas.\n\nEntorno de fiscalización: https://fiscalizacion.tusrecetasmed.com (misma versión que producción, datos ficticios).",
+  "contact": {
+   "name": "TusRecetasMed",
+   "email": "support@tusrecetasmed.com",
+   "url": "https://tusrecetasmed.com"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://fiscalizacion.tusrecetasmed.com/api/v1",
+   "description": "Fiscalización (datos ficticios)"
+  },
+  {
+   "url": "https://tusrecetasmed.com/api/v1",
+   "description": "Producción"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   },
+   "segundoFactor": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-Segundo-Factor",
+    "description": "ID de la sesión de prescripción"
+   },
+   "organizacion": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "x-organization-id"
+   },
+   "farmacia": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "x-pharmacy-key",
+    "description": "Clave de la farmacia habilitada"
+   }
+  }
+ },
+ "security": [
+  {
+   "bearer": [],
+   "organizacion": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "Autenticación"
+  },
+  {
+   "name": "Doble factor"
+  },
+  {
+   "name": "Prescripción"
+  },
+  {
+   "name": "Verificación pública"
+  },
+  {
+   "name": "Farmacias"
+  },
+  {
+   "name": "Disponibilidad"
+  }
+ ],
+ "paths": {
+  "/auth/login": {
+   "post": {
+    "tags": [
+     "Autenticación"
+    ],
+    "security": [],
+    "summary": "Ingreso con email y contraseña",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "email",
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "accessToken (vence en 7 días), refreshToken, usuario y consultorios. `user.debe_cambiar_clave=true` si la contraseña no cumple la política"
+     },
+     "401": {
+      "description": "Credenciales inválidas"
+     },
+     "429": {
+      "description": "Bloqueo temporal por intentos fallidos"
+     }
+    }
+   }
+  },
+  "/auth/refresh": {
+   "post": {
+    "tags": [
+     "Autenticación"
+    ],
+    "security": [],
+    "summary": "Renovar tokens (rotación: el refresh anterior deja de servir)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "userId": {
+          "type": "string"
+         },
+         "refreshToken": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "userId",
+         "refreshToken"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Tokens nuevos"
+     }
+    }
+   }
+  },
+  "/auth/change-password": {
+   "post": {
+    "tags": [
+     "Autenticación"
+    ],
+    "summary": "Cambiar contraseña",
+    "description": "Política: al menos 10 caracteres, con mayúscula, minúscula, número y símbolo.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "currentPassword": {
+          "type": "string"
+         },
+         "newPassword": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "currentPassword",
+         "newPassword"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Actualizada (cierra las demás sesiones)"
+     },
+     "400": {
+      "description": "No cumple la política"
+     }
+    }
+   }
+  },
+  "/auth/forgot-password": {
+   "post": {
+    "tags": [
+     "Autenticación"
+    ],
+    "security": [],
+    "summary": "Pedir enlace para elegir contraseña nueva (vale 1 hora)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "email"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Respuesta igual exista o no el email"
+     }
+    }
+   }
+  },
+  "/auth/reset-password": {
+   "post": {
+    "tags": [
+     "Autenticación"
+    ],
+    "security": [],
+    "summary": "Elegir contraseña nueva con el enlace",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "token": {
+          "type": "string"
+         },
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "token",
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Actualizada"
+     },
+     "400": {
+      "description": "Enlace vencido o contraseña inválida"
+     }
+    }
+   }
+  },
+  "/segundo-factor": {
+   "get": {
+    "tags": [
+     "Doble factor"
+    ],
+    "summary": "Estado: app TOTP activada, email enmascarado y si la sesión enviada sigue abierta",
+    "responses": {
+     "200": {
+      "description": "{ totpActivo, email, sesionActiva, inactividadMin }"
+     }
+    }
+   }
+  },
+  "/segundo-factor/codigo": {
+   "post": {
+    "tags": [
+     "Doble factor"
+    ],
+    "summary": "Enviar código de 6 dígitos por email (vale 10 minutos, hasta 6 por hora)",
+    "responses": {
+     "200": {
+      "description": "{ enviado: true, vence_min: 10 }"
+     },
+     "429": {
+      "description": "Demasiados códigos"
+     }
+    }
+   }
+  },
+  "/segundo-factor/verificar": {
+   "post": {
+    "tags": [
+     "Doble factor"
+    ],
+    "summary": "Verificar código (TOTP o email) y abrir la sesión de prescripción",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "description": "6 dígitos"
+         }
+        },
+        "required": [
+         "codigo"
+        ]
+       },
+       "example": {
+        "codigo": "123456"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ sesion: <uuid>, metodo: 'totp'|'email', inactividadMin: 30, expira_at }"
+     },
+     "400": {
+      "description": "Código incorrecto o vencido (máx. 5 intentos por código)"
+     }
+    }
+   }
+  },
+  "/segundo-factor/cerrar": {
+   "post": {
+    "tags": [
+     "Doble factor"
+    ],
+    "security": [
+     {
+      "bearer": [],
+      "segundoFactor": []
+     }
+    ],
+    "summary": "Cerrar la sesión de prescripción",
+    "responses": {
+     "200": {
+      "description": "ok"
+     }
+    }
+   }
+  },
+  "/segundo-factor/totp/iniciar": {
+   "post": {
+    "tags": [
+     "Doble factor"
+    ],
+    "summary": "Generar secreto TOTP (RFC 6238, SHA-1, 30 s, 6 dígitos) y QR",
+    "responses": {
+     "200": {
+      "description": "{ secreto, uri (otpauth://), qr (data URL) }"
+     }
+    }
+   }
+  },
+  "/segundo-factor/totp/activar": {
+   "post": {
+    "tags": [
+     "Doble factor"
+    ],
+    "summary": "Activar la app con un código válido",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "codigo": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "codigo"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ activo: true }"
+     }
+    }
+   }
+  },
+  "/prescriptions": {
+   "post": {
+    "tags": [
+     "Prescripción"
+    ],
+    "security": [
+     {
+      "bearer": [],
+      "organizacion": [],
+      "segundoFactor": []
+     }
+    ],
+    "summary": "Emitir receta de medicamentos u orden de estudios/prácticas",
+    "description": "Valida: matrícula verificada (REFEPS / revisión manual), contraseña con la política vigente, doble factor, DNI, CUIL (calculado o informado y coincidente con el DNI), fecha de nacimiento y sexo del paciente, diagnóstico (CIE-10 opcional), fecha de inicio de vigencia (hoy o futura, hasta 1 año), cobertura elegida (una de las cargadas o particular) y condición de expendio (nunca más laxa que la que corresponde al principio activo: antimicrobianos y psicotrópicos III/IV → bajo receta archivada; estupefacientes exigen domicilio del paciente).\n\nAl emitir: asigna CUIR (Anexo IV), firma electrónica (SHA-256 + Ed25519), registra la actividad en el registro inalterable y encola el envío al repositorio nacional.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "patientId",
+         "diagnosis",
+         "items"
+        ],
+        "properties": {
+         "patientId": {
+          "type": "string",
+          "description": "UUID"
+         },
+         "tipo": {
+          "type": "string",
+          "description": "medicamento (por defecto) | practica",
+          "enum": [
+           "medicamento",
+           "practica"
+          ]
+         },
+         "diagnosis": {
+          "type": "string"
+         },
+         "diagnosisCode": {
+          "type": "string",
+          "description": "CIE-10, p. ej. J02.9"
+         },
+         "patientCuil": {
+          "type": "string"
+         },
+         "startsAt": {
+          "type": "string",
+          "description": "Fecha de inicio de vigencia (YYYY-MM-DD). Por defecto hoy",
+          "format": "date"
+         },
+         "expiresInDays": {
+          "type": "integer",
+          "description": "30, 60 o 90 días desde el inicio de vigencia",
+          "enum": [
+           30,
+           60,
+           90
+          ]
+         },
+         "condicionExpendio": {
+          "type": "string",
+          "description": "libre | bajo_receta | archivada (solo medicamentos)",
+          "enum": [
+           "libre",
+           "bajo_receta",
+           "archivada"
+          ]
+         },
+         "cobertura": {
+          "description": "Objeto { nombre, afiliado? } de una cobertura cargada en el paciente, o \"particular\"",
+          "oneOf": [
+           {
+            "type": "string",
+            "enum": [
+             "particular"
+            ]
+           },
+           {
+            "type": "object",
+            "properties": {
+             "nombre": {
+              "type": "string"
+             },
+             "afiliado": {
+              "type": "string"
+             }
+            }
+           }
+          ]
+         },
+         "notes": {
+          "type": "string"
+         },
+         "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "oneOf": [
+            {
+             "type": "object",
+             "required": [
+              "genericName",
+              "dosage",
+              "frequency"
+             ],
+             "properties": {
+              "genericName": {
+               "type": "string",
+               "description": "Principio activo (IFA / DCI). Obligatorio (Ley 25.649)"
+              },
+              "medicationName": {
+               "type": "string",
+               "description": "Marca sugerida (opcional)"
+              },
+              "pharmaceuticalForm": {
+               "type": "string"
+              },
+              "presentation": {
+               "type": "string",
+               "description": "Concentración y presentación, p. ej. 400 mg comp. x 20"
+              },
+              "dosage": {
+               "type": "string"
+              },
+              "frequency": {
+               "type": "string"
+              },
+              "duration": {
+               "type": "string"
+              },
+              "quantity": {
+               "type": "integer",
+               "description": "Envases"
+              },
+              "instructions": {
+               "type": "string"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "required": [
+              "practiceName"
+             ],
+             "properties": {
+              "practiceName": {
+               "type": "string",
+               "description": "Estudio, práctica o procedimiento"
+              },
+              "codigo": {
+               "type": "string",
+               "description": "Código de nomenclador"
+              },
+              "quantity": {
+               "type": "integer"
+              },
+              "instructions": {
+               "type": "string"
+              }
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "examples": {
+        "medicamento": {
+         "value": {
+          "patientId": "…",
+          "diagnosis": "Faringitis aguda",
+          "diagnosisCode": "J02.9",
+          "items": [
+           {
+            "genericName": "Ibuprofeno",
+            "medicationName": "Ibupirac",
+            "presentation": "400 mg comp. x 20",
+            "dosage": "1 comprimido",
+            "frequency": "Cada 8 horas",
+            "duration": "5 días",
+            "quantity": 1
+           }
+          ]
+         }
+        },
+        "practica": {
+         "value": {
+          "patientId": "…",
+          "tipo": "practica",
+          "diagnosis": "Control de salud",
+          "diagnosisCode": "Z00.0",
+          "cobertura": "particular",
+          "items": [
+           {
+            "practiceName": "Hemograma completo",
+            "codigo": "66.0475",
+            "quantity": 1
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Receta con id, cuir, verification_code, content_hash y firmada=true"
+     },
+     "400": {
+      "description": "Dato faltante o inválido (mensaje explica cuál)"
+     },
+     "403": {
+      "description": "Matrícula sin verificar, plan vencido, contraseña desactualizada o servicio no habilitado"
+     },
+     "428": {
+      "description": "Falta el doble factor: { code: 'segundo_factor' }"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Prescripción"
+    ],
+    "summary": "Listar recetas del consultorio",
+    "parameters": [
+     {
+      "name": "patient_id",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista"
+     }
+    }
+   }
+  },
+  "/prescriptions/{id}": {
+   "get": {
+    "tags": [
+     "Prescripción"
+    ],
+    "summary": "Detalle (queda registrado quién la consultó)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Receta con ítems"
+     }
+    }
+   }
+  },
+  "/prescriptions/{id}/pdf": {
+   "get": {
+    "tags": [
+     "Prescripción"
+    ],
+    "summary": "PDF de la receta (datos del Anexo II, CUIR, QR, firma, link al Buscador Nacional de Medicamentos)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "application/pdf"
+     }
+    }
+   }
+  },
+  "/prescriptions/{id}/fhir": {
+   "get": {
+    "tags": [
+     "Prescripción"
+    ],
+    "summary": "Receta en HL7 FHIR R4: Bundle con Patient, Practitioner, Organization, Coverage y MedicationRequest o ServiceRequest",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Bundle FHIR"
+     }
+    }
+   }
+  },
+  "/prescriptions/{id}/actividad": {
+   "get": {
+    "tags": [
+     "Prescripción"
+    ],
+    "summary": "Registro inalterable de la receta: emisión, consultas, descargas, verificaciones, dispensas y anulación",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Eventos con fecha, actor, IP, hash"
+     }
+    }
+   }
+  },
+  "/prescriptions/{id}/cancel": {
+   "patch": {
+    "tags": [
+     "Prescripción"
+    ],
+    "summary": "Anular (no se puede si ya fue dispensada)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "motivo": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Anulada"
+     }
+    }
+   }
+  },
+  "/prescriptions/verify/{code}": {
+   "get": {
+    "tags": [
+     "Verificación pública"
+    ],
+    "security": [],
+    "summary": "Verificar por código del QR (sin DNI: datos reducidos)",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "vigente, vigente_desde, firma (válida/modificada), dispensas"
+     },
+     "404": {
+      "description": "No existe"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Verificación pública"
+    ],
+    "security": [],
+    "summary": "Verificar con el DNI del paciente (muestra diagnóstico y nombre completo)",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "dni": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "dni"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Receta completa si el DNI coincide"
+     }
+    }
+   }
+  },
+  "/prescriptions/verify-cuir/{cuir}": {
+   "get": {
+    "tags": [
+     "Verificación pública"
+    ],
+    "security": [],
+    "summary": "Verificar por CUIR (de la receta o de un ítem), 24/7",
+    "parameters": [
+     {
+      "name": "cuir",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Estado de la receta"
+     },
+     "404": {
+      "description": "No hay receta con ese CUIR"
+     }
+    }
+   }
+  },
+  "/farmacia/recetas": {
+   "get": {
+    "tags": [
+     "Farmacias"
+    ],
+    "security": [
+     {
+      "farmacia": []
+     }
+    ],
+    "summary": "Consultar la receta a dispensar (código o CUIR + DNI del paciente)",
+    "parameters": [
+     {
+      "name": "codigo",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "dni",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Receta con dispensable, motivoNoDispensable, desde, vence, condición e ítems"
+     }
+    }
+   }
+  },
+  "/farmacia/recetas/fhir": {
+   "get": {
+    "tags": [
+     "Farmacias"
+    ],
+    "security": [
+     {
+      "farmacia": []
+     }
+    ],
+    "summary": "La receta en HL7 FHIR R4",
+    "parameters": [
+     {
+      "name": "codigo",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "dni",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Bundle FHIR"
+     }
+    }
+   }
+  },
+  "/farmacia/recetas/{codigo}/dispensar": {
+   "post": {
+    "tags": [
+     "Farmacias"
+    ],
+    "security": [
+     {
+      "farmacia": []
+     }
+    ],
+    "summary": "Registrar dispensa total o parcial",
+    "parameters": [
+     {
+      "name": "codigo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "dni": {
+          "type": "string"
+         },
+         "items": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "itemId": {
+             "type": "string"
+            },
+            "cantidad": {
+             "type": "integer"
+            },
+            "producto": {
+             "type": "string"
+            },
+            "lote": {
+             "type": "string"
+            },
+            "vencimiento": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "farmaceutico": {
+          "type": "string"
+         },
+         "notas": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "dni",
+         "items"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ ok, estado: dispensed | partially_dispensed }"
+     },
+     "400": {
+      "description": "Anulada, vencida, todavía no vigente, orden de prácticas o cantidad mayor a la recetada"
+     }
+    }
+   }
+  },
+  "/public/estado": {
+   "get": {
+    "tags": [
+     "Disponibilidad"
+    ],
+    "security": [],
+    "summary": "Disponibilidad medida cada minuto (mes en curso y 90 días)",
+    "responses": {
+     "200": {
+      "description": "Servicios con estado y porcentajes"
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "tags": [
+     "Disponibilidad"
+    ],
+    "security": [],
+    "summary": "Chequeo de salud",
+    "responses": {
+     "200": {
+      "description": "status, database, schema"
+     }
+    }
+   }
+  }
+ }
+}

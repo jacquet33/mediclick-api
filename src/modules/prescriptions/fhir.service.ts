@@ -66,28 +66,65 @@ export class FhirService {
         },
       },
     ];
-    if (rx.insurance_provider) {
-      recursos.push({
-        fullUrl: `urn:uuid:${rx.patient_id}-coverage`,
+    const cob = rx.firma_v3
+      ? { n: rx.cobertura_nombre, p: rx.cobertura_plan, a: rx.cobertura_afiliado }
+      : { n: rx.insurance_provider, p: rx.insurance_plan, a: rx.insurance_number };
+    const coverageRef = `urn:uuid:${rx.id}-coverage`;
+    recursos.push({
+      fullUrl: coverageRef,
+      resource: cob.n ? {
+        resourceType: 'Coverage', status: 'active', beneficiary: { reference: patientRef },
+        payor: [{ display: cob.n }], subscriberId: cob.a || undefined,
+        class: cob.p ? [{ type: { text: 'plan' }, value: cob.p }] : undefined,
+      } : {
+        // Sin cobertura: el paciente paga (particular)
+        resourceType: 'Coverage', status: 'active', beneficiary: { reference: patientRef },
+        type: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/coverage-selfpay', code: 'pay', display: 'Pay' }], text: 'Particular' },
+        payor: [{ reference: patientRef }],
+      },
+    });
+    const inicio = fecha(rx.starts_at || rx.issued_at);
+    const condicion = rx.condicion_expendio ? {
+      url: 'https://tusrecetasmed.com/fhir/StructureDefinition/condicion-expendio',
+      valueCoding: { system: 'https://tusrecetasmed.com/fhir/CodeSystem/condicion-expendio', code: rx.condicion_expendio,
+        display: ({ libre: 'Expendio libre', bajo_receta: 'Venta bajo receta', archivada: 'Venta bajo receta archivada' } as any)[rx.condicion_expendio] },
+    } : null;
+    if (rx.tipo === 'practica') {
+      items.forEach((i: any, n: number) => recursos.push({
+        fullUrl: `urn:uuid:${i.id}`,
         resource: {
-          resourceType: 'Coverage', status: 'active', beneficiary: { reference: patientRef },
-          payor: [{ display: rx.insurance_provider }], subscriberId: rx.insurance_number || undefined,
-          class: rx.insurance_plan ? [{ type: { text: 'plan' }, value: rx.insurance_plan }] : undefined,
+          resourceType: 'ServiceRequest', id: i.id, status: estado, intent: 'order',
+          identifier: [{ system: 'https://www.argentina.gob.ar/salud/cuir', value: i.cuir || `${rx.cuir || rx.verification_code}${String(n + 1).padStart(2, '0')}` }],
+          requisition: { system: 'https://www.argentina.gob.ar/salud/cuir', value: rx.cuir || rx.verification_code },
+          code: { text: i.generic_name || i.medication_name, coding: i.codigo ? [{ system: 'https://tusrecetasmed.com/fhir/CodeSystem/nomenclador', code: i.codigo }] : [] },
+          quantityQuantity: i.quantity ? { value: i.quantity } : undefined,
+          subject: { reference: patientRef }, requester: { reference: practRef }, insurance: [{ reference: coverageRef }],
+          authoredOn: fecha(rx.issued_at), occurrencePeriod: { start: inicio, end: fecha(rx.expires_at) },
+          reasonCode: rx.diagnosis ? [{ text: rx.diagnosis, coding: rx.diagnosis_code ? [{ system: 'http://hl7.org/fhir/sid/icd-10', code: rx.diagnosis_code }] : undefined }] : undefined,
+          note: [i.instructions, rx.notes].filter(Boolean).map((t: string) => ({ text: t })),
         },
-      });
+      }));
+      return {
+        resourceType: 'Bundle', type: 'document', id: rx.id, timestamp: fecha(rx.issued_at),
+        identifier: { system: 'https://www.argentina.gob.ar/salud/cuir', value: rx.cuir || rx.verification_code },
+        entry: recursos,
+      };
     }
     items.forEach((i: any, n: number) => {
       recursos.push({
         fullUrl: `urn:uuid:${i.id}`,
         resource: {
           resourceType: 'MedicationRequest', id: i.id, status: estado, intent: 'order',
+          extension: condicion ? [condicion] : undefined,
+          insurance: [{ reference: coverageRef }],
           identifier: [
             { system: 'https://www.argentina.gob.ar/salud/cuir', value: i.cuir || `${rx.cuir || rx.verification_code}${String(n + 1).padStart(2, '0')}` },
             { system: `${base}/verificar-receta`, value: rx.verification_code },
           ],
           groupIdentifier: { system: 'https://www.argentina.gob.ar/salud/cuir', value: rx.cuir || rx.verification_code },
           medicationCodeableConcept: {
-            text: [i.generic_name || i.medication_name, i.presentation, i.pharmaceutical_form].filter(Boolean).join(' · '),
+            // IFA (principio activo) primero; la marca va como sugerida
+            text: [i.generic_name || i.medication_name, i.presentation, i.pharmaceutical_form].filter(Boolean).join(' · ') + (i.generic_name && i.medication_name && i.medication_name !== i.generic_name ? ` (marca sugerida: ${i.medication_name})` : ''),
             coding: [],
           },
           subject: { reference: patientRef },
@@ -99,7 +136,7 @@ export class FhirService {
           }] : undefined,
           dosageInstruction: [{ text: [i.dosage, i.frequency, i.duration, i.instructions].filter(Boolean).join(' · ') }],
           dispenseRequest: {
-            validityPeriod: { start: fecha(rx.issued_at), end: fecha(rx.expires_at) },
+            validityPeriod: { start: inicio, end: fecha(rx.expires_at) },
             quantity: { value: i.quantity || 1, unit: 'envase' },
           },
           substitution: { allowedBoolean: true }, // Ley 25.649: se prescribe por principio activo

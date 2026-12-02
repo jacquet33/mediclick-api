@@ -1,5 +1,8 @@
 import { PublicThrottle, StrictThrottle } from '../../common/decorators/throttle.decorator';
-import { Controller, Get, Post, Patch, Body, Param, Query, Res, Header, BadRequestException, HttpCode } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, Res, Req, Headers, Header, BadRequestException, HttpCode } from '@nestjs/common';
+import { Request } from 'express';
+import { ipDe } from '../auth/segundo-factor.controller';
+import { RegistroActividadService } from '../../common/registro-actividad.service';
 import { EmailService } from '../email/email.service';
 import { FhirService } from './fhir.service';
 import { Public } from '../../common/guards/auth.guard';
@@ -15,7 +18,23 @@ export class PrescriptionController {
     private pdfService: PrescriptionPdfService,
     private emailService: EmailService,
     private fhir: FhirService,
+    private registro: RegistroActividadService,
   ) {}
+
+  /** GET /prescriptions/verify-cuir/:cuir — verificación pública por CUIR (24/7) */
+  @Public()
+  @PublicThrottle()
+  @Get('verify-cuir/:cuir')
+  verificarCuir(@Param('cuir') cuir: string, @Req() req: Request) {
+    return this.rxService.verificarPorCuir(cuir, ipDe(req));
+  }
+
+  /** GET /prescriptions/:id/actividad — registro inalterable de la receta (emisión, consultas, verificaciones, dispensas) */
+  @Get(':id/actividad')
+  async actividad(@OrgId() orgId: string, @Param('id') id: string) {
+    await this.rxService.findById(orgId, id);
+    return this.registro.deRecurso('receta', id);
+  }
 
   /** GET /prescriptions/frequent — medicamentos que más receta el médico */
   @Get('frequent')
@@ -37,15 +56,17 @@ export class PrescriptionController {
 
   /** GET /prescriptions/:id/fhir — receta en HL7 FHIR R4 */
   @Get(':id/fhir')
-  async fhirBundle(@OrgId() orgId: string, @Param('id') id: string) {
+  async fhirBundle(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('id') id: string, @Req() req: Request) {
     await this.rxService.findById(orgId, id);
+    this.rxService.consultada(id, { tipo: 'doctor', id: doctorId, ip: ipDe(req) }, 'receta_exportada_fhir');
     return this.fhir.bundle(id);
   }
 
   /** POST /prescriptions/:id/email { email? } — manda el PDF de la receta (por defecto al email del paciente) */
   @Post(':id/email')
-  async email(@OrgId() orgId: string, @Param('id') id: string, @Body('email') email?: string) {
+  async email(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('id') id: string, @Req() req: Request, @Body('email') email?: string) {
     const rx = await this.rxService.findById(orgId, id);
+    this.rxService.consultada(id, { tipo: 'doctor', id: doctorId, ip: ipDe(req) }, 'receta_enviada_email');
     const to = (email || rx.patient_email || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new BadRequestException('Indicá un email válido');
     const buffer = (await this.rxService.signedPdf(id)) || await this.pdfService.generatePdf(orgId, id);
@@ -78,8 +99,8 @@ export class PrescriptionController {
   @Public()
   @PublicThrottle()
   @Get('verify/:code')
-  verify(@Param('code') code: string) {
-    return this.rxService.verify(code, false);
+  verify(@Param('code') code: string, @Req() req: Request) {
+    return this.rxService.verify(code, false, undefined, { ip: ipDe(req) });
   }
 
   /** Con el DNI del paciente (por POST: no queda en URLs ni logs) se ven diagnóstico y nombre completo */
@@ -87,8 +108,8 @@ export class PrescriptionController {
   @StrictThrottle()
   @Post('verify/:code')
   @HttpCode(200)
-  verifyConDni(@Param('code') code: string, @Body('dni') dni?: string) {
-    return this.rxService.verify(code, false, String(dni || ''));
+  verifyConDni(@Param('code') code: string, @Req() req: Request, @Body('dni') dni?: string) {
+    return this.rxService.verify(code, false, String(dni || ''), { ip: ipDe(req) });
   }
 
   /** Links viejos al PDF: llevan a la página de verificación, donde se pide el DNI */
@@ -102,10 +123,11 @@ export class PrescriptionController {
   @Public()
   @StrictThrottle()
   @Post('verify/:code/pdf')
-  async verifyAndDownloadPdf(@Param('code') code: string, @Body('dni') dni: string, @Res() res: Response) {
+  async verifyAndDownloadPdf(@Param('code') code: string, @Body('dni') dni: string, @Req() req: Request, @Res() res: Response) {
     try {
       const rx = await this.rxService.verify(code, true, String(dni || ''));
       if (!rx.dni_ok) return res.status(403).json({ message: 'El DNI no coincide con el de la receta' });
+      this.rxService.consultada(rx.id, { tipo: 'publico', ip: ipDe(req) }, 'receta_descargada');
       const buffer = (await this.rxService.signedPdf(rx.id)) || await this.pdfService.generatePdf(rx.organization_id, rx.id);
       res.set({
         'Content-Type': 'application/pdf',
@@ -122,11 +144,14 @@ export class PrescriptionController {
   @Get(':id/pdf')
   async downloadPdf(
     @OrgId() orgId: string,
+    @DoctorId() doctorId: string,
     @Param('id') id: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     try {
       await this.rxService.findById(orgId, id);
+      this.rxService.consultada(id, { tipo: 'doctor', id: doctorId, ip: ipDe(req) }, 'receta_descargada');
       const buffer = (await this.rxService.signedPdf(id)) || await this.pdfService.generatePdf(orgId, id);
       res.set({
         'Content-Type': 'application/pdf',
@@ -141,8 +166,10 @@ export class PrescriptionController {
   }
 
   @Get(':id')
-  findById(@OrgId() orgId: string, @Param('id') id: string) {
-    return this.rxService.findById(orgId, id);
+  async findById(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('id') id: string, @Req() req: Request) {
+    const r = await this.rxService.findById(orgId, id);
+    this.rxService.consultada(id, { tipo: 'doctor', id: doctorId, ip: ipDe(req) });
+    return r;
   }
 
   @Post()
@@ -150,12 +177,14 @@ export class PrescriptionController {
     @OrgId() orgId: string,
     @DoctorId() doctorId: string,
     @Body() dto: CreatePrescriptionDto,
+    @Req() req: Request,
+    @Headers('x-segundo-factor') sesion2fa?: string,
   ) {
-    return this.rxService.create(orgId, doctorId, dto);
+    return this.rxService.create(orgId, doctorId, dto, { sesion2fa, ip: ipDe(req) });
   }
 
   @Patch(':id/cancel')
-  cancel(@OrgId() orgId: string, @Param('id') id: string) {
-    return this.rxService.cancel(orgId, id);
+  cancel(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('id') id: string, @Req() req: Request, @Body('motivo') motivo?: string) {
+    return this.rxService.cancel(orgId, id, { doctorId, ip: ipDe(req), motivo: motivo ? String(motivo).slice(0, 300) : undefined });
   }
 }
