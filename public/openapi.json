@@ -69,6 +69,9 @@
    "name": "Farmacias"
   },
   {
+   "name": "Retiro con token"
+  },
+  {
    "name": "Disponibilidad"
   }
  ],
@@ -954,6 +957,7 @@
       }
      }
     ],
+    "description": "Res. 638/2026 MS: identifica al paciente con el **token digital** (6 dígitos que el paciente ve en su enlace de retiro y cambia cada minuto; se aceptan los 2 minutos anteriores), registra el DNI de quien retira (titular o persona autorizada por el paciente) y los datos de facturación de la dispensa. Si no se puede validar el token, `contingencia: true` con motivo (queda marcado). Las recetas emitidas antes del token se dispensan con el DNI de quien retira.",
     "requestBody": {
      "required": true,
      "content": {
@@ -962,7 +966,8 @@
         "type": "object",
         "properties": {
          "dni": {
-          "type": "string"
+          "type": "string",
+          "description": "DNI del paciente titular"
          },
          "items": {
           "type": "array",
@@ -987,6 +992,50 @@
            }
           }
          },
+         "token": {
+          "type": "string",
+          "description": "Token digital del paciente (6 dígitos)"
+         },
+         "retiraDni": {
+          "type": "string",
+          "description": "DNI de quien retira (por defecto, el del paciente)"
+         },
+         "retiraNombre": {
+          "type": "string"
+         },
+         "contingencia": {
+          "type": "boolean"
+         },
+         "contingenciaMotivo": {
+          "type": "string"
+         },
+         "factura": {
+          "type": "object",
+          "required": [
+           "numero"
+          ],
+          "properties": {
+           "tipo": {
+            "type": "string"
+           },
+           "numero": {
+            "type": "string"
+           },
+           "fecha": {
+            "type": "string",
+            "format": "date"
+           },
+           "importeTotal": {
+            "type": "number"
+           },
+           "importeCobertura": {
+            "type": "number"
+           },
+           "importePaciente": {
+            "type": "number"
+           }
+          }
+         },
          "farmaceutico": {
           "type": "string"
          },
@@ -996,7 +1045,9 @@
         },
         "required": [
          "dni",
-         "items"
+         "items",
+         "token",
+         "factura"
         ]
        }
       }
@@ -1007,7 +1058,138 @@
       "description": "{ ok, estado: dispensed | partially_dispensed }"
      },
      "400": {
-      "description": "Anulada, vencida, todavía no vigente, orden de prácticas o cantidad mayor a la recetada"
+      "description": "Token incorrecto o vencido, persona no autorizada, falta el comprobante, receta anulada/vencida/no vigente, orden de prácticas o cantidad mayor a la recetada"
+     }
+    }
+   }
+  },
+  "/public/retiro/{id}": {
+   "get": {
+    "tags": [
+     "Retiro con token"
+    ],
+    "security": [],
+    "summary": "Enlace personal del paciente: token del minuto, segundos restantes, medicamentos y personas autorizadas",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "{ token, segundos, estado, items, delegaciones }"
+     },
+     "404": {
+      "description": "Enlace inválido"
+     }
+    }
+   }
+  },
+  "/public/retiro/{id}/autorizar": {
+   "post": {
+    "tags": [
+     "Retiro con token"
+    ],
+    "security": [],
+    "summary": "El paciente autoriza a otra persona a retirar (hasta 3 por receta)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "nombre": {
+          "type": "string"
+         },
+         "dni": {
+          "type": "string"
+         },
+         "vinculo": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "nombre",
+         "dni"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ ok, id }"
+     }
+    }
+   }
+  },
+  "/public/retiro/{id}/autorizados/{did}/quitar": {
+   "post": {
+    "tags": [
+     "Retiro con token"
+    ],
+    "security": [],
+    "summary": "Quitar una autorización",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "did",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "{ ok }"
+     }
+    }
+   }
+  },
+  "/prescriptions/{id}/retiro": {
+   "get": {
+    "tags": [
+     "Retiro con token"
+    ],
+    "summary": "El médico obtiene el enlace de retiro para mandárselo al paciente",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "{ url }"
      }
     }
    }

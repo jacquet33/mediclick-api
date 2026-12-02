@@ -423,11 +423,16 @@
     try { const r = await apiFetch(`/api/v1/prescriptions/${id}/email`, { method: 'POST', body: { email: to } }); alert(r.sent ? `✅ Receta enviada a ${r.to}` : 'No se pudo enviar el email (revisá la configuración de correo).'); }
     catch (err) { alert(err.message); }
   };
-  window.recetaWhatsApp = function (code, tel, nombre) {
+  window.recetaWhatsApp = async function (code, tel, nombre, id) {
+    const w = window.open('about:blank', '_blank');  // se abre ya para que el navegador no lo bloquee
     const link = `${location.origin}/verificar-receta?code=${encodeURIComponent(code)}`;
-    const msg = `Hola ${nombre || ''}! Te envío tu receta electrónica 💊\n\nVerificala y descargala acá (te pide tu DNI): ${link}\nCódigo de verificación: ${code}\n\nPodés mostrarla en la farmacia desde el celular.`;
+    let retiro = '';
+    if (id) { try { retiro = (await apiFetch(`/api/v1/prescriptions/${id}/retiro`)).url || ''; } catch {} }
+    const msg = `Hola ${nombre || ''}! Te envío tu receta electrónica 💊\n\nVerificala y descargala acá (te pide tu DNI): ${link}\nCódigo de verificación: ${code}`
+      + (retiro ? `\n\n🔑 Para retirar los medicamentos, en la farmacia te van a pedir un token de 6 números. Lo ves acá (es personal, no lo compartas): ${retiro}\nDesde ese enlace también podés autorizar a otra persona para que retire por vos.` : '\n\nPodés mostrarla en la farmacia desde el celular.');
     const t = String(tel || '').replace(/\D/g, '');
-    window.open(`https://wa.me/${t ? (t.startsWith('54') ? t : '549' + t) : ''}?text=${encodeURIComponent(msg)}`, '_blank');
+    const url = `https://wa.me/${t ? (t.startsWith('54') ? t : '549' + t) : ''}?text=${encodeURIComponent(msg)}`;
+    if (w) w.location = url; else window.open(url, '_blank');
   };
   window.recetaAnular = async function (id) {
     if (!confirm('¿Anular la receta? La farmacia la va a ver como anulada.')) return;
@@ -446,7 +451,7 @@
       <div class="side"><span class="badge-sm ${cls}">${lbl}</span>
         <div class="acts">
           <button class="btn btn-sm btn-soft" onclick="recetaPdf('${r.id}')">🖨️ Imprimir / PDF</button>
-          <button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${e(r.verification_code)}','${e(r.patient_phone || '')}','${e((r.patient_name || '').split(' ')[0])}')">WhatsApp</button>
+          <button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${e(r.verification_code)}','${e(r.patient_phone || '')}','${e((r.patient_name || '').split(' ')[0])}','${e(r.id)}')">WhatsApp</button>
           <button class="btn btn-sm btn-soft" onclick="recetaEmail('${r.id}','${e(r.patient_email || '')}')">✉️ Email</button>
           ${!r.digital_signed_at && r.status === 'active' && _cert ? `<button class="btn btn-sm btn-ok" onclick="firmarYRecargar('${r.id}')">🔐 Firmar digitalmente</button>` : ''}
           ${r.status === 'active' ? `<button class="btn btn-sm btn-no" onclick="recetaAnular('${r.id}')">Anular</button>` : ''}
@@ -893,7 +898,7 @@
           <div class="flex" style="justify-content:center;flex-wrap:wrap;margin-top:16px">
             ${!digital && _cert ? `<button class="btn btn-sm btn-ok" onclick="firmarYRecargar('${r.id}')">🔐 Firmar digitalmente</button>` : ''}
             <button class="btn btn-sm btn-primary" onclick="recetaPdf('${r.id}')">🖨️ Imprimir / PDF</button>
-            <button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${e(r.verification_code)}','${e(p.phone || '')}','${e(p.first_name || '')}')">Enviar por WhatsApp</button>
+            <button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${e(r.verification_code)}','${e(p.phone || '')}','${e(p.first_name || '')}','${e(r.id)}')">Enviar por WhatsApp</button>
             <button class="btn btn-sm btn-soft" onclick="recetaEmail('${r.id}','${e(p.email || '')}')">✉️ Enviar por email</button>
             <button class="btn btn-sm btn-outline" onclick="abrirPaciente('${R.patientId}')">Volver a la ficha</button>
           </div></div>`;

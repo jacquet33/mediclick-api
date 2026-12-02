@@ -108,6 +108,20 @@
 </section>
 
 <section>
+  <h2>Escenario E · Dispensa con token digital (Res. 638/2026)</h2>
+  <table>
+    <tr><th>Caso</th><th>Pasos</th><th>Resultado esperado</th></tr>
+    <tr><td>E1</td><td>Emitir una receta y mandarla al paciente (email o WhatsApp).</td><td>El mensaje incluye el enlace personal de retiro. Ahí el paciente ve un token de 6 números que cambia cada minuto.</td></tr>
+    <tr><td>E2</td><td>En /farmacia, buscar la receta y registrar la dispensa con el token vigente, el DNI del titular y el número de comprobante.</td><td>Dispensa registrada como "retiró el titular · token ✓", con el comprobante. Queda en el registro de actividad.</td></tr>
+    <tr><td>E3</td><td>Repetir con un token viejo (más de 3 minutos) o inventado.</td><td>Rechazado: "El token no es correcto o venció". El intento queda registrado.</td></tr>
+    <tr><td>E4</td><td>Dispensar con el DNI de otra persona no autorizada.</td><td>Rechazado: "Esa persona no está autorizada por el paciente".</td></tr>
+    <tr><td>E5</td><td>Desde el enlace de retiro, autorizar a un tercero (nombre y DNI) y dispensar con su DNI y el token.</td><td>Dispensa registrada como "retiró un autorizado", con su nombre y DNI. Si el paciente quita la autorización, ese DNI deja de servir.</td></tr>
+    <tr><td>E6</td><td>Marcar "No se puede validar el token (contingencia)" con un motivo.</td><td>Se registra, marcada como contingencia y con el motivo, para la auditoría.</td></tr>
+    <tr><td>E7</td><td>Registrar la dispensa sin número de comprobante.</td><td>Rechazado: los datos de facturación de cada dispensa se conservan como respaldo.</td></tr>
+  </table>
+</section>
+
+<section>
   <h2>Interoperabilidad</h2>
   <ul style="font-size:14px">
     <li>HL7 FHIR R4: <code>GET /prescriptions/{id}/fhir</code> (Bundle con Patient, Practitioner, Organization, Coverage y MedicationRequest o ServiceRequest, identificados por CUIR).</li>

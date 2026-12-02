@@ -112,7 +112,7 @@ code{background:#DFF0D8;padding:2px 6px;border-radius:6px;font-size:12px}
     <div class="card">
       <h2>🧩 Integración con el sistema de la farmacia</h2>
       <p class="muted">API REST con el header <code>X-Pharmacy-Key</code>:</p>
-      <p class="muted" style="margin-top:6px"><code>GET /api/v1/farmacia/recetas?codigo=…&amp;dni=…</code> · <code>POST /api/v1/farmacia/recetas/{codigo}/dispensar</code> con <code>{"dni","items":[{"itemId","cantidad","producto","lote","vencimiento"}],"farmaceutico"}</code></p>
+      <p class="muted" style="margin-top:6px"><code>GET /api/v1/farmacia/recetas?codigo=…&amp;dni=…</code> · <code>POST /api/v1/farmacia/recetas/{codigo}/dispensar</code> con <code>{"dni","token","retiraDni","items":[{"itemId","cantidad","producto","lote","vencimiento"}],"factura":{"tipo","numero","importeTotal","importeCobertura","importePaciente"},"farmaceutico"}</code> · <a href="/api-docs" style="color:var(--primary)">documentación completa</a></p>
     </div>
   </div>
 </div>
@@ -217,20 +217,41 @@ function pintar(){
         <div><label>Lote</label><input data-lote="${i.id}"></div>
         <div><label>Vencimiento</label><input data-venc="${i.id}" placeholder="MM/AAAA"></div></div>`:''}
     </div>`).join('')}
-    ${r.dispensable?`<div class="row" style="margin-top:6px"><div><label>Farmacéutico/a</label><input id="farm"></div><div><label>Notas</label><input id="notas"></div></div>
+    ${r.dispensable?`<h2 style="margin-top:18px">🪪 Quién retira (Res. 638/2026)</h2>
+      ${r.requiereToken?`<div class="row"><div><label>Token del paciente (6 números)</label><input id="tok" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" style="font-size:20px;letter-spacing:6px"></div>
+        <div><label>DNI de quien retira</label><input id="rDni" inputmode="numeric" value="${esc(r.paciente.dni)}"></div></div>`
+        :`<div class="row"><div><label>DNI de quien retira</label><input id="rDni" inputmode="numeric" value="${esc(r.paciente.dni)}"></div></div>
+        <p class="muted">Receta emitida antes del token digital: alcanza con el DNI de quien retira.</p>`}
+      <div class="row hidden" id="rNomBox"><div><label>Nombre de quien retira</label><input id="rNom"></div></div>
+      ${(r.autorizados||[]).length?`<p class="muted">Autorizados por el paciente: ${r.autorizados.map(a=>esc(a.nombre)+' (DNI '+esc(a.dni)+(a.vinculo?', '+esc(a.vinculo):'')+')').join(' · ')}</p>`:'<p class="muted">El paciente no autorizó a otras personas: solo puede retirar el titular.</p>'}
+      ${r.requiereToken?`<label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-weight:500;margin-top:8px"><input type="checkbox" id="cont" style="width:18px;height:18px"> No se puede validar el token (contingencia)</label>
+        <div class="row hidden" id="contBox"><div><label>Motivo de la contingencia</label><input id="contMot" placeholder="Ej: el paciente no tiene conexión"></div></div>`:''}
+      <h2 style="margin-top:18px">🧾 Comprobante de la dispensa</h2>
+      <div class="row"><div><label>Tipo</label><select id="fTipo"><option>Factura B</option><option>Factura A</option><option>Factura C</option><option>Ticket</option></select></div>
+        <div><label>Número *</label><input id="fNum" placeholder="0001-00001234"></div></div>
+      <div class="row"><div><label>Importe total $</label><input id="fTot" inputmode="decimal"></div><div><label>A cargo de la cobertura $</label><input id="fCob" inputmode="decimal"></div><div><label>A cargo del paciente $</label><input id="fPac" inputmode="decimal"></div></div>
+      <div class="row" style="margin-top:6px"><div><label>Farmacéutico/a</label><input id="farm"></div><div><label>Notas</label><input id="notas"></div></div>
       <p id="errDisp" class="err hidden"></p>
       <button class="btn" id="btnDisp" style="margin-top:12px">Registrar dispensa</button>`:''}
   </div>
-  ${(r.dispensas||[]).length?`<div class="card"><h2>🧾 Dispensas anteriores</h2>${r.dispensas.map(d=>`<p class="muted">${new Date(d.created_at).toLocaleString('es-AR')} · ${esc(d.farmacia)}${d.pharmacist_name?' · '+esc(d.pharmacist_name):''}</p>`).join('')}</div>`:''}`;
+  ${(r.dispensas||[]).length?`<div class="card"><h2>🧾 Dispensas anteriores</h2>${r.dispensas.map(d=>`<p class="muted">${new Date(d.created_at).toLocaleString('es-AR')} · ${esc(d.farmacia)}${d.pharmacist_name?' · '+esc(d.pharmacist_name):''}${d.retira_tipo?' · retiró '+(d.retira_tipo==='tercero'?'un autorizado: ':'el titular')+(d.retira_tipo==='tercero'?esc(d.retira_nombre||''):''):''}${d.identificacion==='contingencia'?' · ⚠️ contingencia':d.identificacion==='token'?' · token ✓':''}${d.factura_numero?' · comp. '+esc(d.factura_numero):''}</p>`).join('')}</div>`:''}`;
   const b=$('btnDisp');if(b)b.onclick=dispensar;
+  const rd=$('rDni');if(rd)rd.oninput=()=>$('rNomBox').classList.toggle('hidden',rd.value.replace(/\D/g,'')===String(r.paciente.dni).replace(/\D/g,''));
+  const ct=$('cont');if(ct)ct.onchange=()=>{$('contBox').classList.toggle('hidden',!ct.checked);$('tok').disabled=ct.checked};
 }
 async function dispensar(){
   const items=[...document.querySelectorAll('[data-cant]')].map(x=>({itemId:x.dataset.cant,cantidad:+x.value,producto:document.querySelector(`[data-prod="${x.dataset.cant}"]`).value||undefined,lote:document.querySelector(`[data-lote="${x.dataset.cant}"]`).value||undefined,vencimiento:document.querySelector(`[data-venc="${x.dataset.cant}"]`).value||undefined})).filter(x=>x.cantidad>0);
   const err=$('errDisp');err.classList.add('hidden');
   if(!items.length){err.textContent='Indicá cuántas unidades se entregan';err.classList.remove('hidden');return}
+  const cont=!!($('cont')&&$('cont').checked);
+  if(RX.requiereToken&&!cont&&$('tok').value.replace(/\D/g,'').length!==6){err.textContent='Pedile al paciente el token de 6 números (lo ve en su enlace de retiro)';err.classList.remove('hidden');return}
+  if(!$('fNum').value.trim()){err.textContent='Ingresá el número de comprobante';err.classList.remove('hidden');return}
   if(!confirm('¿Registrar la dispensa? Queda asentada en la receta.'))return;
   try{
-    const r=await api(`/api/v1/farmacia/recetas/${encodeURIComponent(RX.codigo)}/dispensar`,{method:'POST',body:{dni:$('dni').value.trim(),items,farmaceutico:$('farm').value||undefined,notas:$('notas').value||undefined}});
+    const r=await api(`/api/v1/farmacia/recetas/${encodeURIComponent(RX.codigo)}/dispensar`,{method:'POST',body:{dni:$('dni').value.trim(),items,farmaceutico:$('farm').value||undefined,notas:$('notas').value||undefined,
+      token:$('tok')?$('tok').value.trim():undefined,retiraDni:$('rDni').value.trim(),retiraNombre:$('rNom').value.trim()||undefined,
+      contingencia:cont||undefined,contingenciaMotivo:cont?$('contMot').value.trim():undefined,
+      factura:{tipo:$('fTipo').value,numero:$('fNum').value.trim(),importeTotal:$('fTot').value.replace(',','.')||undefined,importeCobertura:$('fCob').value.replace(',','.')||undefined,importePaciente:$('fPac').value.replace(',','.')||undefined}}});
     alert(r.estado==='dispensed'?'✅ Receta dispensada por completo':'✅ Dispensa parcial registrada');
     buscar();
   }catch(e){err.textContent=e.message;err.classList.remove('hidden')}

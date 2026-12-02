@@ -38,6 +38,14 @@ export class BookingPageController {
     res.sendFile(join(__dirname, '..', '..', '..', 'public', 'consulta.html'));
   }
 
+  /** Enlace de retiro del paciente con el token digital (Res. 638/2026): /retirar/:id */
+  @Get('retirar/:id')
+  serveRetiro(@Param('id') id: string, @Res() res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.sendFile(join(__dirname, '..', '..', '..', 'public', 'retirar.html'));
+  }
+
   /** Seguimiento de reserva: /turno/:token */
   @Get('turno/:token')
   serveStatus(@Param('token') token: string, @Res() res: Response) {

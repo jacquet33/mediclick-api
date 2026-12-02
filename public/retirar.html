@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Token para retirar tus medicamentos · TusRecetasMed</title>
+<link rel="icon" href="/img/logo.svg">
+<style>
+  :root{--verde:#1F5130;--oscuro:#1B2A20;--claro:#F5F8F4;--borde:#DCE6DA;--mal:#C2414B}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--claro);color:var(--oscuro);line-height:1.5}
+  header{background:var(--oscuro);color:#fff;padding:18px 20px;text-align:center}
+  header b span{color:#7FB685}
+  main{max-width:480px;margin:0 auto;padding:18px}
+  .card{background:#fff;border:1px solid var(--borde);border-radius:20px;padding:20px;margin-bottom:14px}
+  .token{font:700 52px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:10px;text-align:center;color:var(--oscuro);margin:14px 0 8px}
+  .barra{height:6px;border-radius:99px;background:#E5ECE4;overflow:hidden}
+  .barra i{display:block;height:100%;background:var(--verde);transition:width 1s linear}
+  .muted{color:#5A6B5F;font-size:14px}
+  h1{font-size:20px;margin:0 0 4px;text-align:center}
+  h2{font-size:16px;margin:0 0 10px}
+  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+  input{width:100%;padding:12px;border:1px solid var(--borde);border-radius:12px;font-size:16px}
+  button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--verde);color:#fff;font-size:16px;font-weight:600;margin-top:12px;cursor:pointer}
+  button.sec{background:#fff;color:var(--verde);border:1px solid var(--borde)}
+  .aut{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--borde);font-size:15px}
+  .aut button{width:auto;margin:0;padding:8px 12px;font-size:13px}
+  .estado{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:600}
+  .err{color:var(--mal);font-size:14px}
+  .hidden{display:none}
+  @media (prefers-reduced-motion:reduce){.barra i{transition:none}}
+</style>
+</head>
+<body>
+<header><b>TusRecetas<span>Med</span></b></header>
+<main id="app"><div class="card"><p class="muted" style="text-align:center">Cargando…</p></div></main>
+<script>
+(function () {
+  const id = location.pathname.split('/').filter(Boolean).pop();
+  const e = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fecha = (d) => d ? new Date(d).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : '';
+  const api = async (path, opts) => {
+    const r = await fetch('/api/v1/public/retiro/' + encodeURIComponent(id) + (path || ''), { method: opts ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: opts ? JSON.stringify(opts) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'No se pudo cargar');
+    return d;
+  };
+  let D = null, restante = 60, timer = null;
+  const app = document.getElementById('app');
+
+  function pintar() {
+    const vig = D.estado === 'vigente';
+    const colores = { vigente: ['#E5F1E6', '#1F5130', 'Vigente'], dispensada: ['#EEF1EF', '#5A6B5F', 'Ya retirada'], vencida: ['#F8E3E5', '#C2414B', 'Vencida'], anulada: ['#F8E3E5', '#C2414B', 'Anulada'] }[D.estado];
+    app.innerHTML = `
+      <div class="card" style="text-align:center">
+        <h1>Tu token para retirar</h1>
+        <p class="muted">Receta de ${e(D.medico)} para ${e(D.paciente)}</p>
+        <span class="estado" style="background:${colores[0]};color:${colores[1]}">${colores[2]}</span>
+        ${vig && D.token ? `
+          <div class="token" id="tok" aria-live="polite" aria-label="Token ${e(D.token.split('').join(' '))}">${e(D.token)}</div>
+          <div class="barra" aria-hidden="true"><i id="bar" style="width:${(restante / 60) * 100}%"></i></div>
+          <p class="muted" style="margin-top:8px">Cambia en <b id="seg">${restante}</b> s. Decíselo al farmacéutico junto con el código de receta <b>${e(D.codigoReceta)}</b>.</p>` : `<p class="muted" style="margin-top:14px">${D.estado === 'vigente' ? '' : 'Esta receta ya no se puede retirar.'}</p>`}
+        <p class="muted" style="font-size:12px">Válida del ${fecha(D.desde)} al ${fecha(D.vence)}</p>
+      </div>
+      <div class="card"><h2>💊 Medicamentos</h2>
+        ${D.items.map((i) => `<p style="margin:6px 0"><b>${e(i.nombre)}</b>${i.presentation ? ' · ' + e(i.presentation) : ''}<br><span class="muted">Recetado: ${i.cantidad} · Retirado: ${i.entregado}</span></p>`).join('')}
+      </div>
+      ${vig ? `<div class="card"><h2>👥 Autorizar a otra persona</h2>
+        <p class="muted">Si otra persona va a retirar por vos, cargá su DNI. En la farmacia va a tener que mostrar su DNI y decir el token de esta pantalla (mandáselo vos en el momento).</p>
+        ${D.delegaciones.length ? D.delegaciones.map((a) => `<div class="aut"><span><b>${e(a.nombre)}</b>${a.vinculo ? ' · ' + e(a.vinculo) : ''}<br><span class="muted">DNI ${e(a.dni)}</span></span><button class="sec" data-quitar="${e(a.id)}">Quitar</button></div>`).join('') : ''}
+        ${D.delegaciones.length < 3 ? `<form id="fAut" autocomplete="off">
+          <label for="aNom">Nombre y apellido</label><input id="aNom" required maxlength="160">
+          <label for="aDni">DNI (sin puntos)</label><input id="aDni" inputmode="numeric" required maxlength="9">
+          <label for="aVin">Vínculo (opcional)</label><input id="aVin" placeholder="Ej: hija, vecino, cuidadora" maxlength="60">
+          <p id="aErr" class="err hidden"></p>
+          <button type="submit">Autorizar</button></form>` : '<p class="muted">Ya autorizaste a 3 personas (el máximo).</p>'}
+      </div>` : ''}
+      <p class="muted" style="font-size:12px;text-align:center">Este enlace es personal: no lo publiques. Res. 638/2026 del Ministerio de Salud.</p>`;
+    const f = document.getElementById('fAut');
+    if (f) f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const er = document.getElementById('aErr'); er.classList.add('hidden');
+      try {
+        await api('/autorizar', { nombre: document.getElementById('aNom').value, dni: document.getElementById('aDni').value, vinculo: document.getElementById('aVin').value });
+        await cargar();
+      } catch (x) { er.textContent = x.message; er.classList.remove('hidden'); }
+    };
+    app.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = async () => {
+      if (!confirm('¿Quitar la autorización de esta persona?')) return;
+      try { await api('/autorizados/' + encodeURIComponent(b.dataset.quitar) + '/quitar', {}); await cargar(); } catch (x) { alert(x.message); }
+    });
+  }
+
+  async function cargar() {
+    try {
+      D = await api('');
+      restante = D.segundos || 60;
+      pintar();
+    } catch (x) {
+      app.innerHTML = `<div class="card"><h1>No pudimos abrir el enlace</h1><p class="muted" style="text-align:center">${e(x.message)}</p></div>`;
+    }
+  }
+
+  // Cuenta regresiva; al cambiar de minuto pide el token nuevo
+  timer = setInterval(() => {
+    if (!D || D.estado !== 'vigente') return;
+    restante -= 1;
+    if (restante <= 0) { if (!document.querySelector('#fAut input:focus')) cargar(); else restante = 1; return; }
+    const s = document.getElementById('seg'), b = document.getElementById('bar');
+    if (s) s.textContent = restante;
+    if (b) b.style.width = (restante / 60) * 100 + '%';
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+  cargar();
+})();
+</script>
+</body>
+</html>

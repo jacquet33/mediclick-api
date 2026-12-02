@@ -6,11 +6,12 @@ import { Public, AuthUser } from '../../common/guards/auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { StrictThrottle } from '../../common/decorators/throttle.decorator';
 import { DatabaseService } from '../../database/database.service';
+import { RetiroService } from '../prescriptions/retiro.service';
 
 /** Ley 25.326: derechos del titular de los datos (acceso, rectificación, supresión, oposición) */
 @Controller('api/v1')
 export class PrivacyController {
-  constructor(private db: DatabaseService) {}
+  constructor(private db: DatabaseService, private retiro: RetiroService) {}
 
   /** Formulario público de la política de privacidad */
   @Public()
@@ -64,13 +65,20 @@ export class PrivacyController {
   async misRecetas(@CurrentUser() u: AuthUser) {
     if (u.userType !== 'patient') throw new ForbiddenException('Disponible para pacientes');
     const auth = await this.db.queryOne(`SELECT patient_id FROM patient_auth WHERE id = $1`, [u.doctorId]);
-    return this.db.queryMany(
-      `SELECT rx.issued_at, rx.expires_at, rx.status, rx.cuir, rx.verification_code, rx.diagnosis,
+    const recetas = await this.db.queryMany(
+      `SELECT rx.id, rx.tipo, rx.issued_at, rx.starts_at, rx.expires_at, rx.status, rx.cuir, rx.verification_code, rx.diagnosis,
               d.first_name || ' ' || d.last_name AS doctor_name, o.name AS consultorio,
               (SELECT json_agg(json_build_object('generico', COALESCE(i.generic_name, i.medication_name), 'presentacion', i.presentation,
                        'dosis', i.dosage, 'frecuencia', i.frequency) ORDER BY i.sort_order) FROM prescription_items i WHERE i.prescription_id = rx.id) AS items
        FROM prescriptions rx JOIN doctors d ON d.id = rx.doctor_id JOIN organizations o ON o.id = rx.organization_id
        WHERE rx.patient_id = $1 ORDER BY rx.issued_at DESC`, [auth?.patient_id]);
+    // Enlace de retiro con token digital (Res. 638/2026) para las recetas vigentes de medicamentos
+    for (const r of recetas) {
+      r.retiro_url = r.tipo !== 'practica' && ['active', 'partially_dispensed'].includes(r.status) && new Date(r.expires_at) > new Date()
+        ? await this.retiro.url(r.id) : null;
+      delete r.id;
+    }
+    return recetas;
   }
 
   /** El paciente logueado pide rectificación / supresión / oposición */

@@ -7,6 +7,7 @@ import { SegundoFactorService } from './modules/auth/segundo-factor.service';
 import { SegundoFactorController } from './modules/auth/segundo-factor.controller';
 import { EstadoService, EstadoController, RegistroActividadController } from './modules/plataforma/estado.service';
 import { FiscalizacionService } from './modules/plataforma/fiscalizacion.service';
+import { RetiroService, RetiroController } from './modules/prescriptions/retiro.service';
 import { SeguimientoService } from './modules/seguimiento/seguimiento.service';
 import { CobrosService } from './modules/cobros/cobros.service';
 import { ArcaService } from './modules/facturacion/arca.service';
@@ -206,6 +207,7 @@ class HealthController {
     OAuthController,
     SegundoFactorController,
     EstadoController,
+    RetiroController,
     RegistroActividadController,
     OrganizationController,
     InvitationController,
@@ -256,6 +258,7 @@ class HealthController {
     SegundoFactorService,
     EstadoService,
     FiscalizacionService,
+    RetiroService,
     SeguimientoService,
     CobrosService,
     ArcaService,
@@ -340,7 +343,7 @@ function snakeToCamel(obj: any): any {
 const RUTAS_RESERVADAS = new Set([
   'api', 'js', 'css', 'img', 'shots', 'assets', 'public', 'app', 'admin', 'www', 'static',
   'portal', 'medicos', 'para-medicos', 'reservar', 'registro', 'turno', 'cobertura', 'farmacia', 'farmacias',
-  'privacidad', 'terminos', 'pedido', 'pedidos', 'pedido-tienda', 'farmacia-tienda', 'tienda', 'f', 'verificar-receta', 'receta', 'recetas', 'payment-result', 'index', 'health', 'estado', 'api-docs', 'fiscalizacion', 'seguridad',
+  'privacidad', 'terminos', 'pedido', 'pedidos', 'pedido-tienda', 'farmacia-tienda', 'tienda', 'f', 'verificar-receta', 'receta', 'recetas', 'payment-result', 'index', 'health', 'estado', 'api-docs', 'fiscalizacion', 'seguridad', 'retirar',
   'login', 'ingresar', 'registrarse', 'precios', 'planes', 'ayuda', 'soporte', 'contacto', 'blog', 'favicon',
   'robots', 'sitemap', 'manifest', 'hospital', 'clinica', 'consultorio', 'tuconsultorio', 'tuconsultorioonline', 'tusrecetasmed', 'tusrecetas', 'rispy',
 ]);

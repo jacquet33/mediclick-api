@@ -10,6 +10,7 @@ import { CentralRepoService } from './central-repo.service';
 import { SegundoFactorService } from '../auth/segundo-factor.service';
 import { RegistroActividadService } from '../../common/registro-actividad.service';
 import { condicionFinal } from './condicion-expendio';
+import { RetiroService } from './retiro.service';
 
 export interface ContextoReceta { sesion2fa?: string; ip?: string }
 
@@ -53,6 +54,7 @@ export class PrescriptionService {
     private plataforma: PlataformaService,
     private segundoFactor: SegundoFactorService,
     private registro: RegistroActividadService,
+    private retiro: RetiroService,
   ) {}
 
   /** PDF firmado digitalmente (si existe) */
@@ -233,6 +235,8 @@ export class PrescriptionService {
       );
 
       const rxId = rx.rows[0].id;
+      // Enlace de retiro con token digital para el paciente (Res. 638/2026); las órdenes de prácticas no lo usan
+      if (tipo === 'medicamento') await this.retiro.crear(rxId, client);
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];

@@ -4,6 +4,7 @@ import { DatabaseService } from '../../database/database.service';
 import { PrescriptionSigningService } from '../prescriptions/prescription-signing.service';
 import { DigitalSignatureService } from '../prescriptions/digital-signature.service';
 import { RegistroActividadService } from '../../common/registro-actividad.service';
+import { RetiroService } from '../prescriptions/retiro.service';
 
 /**
  * Repositorio de recetas para farmacias (Ley 27.553): cada farmacia habilitada accede con su clave,
@@ -12,7 +13,7 @@ import { RegistroActividadService } from '../../common/registro-actividad.servic
 @Injectable()
 export class PharmacyService {
   private readonly logger = new Logger(PharmacyService.name);
-  constructor(private db: DatabaseService, private signing: PrescriptionSigningService, private digital: DigitalSignatureService, private registro: RegistroActividadService) {}
+  constructor(private db: DatabaseService, private signing: PrescriptionSigningService, private digital: DigitalSignatureService, private registro: RegistroActividadService, private retiro: RetiroService) {}
 
   private static hash(k: string) { return crypto.createHash('sha256').update(k).digest('hex'); }
 
@@ -29,7 +30,8 @@ export class PharmacyService {
   private log(pharmacyId: string, prescriptionId: string | null, action: string, ip?: string) {
     this.db.query(`INSERT INTO pharmacy_access_log (pharmacy_id, prescription_id, action, ip) VALUES ($1,$2,$3,$4)`,
       [pharmacyId, prescriptionId, action, ip || null]).catch(() => undefined);
-    if (prescriptionId) this.registro.registrar({ actorTipo: 'farmacia', actorId: pharmacyId, accion: action.startsWith('dispensa') ? 'dispensa' : `farmacia_${action}`.slice(0, 40), recurso: 'receta', recursoId: prescriptionId, ip, detalle: { accion: action } });
+    // La dispensa se registra aparte, con quién retiró y cómo se identificó
+    if (prescriptionId && !action.startsWith('dispensa')) this.registro.registrar({ actorTipo: 'farmacia', actorId: pharmacyId, accion: `farmacia_${action}`.slice(0, 40), recurso: 'receta', recursoId: prescriptionId, ip, detalle: { accion: action } });
   }
 
   /** Busca la receta por código de verificación o CUIR, y exige que el DNI sea el del paciente */
@@ -70,15 +72,18 @@ export class PharmacyService {
       this.signing.verificar(rx.id).catch(() => null),
       this.digital.verificarReceta(rx.id).catch(() => ({ firmada: false })),
       this.db.queryMany(
-        `SELECT d.created_at, d.items, d.pharmacist_name, ph.name AS farmacia FROM prescription_dispensations d
+        `SELECT d.created_at, d.items, d.pharmacist_name, ph.name AS farmacia, d.retira_tipo, d.retira_nombre, d.identificacion, d.factura_numero FROM prescription_dispensations d
          JOIN pharmacies ph ON ph.id = d.pharmacy_id WHERE d.prescription_id = $1 ORDER BY d.created_at`, [rx.id]),
     ]);
     const vencida = rx.expires_at && new Date(rx.expires_at) < new Date();
     const noEmpezo = rx.starts_at && new Date(rx.starts_at) > new Date();
+    const autorizados = await this.db.queryMany(
+      `SELECT nombre, vinculo, '•••' || right(dni, 3) AS dni FROM retiro_delegaciones WHERE prescription_id = $1 AND revocada_at IS NULL ORDER BY created_at`, [rx.id]);
     const dispensable = ['active', 'partially_dispensed'].includes(rx.status) && !vencida && !noEmpezo && rx.tipo !== 'practica' && rx.license_status === 'verified' && firma?.valida !== false;
     return {
       codigo: rx.verification_code, cuir: rx.cuir, estado: vencida && rx.status === 'active' ? 'expired' : rx.status,
       emitida: rx.issued_at, desde: rx.starts_at || rx.issued_at, vence: rx.expires_at, dispensable, tipo: rx.tipo, condicion: rx.condicion_expendio,
+      requiereToken: !!rx.retiro_nonce, autorizados,
       motivoNoDispensable: dispensable ? null
         : rx.tipo === 'practica' ? 'Es una orden de estudios o prácticas'
         : noEmpezo ? `Válida desde el ${new Date(rx.starts_at).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}`
@@ -89,7 +94,10 @@ export class PharmacyService {
         : 'La firma de la receta no es válida',
       paciente: {
         nombre: `${rx.p_fn} ${rx.p_ln}`, dni: rx.p_dni, nacimiento: rx.date_of_birth, sexo: rx.gender,
-        cobertura: rx.insurance_provider, plan: rx.insurance_plan, afiliado: rx.insurance_number,
+        // La cobertura elegida en la receta (las recetas viejas usan la del paciente)
+        ...(rx.firma_v3
+          ? { cobertura: rx.cobertura_nombre || null, plan: rx.cobertura_plan, afiliado: rx.cobertura_afiliado }
+          : { cobertura: rx.insurance_provider, plan: rx.insurance_plan, afiliado: rx.insurance_number }),
       },
       prescriptor: {
         nombre: `${rx.d_fn} ${rx.d_ln}`, matricula: rx.medical_license, tipo: rx.license_type, provincia: rx.medical_license_province,
@@ -109,7 +117,12 @@ export class PharmacyService {
     return fhir.bundle(rx.id);
   }
 
-  async dispensar(key: string, codigo: string, body: { dni: string; items: { itemId: string; cantidad: number; producto?: string; lote?: string; vencimiento?: string }[]; farmaceutico?: string; notas?: string }, ip?: string) {
+  async dispensar(key: string, codigo: string, body: {
+    dni: string; items: { itemId: string; cantidad: number; producto?: string; lote?: string; vencimiento?: string }[]; farmaceutico?: string; notas?: string;
+    // Res. 638/2026: token del paciente, quién retira y facturación
+    token?: string; retiraDni?: string; retiraNombre?: string; contingencia?: boolean; contingenciaMotivo?: string;
+    factura?: { tipo?: string; numero?: string; fecha?: string; importeTotal?: number; importeCobertura?: number; importePaciente?: number };
+  }, ip?: string) {
     const ph = await this.autenticar(key);
     // Una farmacia autorregistrada puede consultar, pero no marcar dispensas hasta que la revisemos
     if (ph.self_registered && !ph.reviewed) throw new ForbiddenException('Tu farmacia está en revisión: mientras tanto podés consultar recetas, pero todavía no registrar dispensas. Te avisamos por email cuando quede habilitada.');
@@ -123,6 +136,26 @@ export class PharmacyService {
     if (firma && firma.firmada && !firma.valida) throw new ForbiddenException('La firma de la receta no es válida');
     const pedidos = (body.items || []).filter((i) => i && i.itemId && Number(i.cantidad) > 0);
     if (!pedidos.length) throw new BadRequestException('Indicá qué medicamentos y cuántas unidades se entregan');
+
+    // Quién retira: el titular o una persona que el paciente autorizó (se registra su DNI siempre)
+    const quien = await this.retiro.quienRetira({ id: rx.id, p_dni: rx.p_dni }, body.retiraDni || body.dni);
+    const retiraNombre = quien.tipo === 'titular' ? `${rx.p_fn} ${rx.p_ln}` : String(body.retiraNombre || quien.delegacion?.nombre || '').trim().slice(0, 160);
+    // Identificación con token digital. Contingencia (sin conexión del paciente, falla del sistema): queda marcada con motivo
+    let identificacion: 'token' | 'contingencia' | 'sin_token';
+    if (!rx.retiro_nonce) identificacion = 'sin_token';   // recetas emitidas antes del token
+    else if (body.contingencia) {
+      const m = String(body.contingenciaMotivo || '').trim();
+      if (m.length < 5) throw new BadRequestException('Indicá el motivo de la contingencia (por qué no se pudo validar el token)');
+      identificacion = 'contingencia';
+    } else if (this.retiro.tokenValido(rx, String(body.token || ''))) identificacion = 'token';
+    else {
+      this.log(ph.id, rx.id, 'token_invalido', ip);
+      throw new BadRequestException('El token no es correcto o venció. Pedile al paciente (o a quien retira) el código de 6 números que ve en su enlace de retiro.');
+    }
+    // Datos de facturación de la dispensa (respaldo ante financiadores)
+    const f = body.factura || {};
+    const num = (v: any) => (v === undefined || v === null || v === '' || isNaN(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
+    if (!String(f.numero || '').trim()) throw new BadRequestException('Ingresá el número de comprobante (factura o ticket) de la dispensa');
 
     return this.db.transaction(async (client) => {
       const r = await client.query(
@@ -141,10 +174,20 @@ export class PharmacyService {
       await client.query(`UPDATE prescriptions SET status = $2::text::prescription_status, updated_at = NOW() WHERE id = $1`,
         [rx.id, completo ? 'dispensed' : 'partially_dispensed']);
       await client.query(
-        `INSERT INTO prescription_dispensations (prescription_id, pharmacy_id, items, pharmacist_name, notes) VALUES ($1,$2,$3,$4,$5)`,
+        `INSERT INTO prescription_dispensations (prescription_id, pharmacy_id, items, pharmacist_name, notes,
+           retira_dni, retira_nombre, retira_tipo, delegacion_id, identificacion, contingencia_motivo,
+           factura_tipo, factura_numero, factura_fecha, importe_total, importe_cobertura, importe_paciente)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [rx.id, ph.id, JSON.stringify(pedidos.map((p) => ({ itemId: p.itemId, cantidad: Math.floor(Number(p.cantidad)), producto: p.producto || null, lote: p.lote || null, vencimiento: p.vencimiento || null }))),
-         body.farmaceutico || ph.pharmacist_name || null, body.notas || null],
+         body.farmaceutico || ph.pharmacist_name || null, body.notas || null,
+         quien.dni, retiraNombre || null, quien.tipo, quien.delegacion?.id || null, identificacion,
+         identificacion === 'contingencia' ? String(body.contingenciaMotivo).trim().slice(0, 300) : null,
+         String(f.tipo || '').trim().slice(0, 30) || null, String(f.numero).trim().slice(0, 40),
+         /^\d{4}-\d{2}-\d{2}$/.test(String(f.fecha || '')) ? f.fecha : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10),
+         num(f.importeTotal), num(f.importeCobertura), num(f.importePaciente)],
       );
+      this.registro.registrar({ actorTipo: 'farmacia', actorId: ph.id, accion: 'dispensa', recurso: 'receta', recursoId: rx.id, ip,
+        detalle: { estado: completo ? 'total' : 'parcial', retira: quien.tipo, retiraDni: quien.dni, identificacion, comprobante: String(f.numero).trim() } });
       this.log(ph.id, rx.id, completo ? 'dispensa_total' : 'dispensa_parcial', ip);
       this.logger.log(`Receta ${rx.verification_code} dispensada (${completo ? 'total' : 'parcial'}) por ${ph.name}`);
       return { ok: true, estado: completo ? 'dispensed' : 'partially_dispensed' };

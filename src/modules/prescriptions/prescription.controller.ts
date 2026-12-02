@@ -3,6 +3,7 @@ import { Controller, Get, Post, Patch, Body, Param, Query, Res, Req, Headers, He
 import { Request } from 'express';
 import { ipDe } from '../auth/segundo-factor.controller';
 import { RegistroActividadService } from '../../common/registro-actividad.service';
+import { RetiroService } from './retiro.service';
 import { EmailService } from '../email/email.service';
 import { FhirService } from './fhir.service';
 import { Public } from '../../common/guards/auth.guard';
@@ -19,7 +20,16 @@ export class PrescriptionController {
     private emailService: EmailService,
     private fhir: FhirService,
     private registro: RegistroActividadService,
+    private retiro: RetiroService,
   ) {}
+
+  /** GET /prescriptions/:id/retiro — enlace de retiro del paciente, para mandárselo por WhatsApp */
+  @Get(':id/retiro')
+  async retiroUrl(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('id') id: string, @Req() req: Request) {
+    await this.rxService.findById(orgId, id);
+    this.rxService.consultada(id, { tipo: 'doctor', id: doctorId, ip: ipDe(req) }, 'retiro_enlace_pedido');
+    return { url: await this.retiro.url(id) };
+  }
 
   /** GET /prescriptions/verify-cuir/:cuir — verificación pública por CUIR (24/7) */
   @Public()
@@ -71,6 +81,8 @@ export class PrescriptionController {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new BadRequestException('Indicá un email válido');
     const buffer = (await this.rxService.signedPdf(id)) || await this.pdfService.generatePdf(orgId, id);
     const base = process.env.BASE_URL || 'https://tusrecetasmed.com';
+    // Solo al email del paciente va el enlace de retiro (es su credencial)
+    const retiroUrl = !email || to.toLowerCase() === String(rx.patient_email || '').toLowerCase() ? await this.retiro.url(id) : null;
     const sent = await this.emailService.sendWithAttachment({
       to,
       subject: `Receta — Dr/a. ${rx.doctor_name}`,
@@ -79,6 +91,10 @@ export class PrescriptionController {
         <p>Hola ${rx.patient_name}, te enviamos la receta indicada por Dr/a. ${rx.doctor_name}.</p>
         <p>Podés presentarla en la farmacia desde el celular o impresa. Código de verificación: <b>${rx.verification_code}</b></p>
         <p><a href="${base}/verificar-receta?code=${rx.verification_code}">Verificar la receta</a></p>
+        ${retiroUrl ? `<div style="margin-top:16px;padding:14px;border-radius:12px;background:#F5F8F4;border:1px solid #DCE6DA">
+          <p style="margin:0 0 6px"><b>🔑 Tu token para retirar los medicamentos</b></p>
+          <p style="margin:0 0 10px;font-size:14px">En la farmacia te van a pedir un código de 6 números. Lo ves en este enlace personal (cambia cada minuto). Desde ahí también podés autorizar a otra persona para que retire por vos. No lo compartas con nadie más.</p>
+          <a href="${retiroUrl}" style="display:inline-block;background:#1F5130;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Ver mi token de retiro</a></div>` : ''}
       `),
       attachments: [{ filename: `receta-${rx.verification_code}.pdf`, content: buffer, contentType: 'application/pdf' }],
     });
