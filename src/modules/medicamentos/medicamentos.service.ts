@@ -123,6 +123,7 @@ export class MedicamentosService implements OnModuleInit {
       // Lo que ya no está en el listado queda inactivo (no se borra: puede estar en recetas viejas)
       await this.db.query(`UPDATE medicamentos SET activo = false WHERE actualizado_at < $1`, [inicio]);
       this.logger.log(`Catálogo de medicamentos actualizado: ${datos.length} presentaciones`);
+      this.indiceMem = null;  // el autocompletado vuelve a leer el catálogo nuevo
       return { filas: datos.length, activos: datos.length };
     } catch (e: any) {
       this.logger.warn(`No se pudo actualizar el catálogo de medicamentos: ${e.message}`);
@@ -130,6 +131,33 @@ export class MedicamentosService implements OnModuleInit {
     } finally {
       this.importando = false;
     }
+  }
+
+  // Índice en memoria para el autocompletado: una fila por droga y una por marca+droga (unos miles).
+  // Filtrar acá cuesta menos de 1 ms; antes cada tecla recorría el catálogo entero en la base
+  // (la prueba de carga mostró ~450 ms por búsqueda y el 70% del tiempo de la base).
+  private indiceMem: { at: number; drogas: any[]; marcas: any[] } | null = null;
+  private cargandoIndice: Promise<{ at: number; drogas: any[]; marcas: any[] }> | null = null;
+
+  private async indice() {
+    if (this.indiceMem && Date.now() - this.indiceMem.at < 10 * 60_000) return this.indiceMem;
+    if (!this.cargandoIndice) {
+      this.cargandoIndice = (async () => {
+        const [d, m] = await Promise.all([
+          this.db.queryMany(`SELECT droga, count(DISTINCT marca)::int AS marcas, count(*)::int AS presentaciones FROM medicamentos WHERE activo GROUP BY droga`),
+          this.db.queryMany(`SELECT marca, droga, min(laboratorio) AS laboratorio, count(*)::int AS presentaciones, min(cobertura_pami) AS cobertura_pami
+                               FROM medicamentos WHERE activo GROUP BY marca, droga`),
+        ]);
+        const idx = {
+          at: Date.now(),
+          drogas: d.map((x) => ({ ...x, _n: normalizar(x.droga) })),
+          marcas: m.map((x) => ({ ...x, _b: normalizar(`${x.marca} ${x.droga}`), _m: normalizar(x.marca), _d: normalizar(x.droga) })),
+        };
+        this.indiceMem = idx;
+        return idx;
+      })().finally(() => { this.cargandoIndice = null; });
+    }
+    return this.indiceMem && this.indiceMem.drogas.length ? this.indiceMem : this.cargandoIndice;
   }
 
   /**
@@ -140,22 +168,18 @@ export class MedicamentosService implements OnModuleInit {
     const n = normalizar(q).replace(/[%_]/g, '');
     if (n.length < 2) return { genericos: [], marcas: [] };
     const palabras = n.split(' ').filter(Boolean).slice(0, 4);
-    const cond = palabras.map((_, i) => `busqueda LIKE $${i + 1}`).join(' AND ');
-    const params = palabras.map((p) => `%${p}%`);
-    const pre = `${n}%`;
-    params.push(pre);
-    const marcas = await this.db.query<any>(
-      `SELECT marca, droga, min(laboratorio) AS laboratorio, count(*)::int AS presentaciones, min(cobertura_pami) AS cobertura_pami
-         FROM medicamentos WHERE activo AND ${cond}
-        GROUP BY marca, droga
-        ORDER BY (lower(unaccent_simple(marca)) LIKE $${params.length}) DESC, (lower(unaccent_simple(droga)) LIKE $${params.length}) DESC, marca
-        LIMIT ${Math.min(Math.max(limite, 1), 60)}`, params);
-    const genericos = await this.db.query<any>(
-      `SELECT droga, count(DISTINCT marca)::int AS marcas, count(*)::int AS presentaciones
-         FROM medicamentos WHERE activo AND lower(unaccent_simple(droga)) LIKE $1
-        GROUP BY droga ORDER BY (lower(unaccent_simple(droga)) LIKE $2) DESC, length(droga), droga LIMIT 5`,
-      [`%${n}%`, pre]);
-    return { genericos: genericos.rows, marcas: marcas.rows };
+    const idx = await this.indice();
+    const lim = Math.min(Math.max(limite, 1), 60);
+    const sin = ({ _n, _b, _m, _d, ...r }: any) => r;
+    const marcas = idx.marcas
+      .filter((x) => palabras.every((p) => x._b.includes(p)))
+      .sort((a, b) => (Number(b._m.startsWith(n)) - Number(a._m.startsWith(n))) || (Number(b._d.startsWith(n)) - Number(a._d.startsWith(n))) || a.marca.localeCompare(b.marca))
+      .slice(0, lim).map(sin);
+    const genericos = idx.drogas
+      .filter((x) => x._n.includes(n))
+      .sort((a, b) => (Number(b._n.startsWith(n)) - Number(a._n.startsWith(n))) || (a.droga.length - b.droga.length) || a.droga.localeCompare(b.droga))
+      .slice(0, 5).map(sin);
+    return { genericos, marcas };
   }
 
   /** Presentaciones de una marca (o de todas las marcas de una droga, para recetar por genérico) */
