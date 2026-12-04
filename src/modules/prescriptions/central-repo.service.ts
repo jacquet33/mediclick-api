@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
@@ -16,6 +17,7 @@ export class CentralRepoService implements OnModuleInit, OnModuleDestroy {
   constructor(private db: DatabaseService, private config: ConfigService, private fhir: FhirService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     this.timer = setInterval(() => this.db.conBloqueo('tarea:repositorio-central', () => this.procesar()).catch(() => undefined), 10 * 60_000);
     setTimeout(() => this.db.conBloqueo('tarea:repositorio-central', () => this.procesar()).catch(() => undefined), 30_000);
   }

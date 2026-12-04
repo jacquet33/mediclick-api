@@ -1,3 +1,5 @@
+import { rol } from './common/rol';
+import { Logger } from '@nestjs/common';
 import { PlataformaService } from './modules/plataforma/plataforma.service';
 import { PlataformaController } from './modules/plataforma/plataforma.controller';
 import { QueueService } from './common/queue.service';
@@ -350,7 +352,18 @@ const RUTAS_RESERVADAS = new Set([
   'robots', 'sitemap', 'manifest', 'hospital', 'clinica', 'consultorio', 'tuconsultorio', 'tuconsultorioonline', 'tusrecetasmed', 'tusrecetas', 'rispy',
 ]);
 
+/** Proceso worker: sin servidor HTTP, solo tareas programadas y colas. Late cada 15 s para el healthcheck. */
+async function bootstrapWorker() {
+  const ctx = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn', 'log'] });
+  ctx.enableShutdownHooks();
+  const latir = () => { try { require('fs').writeFileSync('/tmp/latido', String(Date.now())); } catch { /* sin disco: el healthcheck avisará */ } };
+  latir();
+  setInterval(latir, 15_000).unref();
+  new Logger('Worker').log('Worker listo: tareas programadas y colas (sin HTTP)');
+}
+
 async function bootstrap() {
+  if (rol() === 'worker') return bootstrapWorker();
   // CORS: allow the app's own domain + localhost for dev
   const allowedOrigins = (process.env.CORS_ORIGINS || '')
     .split(',')

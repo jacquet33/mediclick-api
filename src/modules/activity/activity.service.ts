@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'crypto';
@@ -21,6 +22,7 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
   constructor(private db: DatabaseService, private email: EmailService, private config: ConfigService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     this.timer = setInterval(() => this.db.conBloqueo('tarea:recordar-altas', () => this.recordarAltas()).catch((e) => this.logger.warn(e.message)), 30 * 60_000);
     setTimeout(() => this.db.conBloqueo('tarea:recordar-altas', () => this.recordarAltas()).catch((e) => this.logger.warn(e.message)), 2 * 60_000);
   }

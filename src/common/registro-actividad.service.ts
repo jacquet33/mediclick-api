@@ -1,3 +1,4 @@
+import { correTareas } from './rol';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { DatabaseService } from '../database/database.service';
@@ -28,15 +29,25 @@ export interface EventoActividad {
 export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('RegistroActividad');
   private timer: NodeJS.Timeout | null = null;
+  private timerCadena: NodeJS.Timeout | null = null;
+  private encadenando = false;
   constructor(private db: DatabaseService, private avisos: AvisosAdminService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     this.timer = setInterval(() => this.db.conBloqueo('tarea:sello-registro', () => this.sellar()).catch(() => undefined), 60 * 60_000);
+    // Encadenar los pendientes cada segundo (si hay muchos, sigue hasta vaciar)
+    this.timerCadena = setInterval(() => {
+      if (this.encadenando) return;
+      this.encadenando = true;
+      this.vaciar().catch((e) => this.logger.error(`Encadenar registro: ${e.message}`)).finally(() => { this.encadenando = false; });
+    }, 1000);
     setTimeout(() => this.db.conBloqueo('tarea:sello-registro', () => this.sellar()).catch(() => undefined), 90_000);
   }
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
-    await this.vaciar().catch(() => undefined);  // lo pendiente se escribe antes de apagar
+    if (this.timerCadena) clearInterval(this.timerCadena);
+    // Lo pendiente ya está guardado en la base: si no se encadena ahora, lo hace el próximo worker
   }
 
   static hashFila(f: { hash_anterior: string; created_at: string; actor_tipo: string; actor_id: string | null; accion: string; recurso: string | null; recurso_id: string | null; ip: string | null; clave_id: string; detalle_cifrado: string | null }) {
@@ -45,60 +56,44 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
     ].join('|')).digest('hex');
   }
 
-  // Los eventos se juntan y se escriben en tandas (cada 100 ms o de a 200): un solo bloqueo y un solo
-  // INSERT por tanda. Antes cada evento tomaba el bloqueo y una conexión: con carga alta hacía cola
-  // (~190 ms por evento en la prueba de carga) y frenaba al resto de los pedidos.
-  private cola: any[] = [];
-  private timerTanda: NodeJS.Timeout | null = null;
-  private escribiendo: Promise<void> | null = null;
+  // Outbox: registrar() guarda el evento al instante en registro_actividad_pendientes (un INSERT, sin
+  // bloqueo, durable). El worker los encadena en orden cada segundo, en tandas, con un solo bloqueo.
+  // Así ningún pedido espera por la cadena de hashes y, si un proceso se cae, no se pierde ningún evento.
 
-  /** Nunca frena la operación que registra: si falla, queda en el log del servidor */
-  registrar(e: EventoActividad): Promise<void> {
+  /** Nunca frena la operación que registra. Con `cliente`, el evento entra en la misma transacción. */
+  registrar(e: EventoActividad, cliente?: { query: (q: string, p?: any[]) => Promise<any> }): Promise<void> {
+    let vals: any[];
     try {
-      this.cola.push({
-        created_at: new Date().toISOString(),
-        actor_tipo: e.actorTipo,
-        actor_id: e.actorId || null,
-        accion: e.accion.slice(0, 40),
-        recurso: e.recurso ? e.recurso.slice(0, 40) : null,
-        recurso_id: e.recursoId ? String(e.recursoId).slice(0, 200) : null,
-        ip: e.ip ? String(e.ip).slice(0, 64) : null,
-        clave_id: claveActualId(),
-        detalle_cifrado: e.detalle && Object.keys(e.detalle).length ? cifrar(JSON.stringify(e.detalle)) : null,
-      });
+      vals = [
+        new Date().toISOString(), e.actorTipo, e.actorId || null, e.accion.slice(0, 40),
+        e.recurso ? e.recurso.slice(0, 40) : null, e.recursoId ? String(e.recursoId).slice(0, 200) : null,
+        e.ip ? String(e.ip).slice(0, 64) : null, claveActualId(),
+        e.detalle && Object.keys(e.detalle).length ? cifrar(JSON.stringify(e.detalle)) : null,
+      ];
     } catch (err) {
       this.logger.error(`No se pudo registrar ${e.accion}: ${err.message}`);
       return Promise.resolve();
     }
-    if (this.cola.length >= 200) this.vaciar();
-    else if (!this.timerTanda) this.timerTanda = setTimeout(() => this.vaciar(), 100);
-    return Promise.resolve();
+    const sql = `INSERT INTO registro_actividad_pendientes (created_at, actor_tipo, actor_id, accion, recurso, recurso_id, ip, clave_id, detalle_cifrado)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`;
+    const p = (cliente ? cliente.query(sql, vals) : this.db.query(sql, vals)).then(() => undefined);
+    // Dentro de una transacción el error tiene que subir (para que se deshaga todo); fuera, solo se avisa
+    return cliente ? p : p.catch((err) => this.logger.error(`No se pudo registrar ${e.accion}: ${err.message}`));
   }
 
-  /** Escribe lo que haya en la cola (espera a la tanda anterior para no desordenar la cadena) */
-  async vaciar(): Promise<void> {
-    if (this.timerTanda) { clearTimeout(this.timerTanda); this.timerTanda = null; }
-    while (this.escribiendo) await this.escribiendo;
-    if (!this.cola.length) return;
-    const tanda = this.cola.splice(0, 200);
-    this.escribiendo = this.escribir(tanda)
-      .catch((err) => {
-        this.logger.error(`No se pudo escribir una tanda de ${tanda.length} eventos: ${err.message}; se reintenta`);
-        this.cola.unshift(...tanda);
-        if (!this.timerTanda) this.timerTanda = setTimeout(() => this.vaciar(), 2000);
-      })
-      .finally(() => { this.escribiendo = null; });
-    await this.escribiendo;
-    if (this.cola.length && !this.timerTanda) this.timerTanda = setTimeout(() => this.vaciar(), 0);
-  }
-
-  private async escribir(tanda: any[]) {
-    await this.db.transaction(async (c) => {
+  /** Worker: pasa los pendientes a la cadena, en orden de llegada. Devuelve cuántos encadenó. */
+  async encadenar(lote = 500): Promise<number> {
+    return this.db.transaction(async (c) => {
       await c.query(`SELECT pg_advisory_xact_lock(hashtext('registro_actividad'))`);
+      const pend = await c.query(
+        `SELECT id, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at, actor_tipo, actor_id::text,
+                accion, recurso, recurso_id, ip, clave_id, detalle_cifrado
+           FROM registro_actividad_pendientes ORDER BY id LIMIT ${Math.min(Math.max(lote, 1), 2000)} FOR UPDATE SKIP LOCKED`);
+      if (!pend.rows.length) return 0;
       const ult = await c.query(`SELECT hash FROM registro_actividad ORDER BY n DESC LIMIT 1`);
       let anterior: string = ult.rows[0]?.hash || GENESIS;
       // Una fila por INSERT dentro de la misma transacción: n (serial) queda en el orden de la cadena
-      for (const f of tanda) {
+      for (const f of pend.rows) {
         const fila = { ...f, hash_anterior: anterior };
         const hash = RegistroActividadService.hashFila(fila);
         await c.query(
@@ -107,7 +102,14 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
           [fila.created_at, fila.actor_tipo, fila.actor_id, fila.accion, fila.recurso, fila.recurso_id, fila.ip, fila.clave_id, fila.detalle_cifrado, fila.hash_anterior, hash]);
         anterior = hash;
       }
+      await c.query(`DELETE FROM registro_actividad_pendientes WHERE id = ANY($1::bigint[])`, [pend.rows.map((r: any) => r.id)]);
+      return pend.rows.length;
     });
+  }
+
+  /** Encadena todo lo pendiente (pruebas y apagado del worker) */
+  async vaciar(): Promise<void> {
+    for (let i = 0; i < 1000; i++) if (!(await this.encadenar())) return;
   }
 
   /** Recorre toda la cadena y devuelve la primera fila rota (si la hay) */
@@ -133,8 +135,12 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
 
   /** Eventos de un recurso (por ejemplo una receta), con el detalle descifrado */
   async deRecurso(recurso: string, recursoId: string) {
+    // Lo encadenado y lo que todavía espera al worker (hash null = pendiente, se encadena en segundos)
     const rows = await this.db.queryMany(
-      `SELECT n, created_at, actor_tipo, actor_id, accion, ip, detalle_cifrado, hash FROM registro_actividad WHERE recurso = $1 AND recurso_id = $2 ORDER BY n`,
+      `SELECT n, created_at, actor_tipo, actor_id, accion, ip, detalle_cifrado, hash FROM registro_actividad WHERE recurso = $1 AND recurso_id = $2
+       UNION ALL
+       SELECT NULL, created_at, actor_tipo, actor_id, accion, ip, detalle_cifrado, NULL FROM registro_actividad_pendientes WHERE recurso = $1 AND recurso_id = $2
+       ORDER BY created_at`,
       [recurso, recursoId]);
     return rows.map((r) => {
       let detalle: any = null;
@@ -165,7 +171,8 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
     return this.db.queryOne(
       `SELECT count(*)::int AS eventos, max(created_at) AS ultimo,
               (SELECT count(*)::int FROM registro_actividad_sellos) AS sellos,
-              (SELECT max(dia) FROM registro_actividad_sellos) AS ultimo_sello
+              (SELECT max(dia) FROM registro_actividad_sellos) AS ultimo_sello,
+              (SELECT count(*)::int FROM registro_actividad_pendientes) AS pendientes
          FROM registro_actividad`);
   }
 }

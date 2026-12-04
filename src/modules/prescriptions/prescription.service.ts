@@ -237,6 +237,11 @@ export class PrescriptionService {
       const rxId = rx.rows[0].id;
       // Enlace de retiro con token digital para el paciente (Res. 638/2026); las órdenes de prácticas no lo usan
       if (tipo === 'medicamento') await this.retiro.crear(rxId, client);
+      // Auditoría en la misma transacción: si la receta queda guardada, el evento también (y viceversa)
+      await this.registro.registrar({
+        actorTipo: 'doctor', actorId: doctorId, accion: 'receta_emitida', recurso: 'receta', recursoId: rxId, ip: ctx.ip,
+        detalle: { tipo, items: items.length, segundoFactor: metodo2fa, organizacion: orgId },
+      }, client);
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
@@ -280,8 +285,8 @@ export class PrescriptionService {
     });
     if (firma) await this.centralRepo.encolar(creada.id);
     this.registro.registrar({
-      actorTipo: 'doctor', actorId: doctorId, accion: 'receta_emitida', recurso: 'receta', recursoId: creada.id, ip: ctx.ip,
-      detalle: { cuir: firma?.cuir, hash: firma?.hash, tipo, items: items.length, segundoFactor: metodo2fa, organizacion: orgId },
+      actorTipo: 'sistema', accion: 'receta_firmada', recurso: 'receta', recursoId: creada.id,
+      detalle: { cuir: firma?.cuir, hash: firma?.hash, firmada: !!firma },
     });
     return { ...creada, cuir: firma?.cuir, content_hash: firma?.hash, firmada: !!firma };
   }

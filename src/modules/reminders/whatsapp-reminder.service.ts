@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
@@ -34,6 +35,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   constructor(private db: DatabaseService, private config: ConfigService, private cuentas: WhatsappAccountService, private planes: PlanesService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     // Revisa cada 10 minutos; el envío es idempotente (se marca antes de enviar)
     this.timer = setInterval(() => this.db.conBloqueo('tarea:recordatorios-whatsapp', () => this.procesar()).catch(e => this.logger.error(e.message)), 10 * 60_000);
     setTimeout(() => this.db.conBloqueo('tarea:recordatorios-whatsapp', () => this.procesar()).catch(e => this.logger.error(e.message)), 60_000);

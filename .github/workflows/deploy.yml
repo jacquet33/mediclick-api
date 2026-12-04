@@ -68,7 +68,9 @@ jobs:
                   resources:
                     limits:
                       memory: 1G
-                environment:
+                environment: &trmenv
+                  # api = solo HTTP (las tareas y colas van al worker); "todo" si el worker no arrancó
+                  ROL: "${ROL_API:-todo}"
                   # ID de cliente OAuth web de Google (es público, no es secreto). Variable del repo GOOGLE_CLIENT_ID_WEB
                   GOOGLE_CLIENT_ID_WEB: "${{ vars.GOOGLE_CLIENT_ID_WEB || '85175903902-4dvv62kpagr9fh53t8k60mn9pe28nuso.apps.googleusercontent.com' }}"
                   # ID de cliente OAuth iOS (público) para la app
@@ -170,6 +172,34 @@ jobs:
                   - "traefik.http.routers.trm-www.tls.certresolver=letsencrypt"
                   - "traefik.http.routers.trm-www.service=rispy-health"
                   - "traefik.docker.network=traefik-public"
+              # Worker: misma imagen, sin HTTP. Tareas programadas (recordatorios, facturas, repositorio,
+              # auditoría, monitoreo) y colas (mails, push, WhatsApp). Así no le quitan CPU a la API.
+              worker:
+                image: alejacquet33/mediclick-api:latest
+                container_name: mediclick-worker
+                restart: always
+                env_file: [/opt/mediclick/worker.env]
+                environment:
+                  <<: *trmenv
+                  ROL: worker
+                  API_INTERNA_URL: http://mediclick-api:3000
+                  APNS_KEY_PATH: /app/apns-key.p8
+                volumes:
+                  - /opt/mediclick/arca-api:/arca:ro
+                  - ./apns-key.p8:/app/apns-key.p8:ro
+                healthcheck:
+                  test: ["CMD", "node", "-e", "process.exit(Date.now()-require('fs').statSync('/tmp/latido').mtimeMs<90000?0:1)"]
+                  interval: 30s
+                  timeout: 10s
+                  retries: 3
+                  start_period: 40s
+                deploy:
+                  resources:
+                    limits:
+                      memory: 512M
+                networks:
+                  - mediclick-net
+                  - rispy-internal
             networks:
               traefik-public:
                 external: true
@@ -222,6 +252,24 @@ jobs:
             for f in arca.key arca.crt; do [ -s /opt/arca/$f ] && cp /opt/arca/$f /opt/mediclick/arca-api/$f; done
             chown -R 1001:1001 /opt/mediclick/arca-api && chmod 700 /opt/mediclick/arca-api && chmod 600 /opt/mediclick/arca-api/* 2>/dev/null || true
             docker compose $FILES pull api
+            # Worker primero. Sus variables base (base de datos, Redis, claves) se copian de la API en marcha;
+            # las del overlay vienen del mismo bloque que la API.
+            export ROL_API=todo
+            if docker inspect mediclick-api >/dev/null 2>&1; then
+              # Todas las variables de la API en marcha (sin las de la imagen ni el rol), con comillas seguras
+              ( umask 077; docker inspect mediclick-api | docker run --rm -i --entrypoint node alejacquet33/mediclick-api:latest -e '
+                  let t="";process.stdin.on("data",d=>t+=d).on("end",()=>{const fuera=new Set(["PATH","HOSTNAME","HOME","NODE_VERSION","YARN_VERSION","ROL","API_INTERNA_URL","UV_THREADPOOL_SIZE"]);
+                  const out=[];for(const e of JSON.parse(t)[0].Config.Env){const i=e.indexOf("=");const k=e.slice(0,i),v=e.slice(i+1);
+                  if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)||fuera.has(k))continue;
+                  out.push(/[\x27\n\r]/.test(v)?k+"=\""+v.replace(/\\/g,"\\\\").replace(/"/g,"\\\"").replace(/\$/g,"\\$").replace(/\r/g,"\\r").replace(/\n/g,"\\n")+"\"":k+"=\x27"+v+"\x27")}
+                  process.stdout.write(out.join("\n")+"\n")})' > /opt/mediclick/worker.env ) || rm -f /opt/mediclick/worker.env
+            fi
+            if [ -s /opt/mediclick/worker.env ] && docker compose $FILES up -d --force-recreate --no-deps worker; then
+              for i in $(seq 1 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' mediclick-worker 2>/dev/null)" = healthy ] && break; sleep 3; done
+              if [ "$(docker inspect -f '{{.State.Health.Status}}' mediclick-worker 2>/dev/null)" = healthy ]; then export ROL_API=api; echo "WORKER OK"; else echo "WORKER WARN: la API sigue con las tareas"; fi
+            else
+              echo "WORKER WARN: no arrancó, la API sigue con las tareas"
+            fi
             docker compose $FILES up -d --force-recreate --no-deps api
             docker image prune -f
             sleep 8
@@ -269,7 +317,9 @@ jobs:
                 depends_on:
                   fisc-db:
                     condition: service_healthy
-                environment:
+                environment: &fiscenv
+                  # Réplicas solo HTTP; tareas y colas en fisc-worker (igual que producción)
+                  ROL: api
                   NODE_ENV: production
                   PORT: 3000
                   ENTORNO: fiscalizacion
@@ -320,6 +370,28 @@ jobs:
               fisc-api-2:
                 <<: *fiscapi
                 container_name: trm-fisc-api-2
+              fisc-worker:
+                image: $IMG
+                container_name: trm-fisc-worker
+                restart: unless-stopped
+                depends_on:
+                  fisc-db:
+                    condition: service_healthy
+                environment:
+                  <<: *fiscenv
+                  ROL: worker
+                  API_INTERNA_URL: http://fisc-api-lb:3000
+                healthcheck:
+                  test: ["CMD", "node", "-e", "process.exit(Date.now()-require('fs').statSync('/tmp/latido').mtimeMs<90000?0:1)"]
+                  interval: 30s
+                  timeout: 10s
+                  retries: 3
+                  start_period: 40s
+                deploy:
+                  resources:
+                    limits:
+                      memory: 384M
+                networks: [fisc-net]
             volumes:
               fiscdata:
             networks:
@@ -349,4 +421,4 @@ jobs:
             fi
             # Restos de una recreación cortada (contenedores "<id>_trm-fisc-api")
             docker ps -a --format "{{.Names}}" | grep -E "^[0-9a-f]{12}_trm-fisc-" | xargs -r docker rm -f >/dev/null || true
-            docker compose -p trm-fiscalizacion up -d --remove-orphans --force-recreate fisc-api fisc-api-2 && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"
+            docker compose -p trm-fiscalizacion up -d --remove-orphans --force-recreate fisc-api fisc-api-2 fisc-worker && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"

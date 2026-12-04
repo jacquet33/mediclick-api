@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as QRCode from 'qrcode';
@@ -30,6 +31,7 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
   constructor(private db: DatabaseService, private arca: ArcaService, private email: EmailService, private config: ConfigService, private avisos: AvisosAdminService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     const t = () => this.db.conBloqueo('tarea:facturas-arca', () => this.procesar()).catch((e) => this.logger.error(e.message));
     this.timer = setInterval(t, 15 * 60_000);
     setTimeout(t, 120_000);

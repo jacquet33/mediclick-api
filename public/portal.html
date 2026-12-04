@@ -1921,7 +1921,7 @@ async function loadPacientes(){
     const _pts=await apiFetch('/api/v1/patients');
     const pts=asList(_pts);if(!Array.isArray(pts)){main.innerHTML='<div class="card"><p class="error">Error cargando pacientes</p></div>';return;}
     main.innerHTML=`
-      <div class="topbar"><h1>Pacientes</h1><div class="flex"><button class="btn btn-sm btn-soft" onclick="importarPacientes()">⬆️ Importar desde Excel</button><div class="badge">${pts.length} registrados</div></div></div>
+      <div class="topbar"><h1>Pacientes</h1><div class="flex"><button class="btn btn-sm btn-soft" onclick="importarPacientes()">⬆️ Importar desde Excel</button><div class="badge">${(_pts&&_pts.total)||pts.length} registrados</div></div></div>
       <div class="card"><div class="table-wrap"><table>
         <tr><th>Paciente</th><th>DNI</th><th>Teléfono</th><th>Obra social</th><th>Email</th></tr>
         ${pts.map(p=>`<tr style="cursor:pointer" onclick="abrirPaciente('${p.id}')" title="Ver ficha">
@@ -2383,18 +2383,20 @@ async function loadReportes(){
     const monthAgo=new Date(today);monthAgo.setDate(today.getDate()-30);
     const fmt=d=>d.toISOString().split('T')[0];
 
-    const unwrap=asList;
-    const [_ta,_wa,_ma,_pa]=await Promise.all([
-      apiFetch(`/api/v1/appointments?date=${fmt(today)}`),
-      apiFetch(`/api/v1/appointments?from=${fmt(weekAgo)}&to=${fmt(today)}`).catch(()=>[]),
-      apiFetch(`/api/v1/appointments?from=${fmt(monthAgo)}&to=${fmt(today)}`).catch(()=>[]),
-      apiFetch('/api/v1/patients').catch(()=>[]),
+    // Contadores agregados en la base (antes se bajaban 30 días de turnos y la lista de pacientes para contar)
+    const [_wc,_mc,_pa]=await Promise.all([
+      apiFetch(`/api/v1/appointments/counts?from=${fmt(weekAgo)}&to=${fmt(today)}`).catch(()=>({})),
+      apiFetch(`/api/v1/appointments/counts?from=${fmt(monthAgo)}&to=${fmt(today)}`).catch(()=>({})),
+      apiFetch('/api/v1/patients?limit=1').catch(()=>({total:0})),
     ]);
-    const todayAppts=unwrap(_ta),weekAppts=unwrap(_wa),monthAppts=unwrap(_ma),patients=unwrap(_pa);
+    // Mismo formato que antes: un "conjunto" con largo y conteos por estado
+    const resumen=c=>{const r={length:Object.values(c||{}).reduce((a,b)=>a+(+b||0),0),_c:c||{}};return r};
+    const weekAppts=resumen(_wc),monthAppts=resumen(_mc);
+    const patients={length:+(_pa&&_pa.total)||asList(_pa).length||0};
 
-    const completed=arr=>arr.filter(a=>a.status==='completed').length;
-    const cancelled=arr=>arr.filter(a=>a.status==='cancelled').length;
-    const noshow=arr=>arr.filter(a=>a.status==='no_show').length;
+    const completed=arr=>arr._c.completed||0;
+    const cancelled=arr=>arr._c.cancelled||0;
+    const noshow=arr=>arr._c.no_show||0;
     const rate=arr=>arr.length?Math.round(completed(arr)/arr.length*100):0;
 
     main.innerHTML=`

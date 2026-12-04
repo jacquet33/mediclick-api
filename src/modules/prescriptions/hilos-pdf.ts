@@ -25,7 +25,7 @@ export class HilosPdf implements OnModuleInit, OnModuleDestroy {
 
   /** Arranca los hilos con la API, así el primer PDF no paga el arranque (~300 ms) */
   onModuleInit() {
-    if (this.disponible && process.env.PDF_HILOS !== '0') { try { this.elegir(); } catch (e) { this.logger.warn(`Sin hilos de PDF: ${e.message}`); this.disponible = false; } }
+    if (this.disponible && process.env.PDF_HILOS !== '0' && process.env.ROL !== 'worker') { try { this.elegir(); } catch (e) { this.logger.warn(`Sin hilos de PDF: ${e.message}`); this.disponible = false; } }
   }
 
   private crear() {

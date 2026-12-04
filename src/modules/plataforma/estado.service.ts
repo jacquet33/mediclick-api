@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { Controller, Get, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { AdminOnly, Public } from '../../common/guards/auth.guard';
@@ -22,6 +23,7 @@ export class EstadoService implements OnModuleInit, OnModuleDestroy {
   constructor(private db: DatabaseService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     this.timer = setInterval(() => this.db.conBloqueo('tarea:estado', () => this.chequear()).catch(() => undefined), 60_000);
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -35,7 +37,13 @@ export class EstadoService implements OnModuleInit, OnModuleDestroy {
   }
 
   async chequear() {
-    await this.medir('api', async () => undefined);
+    // Con worker aparte, prueba la API de verdad por HTTP (API_INTERNA_URL); si no, este mismo proceso es la API
+    await this.medir('api', async () => {
+      const u = process.env.API_INTERNA_URL;
+      if (!u) return;
+      const r = await fetch(`${u.replace(/\/$/, '')}/api/v1/health`, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    });
     await this.medir('base', async () => { await this.db.queryOne(`SELECT 1`); });
     await this.medir('verificacion', async () => { await this.db.queryOne(`SELECT id FROM prescriptions ORDER BY issued_at DESC LIMIT 1`); });
     await this.medir('repositorio', async () => {

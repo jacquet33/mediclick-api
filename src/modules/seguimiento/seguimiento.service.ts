@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
@@ -60,6 +61,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
   private get base() { return (this.config.get<string>('BASE_URL') || 'https://tusrecetasmed.com').replace(/\/$/, ''); }
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     const tarea = () => this.db.conBloqueo('tarea:seguimiento-pacientes', () => this.procesar()).catch((e) => this.logger.error(e.message));
     this.timer = setInterval(tarea, 5 * 60_000);
     setTimeout(tarea, 90_000);

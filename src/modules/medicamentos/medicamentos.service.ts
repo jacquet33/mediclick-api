@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
@@ -61,6 +62,7 @@ export class MedicamentosService implements OnModuleInit {
   constructor(private db: DatabaseService, private config: ConfigService) {}
 
   onModuleInit() {
+    if (!correTareas()) return;  // en el rol api las tareas corren en el worker
     if (this.config.get('MEDICAMENTOS_AUTO') === 'false') return;
     // Al arrancar (si está vacío o tiene más de 7 días) y después cada 12 h se fija si hay que actualizar
     setTimeout(() => this.db.conBloqueo('tarea:catalogo-medicamentos', () => this.actualizarSiHaceFalta()).catch(() => {}), 20_000);

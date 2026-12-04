@@ -1,3 +1,4 @@
+import { correTareas } from '../../common/rol';
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
@@ -19,7 +20,7 @@ export class FiscalizacionService implements OnApplicationBootstrap {
   constructor(private db: DatabaseService, private rx: PrescriptionService) {}
 
   async onApplicationBootstrap() {
-    if (!esFiscalizacion() || process.env.FISCALIZACION_SEED !== 'true') return;
+    if (!esFiscalizacion() || process.env.FISCALIZACION_SEED !== 'true' || !correTareas()) return;
     setTimeout(() => this.cargar().catch((e) => this.logger.error(`Carga de datos de prueba: ${e.message}`)), 15_000);
   }
 

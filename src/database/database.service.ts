@@ -76,6 +76,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     if (!dir) return;
     const files = readdirSync(dir).filter((f) => /^\d{3}_.*\.sql$/.test(f)).sort();
     const c = await this.pool.connect();
+    // API, réplicas y worker arrancan a la vez: un solo proceso migra, los demás esperan y ven todo aplicado
+    await c.query(`SELECT pg_advisory_lock(hashtext('schema_migrations'))`);
     try {
       await c.query(`CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())`);
       const done = new Set((await c.query('SELECT filename FROM schema_migrations')).rows.map((r) => r.filename));
@@ -104,6 +106,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         }
       }
     } finally {
+      await c.query(`SELECT pg_advisory_unlock(hashtext('schema_migrations'))`).catch(() => undefined);
       c.release();
     }
   }

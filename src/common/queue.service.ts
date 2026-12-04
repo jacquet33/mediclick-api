@@ -1,3 +1,4 @@
+import { correTareas } from './rol';
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import PgBoss = require('pg-boss');
@@ -49,7 +50,8 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
         await this.boss.createQueue(c.name, opts).catch(async () => this.boss!.updateQueue(c.name, opts).catch(() => {}));
       }
       this.listo = true;
-      for (const [cola, h] of this.handlers) await this.trabajar(cola, h);
+      // Solo el worker (o el rol todo) consume; la API solo encola
+      if (correTareas()) for (const [cola, h] of this.handlers) await this.trabajar(cola, h);
       this.logger.log('Colas listas (pg-boss)');
     } catch (e: any) {
       this.logger.error(`No arrancaron las colas, sigo sin ellas: ${e.message}`);
@@ -65,7 +67,7 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
   /** Registra quién procesa una cola. Se puede llamar antes o después de que arranquen. */
   async procesar(cola: Cola, handler: Handler) {
     this.handlers.set(cola, handler);
-    if (this.listo) await this.trabajar(cola, handler);
+    if (this.listo && correTareas()) await this.trabajar(cola, handler);
   }
 
   private async trabajar(cola: Cola, handler: Handler) {
