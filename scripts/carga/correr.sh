@@ -26,6 +26,7 @@ rm -f tokens.json
 
 [ -f corte.txt ] && cat corte.txt
 grep -E "level=error|ERRO" k6.log | head -5 | cut -c1-200 | sed 's/^/CARGA k6 /'
+echo "CARGA log_lineas=$(wc -l < k6.log) diag=$(grep -c DIAG k6.log)"; grep -v DIAG k6.log | head -3 | cut -c1-200 | sed 's/^/CARGA log /'
 grep -o 'DIAG ep=[a-z_]* status=[0-9]*' k6.log | sort | uniq -c | sort -rn | head -12 | sed 's/^ */CARGA fallas_o_lentos /'
 grep -o 'DIAG .*' k6.log | head -6 | cut -c1-220 | sed 's/^/CARGA ejemplo /'
 grep -o 'DIAG .*' k6.log | sed -n 's/.*msg=\([^ "]*\).*/\1/p' | sort | uniq -c | sort -rn | head -6 | sed 's/^ */CARGA mensajes /'

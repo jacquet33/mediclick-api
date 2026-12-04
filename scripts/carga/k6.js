@@ -49,6 +49,7 @@ for (const f of ['realista', 'pico', 'rampa']) {
   umbral[`http_req_failed{fase:${f}}`] = ['rate<0.01'];
   for (const ep of ['agenda', 'ficha', 'historia', 'hc_guardar', 'buscar', 'medicamentos', 'receta', 'pdf', 'estado', 'turno_nuevo', 'dashboard']) {
     umbral[`http_req_duration{fase:${f},ep:${ep}}`] = ['p(95)<5000'];
+    umbral[`http_req_failed{fase:${f},ep:${ep}}`] = ['rate<1'];
   }
 }
 
@@ -186,6 +187,7 @@ export function handleSummary(data) {
     if (k.startsWith('http_req_duration') && !ep) out.fases[f[1]].tiempos = v.values;
     if (k.startsWith('http_req_failed') && !ep) out.fases[f[1]].errores = v.values.rate;
     if (k.startsWith('http_req_duration') && ep) out.fases[f[1]].eps[ep[1]] = { p50: v.values['p(50)'], p95: v.values['p(95)'], p99: v.values['p(99)'], max: v.values.max, n: v.values.count };
+    if (k.startsWith('http_req_failed') && ep) { out.fases[f[1]].fallas = out.fases[f[1]].fallas || {}; out.fases[f[1]].fallas[ep[1]] = v.values.rate; }
   }
   for (const k of ['recetas_emitidas', 'historias_guardadas', 'pdf_ms', 'http_reqs', 'iterations', 'vus_max', 'checks']) if (m[k]) out.extra[k] = m[k].values;
   return { '/carga/resultado.json': JSON.stringify(out), stdout: 'CARGA fin\n' };
