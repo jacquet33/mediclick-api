@@ -54,6 +54,7 @@ import { AppointmentService } from './modules/appointments/appointment.service';
 import { PrescriptionController } from './modules/prescriptions/prescription.controller';
 import { PrescriptionService } from './modules/prescriptions/prescription.service';
 import { PrescriptionPdfService } from './modules/prescriptions/prescription-pdf.service';
+import { HilosPdf } from './modules/prescriptions/hilos-pdf';
 import { PrescriptionTemplateController } from './modules/prescriptions/prescription-template.controller';
 import { PrescriptionTemplateService } from './modules/prescriptions/prescription-template.service';
 import { MedicalRecordController } from './modules/medical-records/medical-record.controller';
@@ -275,6 +276,7 @@ class HealthController {
     AppointmentService,
     PrescriptionService,
     PrescriptionPdfService,
+    HilosPdf,
     PrescriptionTemplateService,
     ChatbotService,
     MedicalRecordService,

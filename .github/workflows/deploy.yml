@@ -260,7 +260,7 @@ jobs:
                     limits:
                       memory: 384M
                 networks: [fisc-net]
-              fisc-api:
+              fisc-api: &fiscapi
                 image: $IMG
                 container_name: trm-fisc-api
                 restart: unless-stopped
@@ -310,7 +310,14 @@ jobs:
                   - "traefik.http.routers.trm-fisc.tls.certresolver=letsencrypt"
                   - "traefik.http.services.trm-fisc.loadbalancer.server.port=3000"
                   - "traefik.docker.network=traefik-public"
-                networks: [fisc-net, traefik-public]
+                networks:
+                  fisc-net:
+                    aliases: [fisc-api-lb]
+                  traefik-public: {}
+              # Segunda réplica (misma imagen y base): Traefik reparte entre las dos, como en producción con 2 núcleos
+              fisc-api-2:
+                <<: *fiscapi
+                container_name: trm-fisc-api-2
             volumes:
               fiscdata:
             networks:
@@ -339,5 +346,5 @@ jobs:
               echo "Esquema de fiscalización copiado ($(grep -c ERROR fisc-esquema.log) avisos)"
             fi
             # Restos de una recreación cortada (contenedores "<id>_trm-fisc-api")
-            docker ps -a --format "{{.Names}}" | grep -E "^[0-9a-f]{12}_trm-fisc-" | xargs -r docker rm -f >/dev/null
-            docker compose -p trm-fiscalizacion up -d --remove-orphans --force-recreate fisc-api && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"
+            docker ps -a --format "{{.Names}}" | grep -E "^[0-9a-f]{12}_trm-fisc-" | xargs -r docker rm -f >/dev/null || true
+            docker compose -p trm-fiscalizacion up -d --remove-orphans --force-recreate fisc-api fisc-api-2 && echo "FISCALIZACION OK" || echo "FISCALIZACION WARN"

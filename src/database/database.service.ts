@@ -38,10 +38,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     this.pool = new Pool({
       connectionString: this.config.get<string>('DATABASE_URL'),
-      max: 20,
-      idleTimeoutMillis: 30000,
+      // Conexiones abiertas: se reusan 5 minutos (antes 30 s: cada ráfaga de pedidos tenía que reabrirlas)
+      max: Math.max(5, Number(this.config.get('PG_POOL_MAX')) || 20),
+      idleTimeoutMillis: Number(this.config.get('PG_IDLE_MS')) || 300_000,
       connectionTimeoutMillis: 5000,
       statement_timeout: 30000,
+      keepAlive: true,
     });
 
     this.pool.on('error', (err) => {

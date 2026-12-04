@@ -20,4 +20,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/v1/health || exit 1
 # dumb-init ensures SIGTERM is forwarded to Node.js for graceful shutdown
+# 8 hilos para bcrypt, criptografía y archivos (por defecto Node usa 4)
+ENV UV_THREADPOOL_SIZE=8
 CMD ["dumb-init", "node", "dist/main"]

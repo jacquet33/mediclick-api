@@ -60,6 +60,8 @@ export const options = {
   discardResponseBodies: false,
   noConnectionReuse: false,
   insecureSkipTLSVerify: true,
+  // Con dos réplicas, el nombre resuelve a las dos IP: cada conexión nueva va a una distinta
+  dns: { ttl: '0', select: 'roundRobin', policy: 'any' },
 };
 
 const hoy = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
