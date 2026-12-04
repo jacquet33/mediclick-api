@@ -74,14 +74,27 @@ function cab(c, extra) {
   const v = exec.vu.idInTest;
   return Object.assign({ Authorization: `Bearer ${c.token}`, 'x-organization-id': c.org, 'Content-Type': 'application/json', 'CF-Connecting-IP': `10.77.${Math.floor(v / 250)}.${(v % 250) + 1}` }, extra || {});
 }
+// Diagnóstico: cada pedido fallido o lento deja una línea con su código y en qué se fue el tiempo
+function anotar(r, ep, ok) {
+  const t = r.timings;
+  if (!ok || t.duration > 800) {
+    let msg = '';
+    try { msg = String((r.json() || {}).message || '').slice(0, 60); } catch (e) { msg = String(r.error || '').slice(0, 60); }
+    console.log(`DIAG ep=${ep} status=${r.status} total=${Math.round(t.duration)} bloqueado=${Math.round(t.blocked)} conexion=${Math.round(t.connecting)} espera=${Math.round(t.waiting)} recibir=${Math.round(t.receiving)} msg=${msg.replace(/\s+/g, '_')}`);
+  }
+}
 function get(c, url, ep) {
   const r = http.get(`${BASE}${url}`, { headers: cab(c), tags: { ep, name: ep } });
-  check(r, { [`${ep} 200`]: (x) => x.status === 200 });
+  const ok = r.status === 200;
+  check(r, { [`${ep} 200`]: () => ok });
+  anotar(r, ep, ok);
   return r;
 }
 function post(c, url, body, ep, extra, esperados) {
   const r = http.post(`${BASE}${url}`, JSON.stringify(body), { headers: cab(c, extra), tags: { ep, name: ep }, responseCallback: esperados ? http.expectedStatuses(...esperados) : undefined });
-  check(r, { [`${ep} ok`]: (x) => x.status >= 200 && x.status < 300 || (esperados || []).includes(x.status) });
+  const ok = r.status >= 200 && r.status < 300 || (esperados || []).includes(r.status);
+  check(r, { [`${ep} ok`]: () => ok });
+  anotar(r, ep, ok);
   return r;
 }
 

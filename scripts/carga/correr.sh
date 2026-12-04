@@ -26,6 +26,9 @@ rm -f tokens.json
 
 [ -f corte.txt ] && cat corte.txt
 grep -E "level=error|ERRO" k6.log | head -5 | cut -c1-200 | sed 's/^/CARGA k6 /'
+grep -o 'DIAG ep=[a-z_]* status=[0-9]*' k6.log | sort | uniq -c | sort -rn | head -12 | sed 's/^ */CARGA fallas_o_lentos /'
+grep -o 'DIAG .*' k6.log | head -6 | cut -c1-220 | sed 's/^/CARGA ejemplo /'
+grep -o 'DIAG .*' k6.log | sed -n 's/.*msg=\([^ "]*\).*/\1/p' | sort | uniq -c | sort -rn | head -6 | sed 's/^ */CARGA mensajes /'
 echo "CARGA resultado[$NOMBRE] $(cat resultado.json 2>/dev/null || echo '{}')"
 for c in trm-fisc-api trm-fisc-db mediclick-api mediclick-db; do
   grep -E "^$c(-[0-9]+)? " stats.txt | awk -v c="$c" '{gsub("%","",$2); s+=$2; n++; if($2>m)m=$2} END{if(n) printf "CARGA cpu %s prom=%.0f%% max=%.0f%% (100%% = 1 núcleo) muestras=%d\n", c, s/n, m, n}'
