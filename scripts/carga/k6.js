@@ -92,7 +92,7 @@ function get(c, url, ep) {
   return r;
 }
 function post(c, url, body, ep, extra, esperados) {
-  const r = http.post(`${BASE}${url}`, JSON.stringify(body), { headers: cab(c, extra), tags: { ep, name: ep }, responseCallback: esperados ? http.expectedStatuses(...esperados) : undefined });
+  const r = http.post(`${BASE}${url}`, JSON.stringify(body), { headers: cab(c, extra), tags: { ep, name: ep }, responseCallback: esperados ? http.expectedStatuses({ min: 200, max: 399 }, ...esperados) : undefined });
   const ok = r.status >= 200 && r.status < 300 || (esperados || []).includes(r.status);
   check(r, { [`${ep} ok`]: () => ok });
   anotar(r, ep, ok);
@@ -166,6 +166,8 @@ export function secretaria() {
 // App de iPhone con la sala de espera abierta: refresca cada 30 s
 export function salaEspera() {
   const c = consultorio();
+  // Los celulares reales no refrescan todos en el mismo segundo: cada uno arranca en un momento distinto
+  if (exec.vu.iterationInScenario === 0 && __ENV.FASE === 'realista') sleep(Math.random() * 30);
   get(c, `/api/v1/appointments?date=${hoy()}`, 'agenda');
   sleep(__ENV.FASE === 'realista' ? 30 : 3);
 }
