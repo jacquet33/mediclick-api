@@ -274,6 +274,16 @@ jobs:
             docker image prune -f
             sleep 8
             curl -sf http://localhost:3100/api/v1/health && echo "API OK" || echo "API WARN"
+      # Fiscalización en un paso aparte: GitHub limita a 21.000 caracteres un valor con expresiones
+      - uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 22
+          timeout: 90s
+          command_timeout: 20m
+          script: |
             # ── Entorno de fiscalización (Disp. 1/2025 DNSISA, Anexo I) ─────────────────────────────
             # Misma imagen que producción, base y secretos propios, datos ficticios. https://fiscalizacion.tusrecetasmed.com
             mkdir -p /opt/mediclick/fiscalizacion && cd /opt/mediclick/fiscalizacion
