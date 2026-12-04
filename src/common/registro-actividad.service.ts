@@ -34,7 +34,10 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
     this.timer = setInterval(() => this.db.conBloqueo('tarea:sello-registro', () => this.sellar()).catch(() => undefined), 60 * 60_000);
     setTimeout(() => this.db.conBloqueo('tarea:sello-registro', () => this.sellar()).catch(() => undefined), 90_000);
   }
-  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+  async onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+    await this.vaciar().catch(() => undefined);  // lo pendiente se escribe antes de apagar
+  }
 
   static hashFila(f: { hash_anterior: string; created_at: string; actor_tipo: string; actor_id: string | null; accion: string; recurso: string | null; recurso_id: string | null; ip: string | null; clave_id: string; detalle_cifrado: string | null }) {
     return createHash('sha256').update([
@@ -42,17 +45,17 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
     ].join('|')).digest('hex');
   }
 
+  // Los eventos se juntan y se escriben en tandas (cada 100 ms o de a 200): un solo bloqueo y un solo
+  // INSERT por tanda. Antes cada evento tomaba el bloqueo y una conexión: con carga alta hacía cola
+  // (~190 ms por evento en la prueba de carga) y frenaba al resto de los pedidos.
+  private cola: any[] = [];
+  private timerTanda: NodeJS.Timeout | null = null;
+  private escribiendo: Promise<void> | null = null;
+
   /** Nunca frena la operación que registra: si falla, queda en el log del servidor */
   registrar(e: EventoActividad): Promise<void> {
-    return this.agregar(e).catch((err) => this.logger.error(`No se pudo registrar ${e.accion}: ${err.message}`));
-  }
-
-  private async agregar(e: EventoActividad) {
-    await this.db.transaction(async (c) => {
-      await c.query(`SELECT pg_advisory_xact_lock(hashtext('registro_actividad'))`);
-      const ult = await c.query(`SELECT hash FROM registro_actividad ORDER BY n DESC LIMIT 1`);
-      const fila = {
-        hash_anterior: ult.rows[0]?.hash || GENESIS,
+    try {
+      this.cola.push({
         created_at: new Date().toISOString(),
         actor_tipo: e.actorTipo,
         actor_id: e.actorId || null,
@@ -62,13 +65,48 @@ export class RegistroActividadService implements OnModuleInit, OnModuleDestroy {
         ip: e.ip ? String(e.ip).slice(0, 64) : null,
         clave_id: claveActualId(),
         detalle_cifrado: e.detalle && Object.keys(e.detalle).length ? cifrar(JSON.stringify(e.detalle)) : null,
-      };
-      const hash = RegistroActividadService.hashFila(fila);
-      await c.query(
-        `INSERT INTO registro_actividad (created_at, actor_tipo, actor_id, accion, recurso, recurso_id, ip, clave_id, detalle_cifrado, hash_anterior, hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [fila.created_at, fila.actor_tipo, fila.actor_id, fila.accion, fila.recurso, fila.recurso_id, fila.ip, fila.clave_id, fila.detalle_cifrado, fila.hash_anterior, hash],
-      );
+      });
+    } catch (err) {
+      this.logger.error(`No se pudo registrar ${e.accion}: ${err.message}`);
+      return Promise.resolve();
+    }
+    if (this.cola.length >= 200) this.vaciar();
+    else if (!this.timerTanda) this.timerTanda = setTimeout(() => this.vaciar(), 100);
+    return Promise.resolve();
+  }
+
+  /** Escribe lo que haya en la cola (espera a la tanda anterior para no desordenar la cadena) */
+  async vaciar(): Promise<void> {
+    if (this.timerTanda) { clearTimeout(this.timerTanda); this.timerTanda = null; }
+    while (this.escribiendo) await this.escribiendo;
+    if (!this.cola.length) return;
+    const tanda = this.cola.splice(0, 200);
+    this.escribiendo = this.escribir(tanda)
+      .catch((err) => {
+        this.logger.error(`No se pudo escribir una tanda de ${tanda.length} eventos: ${err.message}; se reintenta`);
+        this.cola.unshift(...tanda);
+        if (!this.timerTanda) this.timerTanda = setTimeout(() => this.vaciar(), 2000);
+      })
+      .finally(() => { this.escribiendo = null; });
+    await this.escribiendo;
+    if (this.cola.length && !this.timerTanda) this.timerTanda = setTimeout(() => this.vaciar(), 0);
+  }
+
+  private async escribir(tanda: any[]) {
+    await this.db.transaction(async (c) => {
+      await c.query(`SELECT pg_advisory_xact_lock(hashtext('registro_actividad'))`);
+      const ult = await c.query(`SELECT hash FROM registro_actividad ORDER BY n DESC LIMIT 1`);
+      let anterior: string = ult.rows[0]?.hash || GENESIS;
+      // Una fila por INSERT dentro de la misma transacción: n (serial) queda en el orden de la cadena
+      for (const f of tanda) {
+        const fila = { ...f, hash_anterior: anterior };
+        const hash = RegistroActividadService.hashFila(fila);
+        await c.query(
+          `INSERT INTO registro_actividad (created_at, actor_tipo, actor_id, accion, recurso, recurso_id, ip, clave_id, detalle_cifrado, hash_anterior, hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [fila.created_at, fila.actor_tipo, fila.actor_id, fila.accion, fila.recurso, fila.recurso_id, fila.ip, fila.clave_id, fila.detalle_cifrado, fila.hash_anterior, hash]);
+        anterior = hash;
+      }
     });
   }
 
