@@ -113,7 +113,11 @@ export function medico() {
   const turno = c.turnosHoy.length ? azar(c.turnosHoy) : null;
   if (turno) {
     const r = http.patch(`${BASE}/api/v1/appointments/${turno}/status`, JSON.stringify({ status: 'confirmed' }), { headers: cab(c), tags: { ep: 'estado', name: 'estado' }, responseCallback: http.expectedStatuses(200, 400) });
-    if (r.status === 400) http.patch(`${BASE}/api/v1/appointments/${turno}/status`, JSON.stringify({ status: 'no_show' }), { headers: cab(c), tags: { ep: 'estado', name: 'estado' }, responseCallback: http.expectedStatuses(200, 400) });
+    anotar(r, 'estado', r.status === 200 || r.status === 400);
+    if (r.status === 400) {
+      const r2 = http.patch(`${BASE}/api/v1/appointments/${turno}/status`, JSON.stringify({ status: 'no_show' }), { headers: cab(c), tags: { ep: 'estado', name: 'estado' }, responseCallback: http.expectedStatuses(200, 400) });
+      anotar(r2, 'estado', r2.status === 200 || r2.status === 400);
+    }
   }
   get(c, `/api/v1/patients/${pac}/ficha`, 'ficha');
   get(c, `/api/v1/medical-records?patient_id=${pac}`, 'historia');
@@ -134,6 +138,7 @@ export function medico() {
       const id = rx.json('id');
       const p = http.get(`${BASE}/api/v1/prescriptions/${id}/pdf`, { headers: cab(c), tags: { ep: 'pdf', name: 'pdf' }, responseType: 'binary' });
       check(p, { 'pdf 200': (x) => x.status === 200 });
+      anotar(p, 'pdf', p.status === 200);
       tPdf.add(p.timings.duration);
     }
   }

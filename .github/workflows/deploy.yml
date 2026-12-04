@@ -3,6 +3,12 @@ name: Build & Deploy API
 on:
   push:
     branches: [main]
+    # Las pruebas de carga y otros workflows manuales no redespliegan
+    paths-ignore:
+      - 'scripts/carga/**'
+      - '.github/workflows/carga.yml'
+      - '.github/workflows/diagnostico.yml'
+      - '.github/workflows/mantenimiento.yml'
   workflow_dispatch:
 
 env:
