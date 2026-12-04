@@ -37,7 +37,7 @@ grep -o 'DIAG .*' k6.log | head -6 | cut -c1-220 | sed 's/^/CARGA ejemplo /'
 grep -o 'DIAG .*' k6.log | sed -n 's/.*msg=\([^ "]*\).*/\1/p' | sort | uniq -c | sort -rn | head -6 | sed 's/^ */CARGA mensajes /'
 echo "CARGA resultado[$NOMBRE] $(cat resultado.json 2>/dev/null || echo '{}')"
 for c in $(awk '{print $1}' stats.txt | sort -u); do
-  grep -E "^$c " stats.txt | awk -v c="$c" '{gsub("%","",$2); s+=$2; n++; if($2>m)m=$2} END{if(n) printf "CARGA cpu %s prom=%.0f%% max=%.0f%% (100%% = 1 núcleo) muestras=%d\n", c, s/n, m, n}'
+  grep -E "^$c " stats.txt | awk -v c="$c" '{gsub("%","",$2); v=$2+0; s+=v; n++; if(v>m)m=v} END{if(n) printf "CARGA cpu %s prom=%.0f%% max=%.0f%% (100%% = 1 núcleo) muestras=%d\n", c, s/n, m, n}'
 done
 grep -E "^trm-fisc-api" stats.txt | awk '{print $1, $3}' | sort -k2 -h | tail -2 | sed 's/^/CARGA memoria_max /'
 sort -n prod.txt | awk '{a[NR]=$1} END{if(NR) printf "CARGA produccion_health p50=%.0fms p95=%.0fms max=%.0fms muestras=%d\n", a[int(NR*0.5)+1]*1000, a[int(NR*0.95)]*1000, a[NR]*1000, NR}'

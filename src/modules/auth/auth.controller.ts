@@ -1,3 +1,4 @@
+import { ipReal } from '../../common/guards/ip-throttler.guard';
 import { Controller, Post, Body, HttpCode, HttpStatus, ForbiddenException, Req, UseGuards, HttpException } from '@nestjs/common';
 import { CaptchaGuard } from '../../common/guards/captcha.guard';
 import { RedisService } from '../../common/redis.service';
@@ -32,7 +33,8 @@ export class AuthController {
     if (n === 1) await c.expire(k, 900).catch(() => undefined);
   }
 
-  private ctx(req: Request) { return { ip: (req.headers['cf-connecting-ip'] as string) || req.ip, ua: req.headers['user-agent'] as string }; }
+  // IP real (CF-Connecting-IP solo si la conexión viene de Cloudflare): el bloqueo por intentos no se puede saltear
+  private ctx(req: Request) { return { ip: ipReal(req), ua: req.headers['user-agent'] as string }; }
 
   /** Login unificado — detecta doctor/paciente/staff automáticamente */
   @Post('login')

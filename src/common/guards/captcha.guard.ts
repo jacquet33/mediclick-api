@@ -1,3 +1,4 @@
+import { ipReal } from './ip-throttler.guard';
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -22,7 +23,7 @@ export class CaptchaGuard implements CanActivate {
     if (!token) throw new ForbiddenException({ message: 'Confirmá que no sos un robot y probá de nuevo', captcha: true });
     try {
       const body = new URLSearchParams({ secret, response: token });
-      const ip = String(req.headers['cf-connecting-ip'] || req.ip || '');
+      const ip = ipReal(req);
       if (ip) body.set('remoteip', ip);
       const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body, signal: AbortSignal.timeout(6000) });
       const j: any = await r.json();

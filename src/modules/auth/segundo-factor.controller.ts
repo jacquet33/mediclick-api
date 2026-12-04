@@ -4,7 +4,10 @@ import { DoctorId } from '../../common/decorators/current-user.decorator';
 import { StrictThrottle } from '../../common/decorators/throttle.decorator';
 import { SegundoFactorService } from './segundo-factor.service';
 
-export const ipDe = (req: Request) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim() || undefined;
+import { ipReal } from '../../common/guards/ip-throttler.guard';
+
+/** IP del cliente para el registro de actividad (la misma regla que el límite de intentos) */
+export const ipDe = (req: Request) => ipReal(req) || undefined;
 
 @Controller('api/v1/segundo-factor')
 export class SegundoFactorController {

@@ -1,3 +1,4 @@
+import { ipReal } from '../../common/guards/ip-throttler.guard';
 import { Controller, Post, Body, HttpCode, HttpStatus, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { ActivityService } from '../activity/activity.service';
@@ -24,7 +25,7 @@ export class OAuthController {
   @Post('google')
   @HttpCode(HttpStatus.OK)
   async googleLogin(@Body() dto: GoogleLoginDto, @Req() req: Request) {
-    const ctx = { ip: (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip, ua: req.headers['user-agent'] as string };
+    const ctx = { ip: ipReal(req), ua: req.headers['user-agent'] as string };
     try {
       const r: any = await this.oauthService.loginWithGoogle(dto);
       this.act.registrar({ kind: r?.isNewUser ? 'google_signup' : 'google_ok', userType: r?.userType || r?.user?.user_type, email: r?.user?.email, detail: (dto as any).intent, ...ctx });
