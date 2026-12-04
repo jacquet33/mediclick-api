@@ -104,11 +104,11 @@ function post(c, url, body, ep, extra, esperados) {
 // Médico: una consulta completa
 export function medico() {
   const c = consultorio();
-  if (Math.random() < 0.1) {  // abre el inicio (dashboard): agenda de hoy, 7 y 30 días y pacientes
+  if (Math.random() < 0.1) {  // abre el inicio (dashboard), como el portal desde la Fase 1: agenda de hoy + contadores
     get(c, `/api/v1/appointments?date=${hoy()}`, 'dashboard');
-    get(c, `/api/v1/appointments?from=${dia(-7)}&to=${hoy()}`, 'dashboard');
-    get(c, `/api/v1/appointments?from=${dia(-30)}&to=${hoy()}`, 'dashboard');
-    get(c, `/api/v1/patients`, 'dashboard');
+    get(c, `/api/v1/appointments/counts?from=${dia(-7)}&to=${hoy()}`, 'dashboard');
+    get(c, `/api/v1/appointments/counts?from=${dia(-30)}&to=${hoy()}`, 'dashboard');
+    get(c, `/api/v1/patients?limit=1`, 'dashboard');
   }
   get(c, `/api/v1/appointments?date=${hoy()}`, 'agenda');
   pausa(8, 1);
