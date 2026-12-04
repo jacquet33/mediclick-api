@@ -13,6 +13,8 @@ echo "CARGA consultorios_con_token=$(grep -o '"org"' tokens.json | wc -l) nucleo
 REPLICAS=$(docker ps --format '{{.Names}}' | grep -cE '^trm-fisc-api(-[0-9]+)?$')
 if [ "$REPLICAS" -gt 1 ]; then BASE=http://fisc-api-lb:3000; else BASE=http://trm-fisc-api:3000; fi
 echo "CARGA replicas_api=$REPLICAS destino=$BASE"
+docker exec trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" >/dev/null 2>&1 && \
+  docker exec trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion -c "SELECT pg_stat_statements_reset()" >/dev/null 2>&1
 rm -f stats.txt prod.txt resultado.json
 ( while true; do docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' $(docker ps --format '{{.Names}}' | grep -E '^(trm-fisc-api|trm-fisc-db|mediclick-api|mediclick-db)' ) >> stats.txt 2>/dev/null; sleep 3; done ) & MON=$!
 ( lentos=0; while true; do t=$(curl -s -o /dev/null -m 10 -w '%{time_total}' http://127.0.0.1:3100/api/v1/health || echo 10); echo "$t" >> prod.txt
@@ -40,3 +42,5 @@ done
 grep -E "^trm-fisc-api" stats.txt | awk '{print $1, $3}' | sort -k2 -h | tail -2 | sed 's/^/CARGA memoria_max /'
 sort -n prod.txt | awk '{a[NR]=$1} END{if(NR) printf "CARGA produccion_health p50=%.0fms p95=%.0fms max=%.0fms muestras=%d\n", a[int(NR*0.5)+1]*1000, a[int(NR*0.95)]*1000, a[NR]*1000, NR}'
 docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select 'CARGA db conexiones_max_ahora=' || count(*) from pg_stat_activity where datname='trm_fiscalizacion'"
+# Consultas que más tiempo de base consumieron (texto normalizado con $1, $2…: sin datos)
+docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -F ' | ' -c "select round(total_exec_time)::text || 'ms total', calls || ' llamadas', round(mean_exec_time::numeric,2) || 'ms prom', left(regexp_replace(query, '\s+', ' ', 'g'), 150) from pg_stat_statements where query not ilike '%pg_stat%' order by total_exec_time desc limit 8" 2>/dev/null | sed 's/^/CARGA consulta /'
