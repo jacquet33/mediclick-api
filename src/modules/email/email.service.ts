@@ -26,6 +26,15 @@ interface EmailWithAttachmentOptions extends EmailOptions {
   }>;
 }
 
+/**
+ * Dominios reservados (RFC 2606/6761: .invalid, .test, .example, .localhost) y las cuentas ficticias del
+ * entorno de fiscalización: nunca se manda nada (pruebas de carga y datos de prueba no tocan el SMTP).
+ */
+export function dominioReservado(to: string | string[] | undefined): boolean {
+  const lista = (Array.isArray(to) ? to : String(to || '').split(',')).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return lista.length > 0 && lista.every((x) => /\.(invalid|test|example|localhost)>?$/.test(x) || /@(example\.(com|org|net)|fiscalizacion\.tusrecetasmed\.com)>?$/.test(x));
+}
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -70,6 +79,7 @@ export class EmailService {
 
   /** Encola el mail (se manda aparte, con reintentos). Sin cola, lo manda en el momento. */
   async send(options: EmailOptions): Promise<boolean> {
+    if (dominioReservado(options.to)) return true;
     if (this.transporter && this.colas && (await this.colas.enviar('email', options))) return true;
     return this.enviarAhora(options);
   }
@@ -102,6 +112,7 @@ export class EmailService {
   // ─── ENVIAR CON ADJUNTOS ─────────────────────────────────
 
   async sendWithAttachment(options: EmailWithAttachmentOptions): Promise<boolean> {
+    if (dominioReservado(options.to)) return true;
     const from = this.config.get('SMTP_FROM') || 'TusRecetasMed <no-reply@tusrecetasmed.com>';
 
     if (!this.transporter) {

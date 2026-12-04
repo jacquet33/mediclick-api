@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Prueba de carga contra el entorno de fiscalización (corre en el servidor). Uso: correr.sh <perfil> [nombre]
+# Protege producción: si /health de producción tarda más de 2 s tres veces seguidas, corta la prueba.
+set -u
+PERFIL="${1:-todo}"; NOMBRE="${2:-base}"
+D=/opt/mediclick/carga; cd "$D" || exit 1
+if [ "$(docker exec trm-fisc-api printenv ENTORNO 2>/dev/null)" != "fiscalizacion" ]; then echo "CARGA error: no hay entorno de fiscalización"; exit 1; fi
+
+docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion -At < seed.sql 2>&1 | grep -E "CARGA|ERROR" | head -5
+( umask 077; docker exec -i -w /app trm-fisc-api node - < tokens.js > tokens.json ) || { echo "CARGA error: tokens"; exit 1; }
+echo "CARGA consultorios_con_token=$(grep -o '"org"' tokens.json | wc -l) nucleos=$(nproc) replicas_fisc=$(docker ps --filter name=trm-fisc-api --format '{{.Names}}' | wc -l)"
+
+rm -f stats.txt prod.txt resultado.json
+( while true; do docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' $(docker ps --format '{{.Names}}' | grep -E '^(trm-fisc-api|trm-fisc-db|mediclick-api|mediclick-db)' ) >> stats.txt 2>/dev/null; sleep 3; done ) & MON=$!
+( lentos=0; while true; do t=$(curl -s -o /dev/null -m 10 -w '%{time_total}' http://127.0.0.1:3100/api/v1/health || echo 10); echo "$t" >> prod.txt
+    if awk "BEGIN{exit !($t > 2)}"; then lentos=$((lentos+1)); else lentos=0; fi
+    if [ $lentos -ge 3 ]; then echo "CARGA cortada: producción respondió lento 3 veces seguidas" >> corte.txt; docker stop -t 2 trm-k6 >/dev/null 2>&1; fi
+    sleep 4; done ) & PROBE=$!
+
+rm -f corte.txt
+docker rm -f trm-k6 >/dev/null 2>&1
+docker run --rm --name trm-k6 -u 0 --cpus 0.75 --memory 512m --network trm-fiscalizacion_fisc-net \
+  -v "$D":/carga -e PERFIL="$PERFIL" grafana/k6:latest run --quiet --no-color /carga/k6.js > k6.log 2>&1
+kill $MON $PROBE 2>/dev/null; wait $MON $PROBE 2>/dev/null
+rm -f tokens.json
+
+[ -f corte.txt ] && cat corte.txt
+grep -E "level=error|ERRO" k6.log | head -5 | cut -c1-200 | sed 's/^/CARGA k6 /'
+echo "CARGA resultado[$NOMBRE] $(cat resultado.json 2>/dev/null || echo '{}')"
+for c in trm-fisc-api trm-fisc-db mediclick-api mediclick-db; do
+  grep -E "^$c(-[0-9]+)? " stats.txt | awk -v c="$c" '{gsub("%","",$2); s+=$2; n++; if($2>m)m=$2} END{if(n) printf "CARGA cpu %s prom=%.0f%% max=%.0f%% (100%% = 1 núcleo) muestras=%d\n", c, s/n, m, n}'
+done
+grep -E "^trm-fisc-api" stats.txt | awk '{print $3}' | sort -h | tail -1 | sed 's/^/CARGA memoria_max_fisc_api /'
+sort -n prod.txt | awk '{a[NR]=$1} END{if(NR) printf "CARGA produccion_health p50=%.0fms p95=%.0fms max=%.0fms muestras=%d\n", a[int(NR*0.5)+1]*1000, a[int(NR*0.95)]*1000, a[NR]*1000, NR}'
+docker exec trm-fisc-db psql -U trm_fisc -d trm_fiscalizacion -At -c "select 'CARGA db conexiones_max_ahora=' || count(*) from pg_stat_activity where datname='trm_fiscalizacion'"
