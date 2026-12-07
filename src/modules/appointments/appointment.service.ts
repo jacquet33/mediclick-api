@@ -145,9 +145,24 @@ export class AppointmentService {
       throw new NotFoundException('Paciente no encontrado en esta organización');
     }
 
-    // 3. Validar que la hora no sea pasada
-    const appointmentDateTime = new Date(`${dto.date}T${dto.startTime.substring(0, 5)}:00-03:00`); // hora de Argentina
-    if (appointmentDateTime < new Date()) {
+    // 2b. Formatos: el body no pasa por el DTO (tipo intersección), así que se valida y normaliza acá.
+    // Acepta "9:05", "09:05", "09:05:00" y "5:13 p. m." (teléfonos con reloj de 12 h).
+    const hora = (v: any, campo: string) => {
+      const m = String(v ?? '').trim().toLowerCase().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?$/);
+      if (!m) throw new BadRequestException(`Formato de hora inválido en ${campo}: usá HH:MM`);
+      let h = Number(m[1]); const min = Number(m[2]);
+      if (m[3] === 'p' && h < 12) h += 12;
+      if (m[3] === 'a' && h === 12) h = 0;
+      if (h > 23 || min > 59) throw new BadRequestException(`Hora inválida en ${campo}`);
+      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dto.date || ''))) throw new BadRequestException('Formato de fecha: AAAA-MM-DD');
+    dto.startTime = hora(dto.startTime, 'la hora de inicio');
+    dto.endTime = hora(dto.endTime, 'la hora de fin');
+
+    // 3. Validar que la hora no sea pasada (con 5 minutos de margen: un turno "para ahora" es válido)
+    const appointmentDateTime = new Date(`${dto.date}T${dto.startTime}:00-03:00`); // hora de Argentina
+    if (appointmentDateTime.getTime() < Date.now() - 5 * 60_000) {
       throw new BadRequestException('No se puede crear un turno en el pasado');
     }
 
