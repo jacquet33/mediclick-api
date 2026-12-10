@@ -5,6 +5,11 @@ set -u
 PERFIL="${1:-todo}"; NOMBRE="${2:-base}"
 D=/opt/mediclick/carga; cd "$D" || exit 1
 if [ "$(docker exec trm-fisc-api printenv ENTORNO 2>/dev/null)" != "fiscalizacion" ]; then echo "CARGA error: no hay entorno de fiscalización"; exit 1; fi
+# Prueba funcional de turnos (crear, reprogramar, conflictos): sin carga
+if [ "$PERFIL" = turnos ]; then
+  docker exec -i -w /app trm-fisc-api node - < turnos-smoke.js 2>&1 | sed 's/^SMOKE /CARGA turnos /'
+  exit 0
+fi
 
 docker exec -i trm-fisc-db psql -q -U trm_fisc -d trm_fiscalizacion -At < seed.sql 2>&1 | grep -E "CARGA|ERROR" | head -5
 ( umask 077; docker exec -i -w /app trm-fisc-api node - < tokens.js > tokens.json ) || { echo "CARGA error: tokens"; exit 1; }

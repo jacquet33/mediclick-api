@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       perfil:
-        description: "realista | pico | rampa | todo"
+        description: "realista | pico | rampa | todo | turnos (prueba funcional)"
         default: todo
       nombre:
         description: "Etiqueta de la corrida (base, optimizado…)"
@@ -25,9 +25,9 @@ jobs:
           NOMBRE: ${{ github.event.inputs.nombre }}
         run: |
           install -m 600 /dev/null k && printf '%s\n' "$KEY" > k
-          case "$PERFIL" in realista|pico|rampa|todo) ;; *) echo "perfil inválido"; exit 1;; esac
+          case "$PERFIL" in realista|pico|rampa|todo|turnos) ;; *) echo "perfil inválido"; exit 1;; esac
           ssh -i k -o StrictHostKeyChecking=no "$USER@$HOST" 'mkdir -p /opt/mediclick/carga && chmod 700 /opt/mediclick/carga'
-          scp -i k -o StrictHostKeyChecking=no scripts/carga/seed.sql scripts/carga/tokens.js scripts/carga/k6.js scripts/carga/correr.sh "$USER@$HOST:/opt/mediclick/carga/"
+          scp -i k -o StrictHostKeyChecking=no scripts/carga/seed.sql scripts/carga/tokens.js scripts/carga/k6.js scripts/carga/correr.sh scripts/carga/turnos-smoke.js "$USER@$HOST:/opt/mediclick/carga/"
           ssh -i k -o StrictHostKeyChecking=no -o ServerAliveInterval=30 "$USER@$HOST" "bash /opt/mediclick/carga/correr.sh '$PERFIL' '${NOMBRE//[^a-zA-Z0-9_-]/}'" | tee out.txt
           rm -f k
           grep -E '^CARGA' out.txt | while read -r l; do echo "::notice::$l"; done
