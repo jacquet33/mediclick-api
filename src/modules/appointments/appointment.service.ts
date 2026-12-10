@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException, ConflictException, 
 import { DatabaseService } from '../../database/database.service';
 import { OrganizationService } from '../organizations/organization.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
+import { WhatsappReminderService } from '../reminders/whatsapp-reminder.service';
 
 // ─── DTOs ───────────────────────────────────────────────────
 
@@ -40,6 +41,17 @@ export interface AvailableSlot {
   conflictOrg?: string;     // Si está ocupado, en qué org
 }
 
+/** Normaliza horas: "9:05", "09:05", "09:05:00" y "5:13 p. m." (teléfonos con reloj de 12 h) → "HH:MM" */
+function hora(v: any, campo: string): string {
+  const m = String(v ?? '').trim().toLowerCase().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?$/);
+  if (!m) throw new BadRequestException(`Formato de hora inválido en ${campo}: usá HH:MM`);
+  let h = Number(m[1]); const min = Number(m[2]);
+  if (m[3] === 'p' && h < 12) h += 12;
+  if (m[3] === 'a' && h === 12) h = 0;
+  if (h > 23 || min > 59) throw new BadRequestException(`Hora inválida en ${campo}`);
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
 @Injectable()
 export class AppointmentService {
   private readonly logger = new Logger(AppointmentService.name);
@@ -48,6 +60,7 @@ export class AppointmentService {
     private db: DatabaseService,
     private orgService: OrganizationService,
     @Inject(forwardRef(() => WaitlistService)) private waitlistService: WaitlistService,
+    @Inject(forwardRef(() => WhatsappReminderService)) private waReminder: WhatsappReminderService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -147,15 +160,6 @@ export class AppointmentService {
 
     // 2b. Formatos: el body no pasa por el DTO (tipo intersección), así que se valida y normaliza acá.
     // Acepta "9:05", "09:05", "09:05:00" y "5:13 p. m." (teléfonos con reloj de 12 h).
-    const hora = (v: any, campo: string) => {
-      const m = String(v ?? '').trim().toLowerCase().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?$/);
-      if (!m) throw new BadRequestException(`Formato de hora inválido en ${campo}: usá HH:MM`);
-      let h = Number(m[1]); const min = Number(m[2]);
-      if (m[3] === 'p' && h < 12) h += 12;
-      if (m[3] === 'a' && h === 12) h = 0;
-      if (h > 23 || min > 59) throw new BadRequestException(`Hora inválida en ${campo}`);
-      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-    };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dto.date || ''))) throw new BadRequestException('Formato de fecha: AAAA-MM-DD');
     dto.startTime = hora(dto.startTime, 'la hora de inicio');
     dto.endTime = hora(dto.endTime, 'la hora de fin');
@@ -487,6 +491,73 @@ export class AppointmentService {
   // ═══════════════════════════════════════════════════════════
   // OPERACIONES ESTÁNDAR
   // ═══════════════════════════════════════════════════════════
+
+  // ═══════════════════════════════════════════════════════════
+  // REPROGRAMAR (cambiar día y hora de un turno existente)
+  // ═══════════════════════════════════════════════════════════
+
+  /**
+   * Mueve el turno a otro día/hora: valida formato, que no sea pasado y que no se superponga con otro
+   * turno del médico en cualquier consultorio (409 con detalle; forceCreate para forzar).
+   * Libera el horario viejo (lista de espera), vuelve a programar el recordatorio y avisa al paciente
+   * por WhatsApp si pidió avisos.
+   */
+  async reschedule(appointmentId: string, organizationId: string, dto: { date: string; startTime: string; endTime?: string }, force = false) {
+    const a = await this.db.queryOne(
+      `SELECT a.id, a.org_doctor_id, a.patient_id, a.status, a.date::text AS date,
+              to_char(a.start_time, 'HH24:MI') AS start_time, to_char(a.end_time, 'HH24:MI') AS end_time,
+              extract(epoch from (a.end_time - a.start_time))::int / 60 AS minutos, od.doctor_id
+         FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+        WHERE a.id = $1 AND a.organization_id = $2`, [appointmentId, organizationId]);
+    if (!a) throw new NotFoundException('Turno no encontrado');
+    if (['cancelled', 'completed', 'no_show', 'in_progress'].includes(a.status)) {
+      throw new BadRequestException('Este turno ya no se puede reprogramar (está cancelado, atendido o en curso)');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dto?.date || ''))) throw new BadRequestException('Formato de fecha: AAAA-MM-DD');
+    const inicio = hora(dto.startTime, 'la hora de inicio');
+    let fin: string;
+    if (dto.endTime) fin = hora(dto.endTime, 'la hora de fin');
+    else {
+      const [h, m] = inicio.split(':').map(Number);
+      const t = h * 60 + m + Math.max(5, Number(a.minutos) || 30);
+      if (t >= 24 * 60) throw new BadRequestException('El turno tiene que terminar el mismo día');
+      fin = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    }
+    if (fin <= inicio) throw new BadRequestException('La hora de fin tiene que ser posterior a la de inicio');
+    if (new Date(`${dto.date}T${inicio}:00-03:00`).getTime() < Date.now() - 5 * 60_000) {
+      throw new BadRequestException('No se puede mover un turno a un horario que ya pasó');
+    }
+    if (a.date === dto.date && a.start_time === inicio && a.end_time === fin) return { appointment: a, whatsapp: 'sin_cambios' };
+
+    const conflictos = await this.checkConflicts(a.doctor_id, dto.date, inicio, fin, appointmentId);
+    if (conflictos.hasConflict && !force) {
+      throw new ConflictException({
+        message: 'Ese horario se superpone con otro turno',
+        conflicts: conflictos.conflicts,
+        conflictSummary: conflictos.conflicts.map((c: any) => `${String(c.start_time ?? c.startTime ?? '').substring(0, 5)} – ${String(c.end_time ?? c.endTime ?? '').substring(0, 5)} en ${c.organization_name ?? c.organizationName ?? ''}`),
+        hint: 'Elegí otro horario o enviá forceCreate: true para moverlo igual',
+      });
+    }
+
+    const updated = await this.db.queryOne(
+      `UPDATE appointments
+          SET date = $3::date, start_time = $4::time, end_time = $5::time,
+              whatsapp_reminder_sent_at = NULL, whatsapp_reminder_channel = NULL, whatsapp_auto_omitido_at = NULL
+        WHERE id = $1 AND organization_id = $2
+        RETURNING *`,
+      [appointmentId, organizationId, dto.date, inicio, fin],
+    );
+
+    // El horario viejo queda libre: avisar a la lista de espera
+    this.waitlistService.onSlotReleased(a.org_doctor_id, a.date, a.start_time, a.end_time, appointmentId)
+      .catch((e) => this.logger.warn(`Waitlist (reprogramación): ${e.message}`));
+    await this.createNotification(a.patient_id, 'appointment_confirmed', 'Turno reprogramado',
+      `Tu turno pasó al ${dto.date} a las ${inicio}`, { appointmentId, organizationId }).catch(() => undefined);
+    const whatsapp = await this.waReminder.avisarCambio(appointmentId).catch(() => 'error' as const);
+
+    this.logger.log(`Appointment rescheduled: ${appointmentId} ${a.date} ${a.start_time} → ${dto.date} ${inicio}${force ? ' [FORCED]' : ''}`);
+    return { appointment: updated, whatsapp, warnings: conflictos.hasConflict ? { message: 'Movido con superposición forzada', conflicts: conflictos.conflicts } : null };
+  }
 
   async updateStatus(appointmentId: string, organizationId: string, status: string, cancelReason?: string) {
     const validTransitions: Record<string, string[]> = {

@@ -223,6 +223,36 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     return { ok: true, phone: nuevo, appointmentId: appt.id, confirmacion, automatico: !!cred || this.centralMedicos };
   }
 
+  /**
+   * Turno reprogramado: si el paciente pidió avisos por WhatsApp, le manda la confirmación con el nuevo
+   * día y hora (plantilla confirmacion_turno, la misma de la reserva). El recordatorio del día anterior
+   * se vuelve a programar solo (whatsapp_reminder_sent_at queda en NULL al reprogramar).
+   */
+  async avisarCambio(appointmentId: string): Promise<'enviado' | 'manual' | 'sin_whatsapp' | 'limite' | 'error'> {
+    const t = await this.db.queryOne(
+      `SELECT a.whatsapp_reminder, a.whatsapp_reminder_phone AS phone, od.doctor_id,
+              p.first_name, d.first_name || ' ' || d.last_name AS doctor_name,
+              to_char(a.date, 'DD/MM') AS fecha, extract(dow from a.date)::int AS dow, to_char(a.start_time, 'HH24:MI') AS hora
+         FROM appointments a JOIN patients p ON p.id = a.patient_id
+         JOIN organization_doctors od ON od.id = a.org_doctor_id JOIN doctors d ON d.id = od.doctor_id
+        WHERE a.id = $1`, [appointmentId]);
+    const numero = t?.whatsapp_reminder ? WhatsappReminderService.normalizarCelular(t.phone) : null;
+    if (!numero) return 'sin_whatsapp';
+    const cred = await this.cuentas.credenciales(t.doctor_id);
+    const plantilla = cred ? 'confirmacion_turno' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
+    if (!(cred || this.centralMedicos) || !plantilla) return 'manual';
+    if (!(await this.planes.puedeEnviarWaAuto(t.doctor_id)).ok) return 'limite';
+    try {
+      const dia = `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][t.dow] || ''} ${t.fecha}`.trim();
+      const wamid = await this.enviarPlantilla(numero, [t.first_name || 'paciente', t.doctor_name || '', dia, t.hora], plantilla, cred);
+      await this.planes.registrarEnvio(t.doctor_id, 'cambio', '+' + numero, appointmentId, wamid);
+      return 'enviado';
+    } catch (e: any) {
+      this.logger.warn(`Aviso de cambio WhatsApp ${appointmentId}: ${String(e.message).replace(/\d{6,}/g, '#').slice(0, 200)}`);
+      return 'error';
+    }
+  }
+
   /** Envía los recordatorios cuyo turno empieza dentro de las próximas 24 h (hora de Argentina) */
   async procesar(): Promise<{ enviados: number; errores: number; pendientes?: number }> {
     if (this.running) return { enviados: 0, errores: 0 };

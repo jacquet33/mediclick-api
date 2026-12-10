@@ -391,6 +391,14 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .agl .h{font-size:17px;font-weight:700}.agl .h small{display:block;font-size:12px;font-weight:500;color:var(--text-soft)}
 .agl .w strong{font-size:15px;display:block}.agl .w small{font-size:13px;color:var(--text-soft)}
 /* Detalle del turno */
+.ft-l{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;margin:8px 0;color:#2F3B33}
+.ft-l input,.ft-l select,.ft-box input{padding:9px 10px;border:1px solid #D9E2DB;border-radius:10px;font:inherit;font-weight:400}
+.ft-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ft-box{display:grid;gap:8px;margin:4px 0 8px}
+.ft-res{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.ft-opt{text-align:left;padding:8px 10px;border:1px solid #E6ECE7;border-radius:10px;background:#fff;cursor:pointer;font:inherit}.ft-opt:hover{background:#F3F8F4}.ft-new{color:#1F6B3A;font-weight:600}
+.ft-sel{justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#F3F8F4;border-radius:10px;margin:6px 0}
+.ft-slots{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;margin-bottom:4px}
+.ft-slot{padding:6px 10px;border:1px solid #D9E2DB;border-radius:999px;background:#fff;cursor:pointer;font:inherit;font-size:13px}.ft-slot.on{background:#1F6B3A;color:#fff;border-color:#1F6B3A}
 .ag-back{position:fixed;inset:0;background:rgba(27,42,32,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
 .ag-sheet{background:#fff;border-radius:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .ag-sheet h2{font-size:20px;margin:6px 0 2px}
@@ -1251,6 +1259,12 @@ async function loadDoctorDashboard(){
 
 /** Acciones según estado (sirve en dashboard y en Turnos) */
 function accionesTurno(a){
+  (window._turnosCache=window._turnosCache||{})[a.id]=a;
+  const rep=['pending','pending_approval','pending_payment','confirmed','checked_in'].includes(a.status)&&userType!=='patient'
+    ?`<button class="btn btn-sm btn-soft" onclick="abrirFormTurno('${a.id}')">🗓 Reprogramar</button>`:'';
+  return rep+_accionesTurno(a);
+}
+function _accionesTurno(a){
   // El médico carga la consulta desde el turno (al guardar, el turno queda finalizado)
   const hc=t=>userType==='doctor'&&t.patient_id?`<button class="btn btn-sm btn-soft" onclick="abrirFormularioHC('${t.patient_id}',{appointmentId:'${t.id}',nombre:'${esc(t.patient_name||'')}'})">📋 Historia clínica</button>`:'';
   const b=(st,txt,cls)=>`<button class="btn btn-sm ${cls}" onclick="cambiarEstado('${a.id}','${st}')">${txt}</button>`;
@@ -1647,7 +1661,7 @@ async function loadTurnos(){
   const {from,to}=rangoFechas();
   const qs=p=>Object.entries(p).filter(([,v])=>v).map(([k,v])=>`${k}=${encodeURIComponent(v)}`).join('&');
   const med=medicoElegido()&&(userType==='staff'||esTitular())?medicoElegido():'';
-  main.innerHTML=`<div class="topbar"><h1>Turnos</h1><button class="btn btn-sm btn-outline" onclick="loadTurnos()">↻ Actualizar</button></div>
+  main.innerHTML=`<div class="topbar"><h1>Turnos</h1><div class="flex"><button class="btn btn-sm btn-primary" onclick="abrirFormTurno()">＋ Nuevo turno</button><button class="btn btn-sm btn-outline" onclick="loadTurnos()">↻ Actualizar</button></div></div>
     <div class="filters">
       ${sel}
       <select onchange="turnosRango=this.value;loadTurnos()" aria-label="Período">
@@ -1800,6 +1814,7 @@ function buildCalToolbar(){
     <div class="cal-nav-group">
       <div class="cal-seg">${v('day','Día')}${isMobile()?'':v('week','Semana')}${v('list','Lista')}</div>
       <button class="cal-nav-btn" onclick="loadAgenda()" title="Actualizar">↻</button>
+      <button class="btn btn-sm btn-primary" onclick="abrirFormTurno()">＋ Nuevo turno</button>
     </div>
   </div>`;
 }
@@ -1913,6 +1928,124 @@ function verTurnoAgenda(id){
   </div>`;
   document.body.appendChild(cont);
   const esc1=e=>{if(e.key==='Escape'){cont.remove();document.removeEventListener('keydown',esc1)}};document.addEventListener('keydown',esc1);
+}
+
+
+// ─── Nuevo turno / Reprogramar ───────────────────────────
+// abrirFormTurno() crea; abrirFormTurno(id) mueve un turno existente (avisa al paciente por WhatsApp si pidió avisos)
+async function abrirFormTurno(id){
+  const a=id?(window._turnosCache||{})[id]||(_agendaTurnos||[]).find(x=>x.id===id):null;
+  if(id&&!a){alert('No encontré el turno. Actualizá la agenda y probá de nuevo.');return}
+  document.querySelector('.ag-back')?.remove();
+  const meds=await medicosDelConsultorio();
+  const multi=userType==='staff'||(meds.length>1&&esTitular());
+  let medico=a?.doctor_id||(multi?(medicoElegido()||meds[0]?.doctor_id||''):(userData?.id||''));
+  const hoy=fmtISO(new Date());
+  const fechaIni=a?String(a.date||a._date||'').slice(0,10):(typeof calDate!=='undefined'&&fmtISO(calDate)>=hoy?fmtISO(calDate):hoy);
+  const durIni=a?Math.max(5,_min(a.end_time)-_min(a.start_time))||30:30;
+  const st={paciente:a?{id:a.patient_id,nombre:a.patient_name}:null,fecha:fechaIni,hora:a?String(a.start_time||'').slice(0,5):'',dur:durIni};
+  const back=document.createElement('div');back.className='ag-back';
+  back.onclick=e=>{if(e.target===back)back.remove()};
+  back.innerHTML=`<div class="ag-sheet" role="dialog" aria-modal="true" style="max-width:520px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">${a?'Reprogramar turno':'Nuevo turno'}</h2>
+      <button class="btn btn-sm btn-outline" onclick="this.closest('.ag-back').remove()" aria-label="Cerrar">✕</button></div>
+    ${a?`<p class="muted" style="margin:6px 0 10px">${esc(a.patient_name||'Paciente')} · hoy: ${esc(fmtDateLong(String(a.date||a._date).slice(0,10)))} ${esc(String(a.start_time).slice(0,5))} hs</p>`:''}
+    ${multi&&!a?`<label class="ft-l">Médico<select id="ftMed">${meds.map(m=>`<option value="${m.doctor_id}" ${m.doctor_id===medico?'selected':''}>${esc(m.full_name)}${m.specialty?' · '+esc(m.specialty):''}</option>`).join('')}</select></label>`:''}
+    ${a?'':`<label class="ft-l">Paciente<input id="ftBus" placeholder="Buscá por nombre, apellido o DNI" autocomplete="off"></label>
+      <div id="ftRes" class="ft-res"></div>
+      <div id="ftNuevo" style="display:none" class="ft-box">
+        <div class="ft-2"><input id="ftNom" placeholder="Nombre"><input id="ftApe" placeholder="Apellido"></div>
+        <div class="ft-2"><input id="ftCel" placeholder="Celular (con código de área)" inputmode="tel"><input id="ftDni" placeholder="DNI (opcional)" inputmode="numeric"></div>
+      </div>
+      <div id="ftSel" class="ft-sel" style="display:none"></div>`}
+    <div class="ft-2">
+      <label class="ft-l">Fecha<input type="date" id="ftFecha" min="${hoy}" value="${st.fecha}"></label>
+      <label class="ft-l">Duración<select id="ftDur">${[10,15,20,30,40,45,60,90].map(m=>`<option value="${m}" ${m===st.dur?'selected':''}>${m} min</option>`).join('')}${[10,15,20,30,40,45,60,90].includes(st.dur)?'':`<option value="${st.dur}" selected>${st.dur} min</option>`}</select></label>
+    </div>
+    <label class="ft-l">Horario <small class="muted">(tocá uno libre o escribí la hora)</small></label>
+    <div id="ftSlots" class="ft-slots"><span class="muted">Cargando horarios…</span></div>
+    <label class="ft-l" style="max-width:160px">Hora<input type="time" id="ftHora" value="${st.hora}" step="300"></label>
+    ${a?'':`<label class="ft-l">Motivo<input id="ftMot" placeholder="Consulta" maxlength="120"></label>
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="ftPri"> Primera vez</label>`}
+    <p id="ftErr" class="error" style="display:none;margin:8px 0"></p>
+    <button class="btn btn-primary" id="ftOk" style="width:100%;margin-top:8px">${a?'Mover turno':'Agendar turno'}</button>
+  </div>`;
+  document.body.appendChild(back);
+  const $=q=>back.querySelector(q);
+  const err=m=>{const e=$('#ftErr');e.textContent=m||'';e.style.display=m?'block':'none'};
+
+  // Paciente: búsqueda con espera corta; si no aparece, se carga uno nuevo ahí mismo
+  if(!a){
+    let tm=null;
+    const pintarSel=()=>{const el=$('#ftSel');if(st.paciente){el.style.display='flex';el.innerHTML=`<span>👤 <b>${esc(st.paciente.nombre)}</b>${st.paciente.extra?` <small class="muted">${esc(st.paciente.extra)}</small>`:''}</span><button class="btn btn-sm btn-outline" type="button">Cambiar</button>`;
+      el.querySelector('button').onclick=()=>{st.paciente=null;el.style.display='none';$('#ftBus').parentElement.style.display='';$('#ftBus').focus()};$('#ftBus').parentElement.style.display='none';$('#ftRes').innerHTML='';$('#ftNuevo').style.display='none'}};
+    $('#ftBus').oninput=()=>{clearTimeout(tm);const q=$('#ftBus').value.trim();if(q.length<2){$('#ftRes').innerHTML='';return}
+      tm=setTimeout(async()=>{try{const r=asList(await apiFetch(`/api/v1/patients?search=${encodeURIComponent(q)}&limit=8`));
+        $('#ftRes').innerHTML=(r||[]).map(p=>`<button type="button" class="ft-opt" data-id="${p.id}" data-n="${esc((p.first_name||'')+' '+(p.last_name||''))}" data-x="${esc([p.dni,p.phone].filter(Boolean).join(' · '))}">${esc((p.first_name||'')+' '+(p.last_name||''))} <small class="muted">${esc([p.dni,p.phone].filter(Boolean).join(' · '))}</small></button>`).join('')
+          +`<button type="button" class="ft-opt ft-new">＋ Paciente nuevo${q?': '+esc(q):''}</button>`;
+        $('#ftRes').querySelectorAll('.ft-opt').forEach(b=>b.onclick=()=>{
+          if(b.classList.contains('ft-new')){const [n,...ap]=q.split(/\s+/);$('#ftNom').value=/^\d+$/.test(q)?'':n||'';$('#ftApe').value=/^\d+$/.test(q)?'':ap.join(' ');if(/^\d{7,8}$/.test(q))$('#ftDni').value=q;$('#ftNuevo').style.display='block';$('#ftRes').innerHTML='';st.paciente=null;$('#ftNom').focus();return}
+          st.paciente={id:b.dataset.id,nombre:b.dataset.n,extra:b.dataset.x};pintarSel()})}catch(e){$('#ftRes').innerHTML=`<p class="error">${esc(e.message)}</p>`}},250)};
+    setTimeout(()=>$('#ftBus')?.focus(),50);
+  }
+
+  // Horarios libres del día (según la agenda configurada); igual se puede escribir otra hora
+  async function cargarSlots(){
+    const cont=$('#ftSlots');cont.innerHTML='<span class="muted">Cargando horarios…</span>';
+    const f=$('#ftFecha').value;if(!f||!medico){cont.innerHTML='';return}
+    try{
+      let sl=await apiFetch(`/api/v1/appointments/available-slots?doctor_id=${medico}&date=${f}`);
+      sl=(Array.isArray(sl)?sl:asList(sl)||[]).filter(x=>x.isAvailable!==false&&x.is_available!==false);
+      const ahora=new Date();
+      if(f===fmtISO(ahora)) sl=sl.filter(x=>_min(x.startTime||x.start_time)>ahora.getHours()*60+ahora.getMinutes());
+      cont.innerHTML=sl.length?sl.map(x=>{const h=String(x.startTime||x.start_time).slice(0,5);return `<button type="button" class="ft-slot ${h===$('#ftHora').value?'on':''}" data-h="${h}">${h}</button>`}).join('')
+        :'<span class="muted">No hay horarios libres configurados ese día. Podés escribir la hora igual.</span>';
+      cont.querySelectorAll('.ft-slot').forEach(b=>b.onclick=()=>{$('#ftHora').value=b.dataset.h;cont.querySelectorAll('.ft-slot').forEach(x=>x.classList.toggle('on',x===b))});
+    }catch(e){cont.innerHTML=`<span class="muted">No pude traer los horarios (${esc(e.message)}). Escribí la hora.</span>`}
+  }
+  $('#ftFecha').onchange=cargarSlots;
+  if($('#ftMed')) $('#ftMed').onchange=()=>{medico=$('#ftMed').value;cargarSlots()};
+  cargarSlots();
+
+  $('#ftOk').onclick=async()=>{
+    err('');
+    const fecha=$('#ftFecha').value,h=$('#ftHora').value,dur=Number($('#ftDur').value)||30;
+    if(!fecha) return err('Elegí la fecha');
+    if(!/^\d{2}:\d{2}$/.test(h||'')) return err('Elegí un horario o escribí la hora');
+    if(new Date(`${fecha}T${h}:00`)<new Date(Date.now()-5*60000)) return err('Ese horario ya pasó');
+    const fm=_min(h)+dur;if(fm>=24*60) return err('El turno tiene que terminar el mismo día');
+    const fin=`${String(Math.floor(fm/60)).padStart(2,'0')}:${String(fm%60).padStart(2,'0')}`;
+    const btn=$('#ftOk');btn.disabled=true;btn.textContent='Guardando…';
+    const enviar=async(forzar)=>{
+      if(a) return apiFetch(`/api/v1/appointments/${a.id}/reschedule`,{method:'PATCH',body:{date:fecha,startTime:h,endTime:fin,...(forzar?{forceCreate:true}:{})}});
+      let pid=st.paciente?.id;
+      if(!pid){
+        const nom=$('#ftNom').value.trim(),ape=$('#ftApe').value.trim();
+        if($('#ftNuevo').style.display==='none'||!nom||!ape) throw Object.assign(new Error('Elegí un paciente o cargá uno nuevo (nombre y apellido)'),{local:true});
+        const np=await apiFetch('/api/v1/patients',{method:'POST',body:{firstName:nom,lastName:ape,...($('#ftCel').value.trim()?{phone:$('#ftCel').value.trim()}:{}),...($('#ftDni').value.trim()?{dni:$('#ftDni').value.trim()}:{})}});
+        pid=np?.id||np?.patient?.id;st.paciente={id:pid,nombre:nom+' '+ape};
+      }
+      return apiFetch('/api/v1/appointments',{method:'POST',body:{patientId:pid,...(multi?{doctorId:medico}:{}),date:fecha,startTime:h,endTime:fin,reason:($('#ftMot').value.trim()||'Consulta'),isFirstVisit:$('#ftPri').checked,...(forzar?{forceCreate:true}:{})}});
+    };
+    try{
+      let r;
+      try{r=await enviar(false)}catch(e){
+        if(e.status===409&&confirm((e.message||'Ese horario se superpone con otro turno')+'\n\n¿Querés agendarlo igual?')) r=await enviar(true);
+        else throw e;
+      }
+      back.remove();
+      if(a){
+        const w=r?.whatsapp;
+        const msg=w==='enviado'?'Turno movido. Le avisamos al paciente por WhatsApp con el nuevo horario.'
+          :w==='manual'?'Turno movido. Avisale al paciente desde la ficha del turno (botón de WhatsApp): todavía no tenés el envío automático.'
+          :w==='limite'?'Turno movido. No se avisó por WhatsApp: llegaste al límite de avisos del plan.'
+          :w==='error'?'Turno movido, pero no se pudo enviar el aviso por WhatsApp. Avisale al paciente.':'Turno movido.';
+        alert(msg);
+      }
+      if(currentSection==='agenda'&&fecha) calDate=new Date(fecha+'T12:00:00');
+      navigateTo(currentSection);
+    }catch(e){if(!e.local&&e.status!==409)console.warn(e);err(e.message||'No se pudo guardar');btn.disabled=false;btn.textContent=a?'Mover turno':'Agendar turno'}
+  };
 }
 
 async function loadPacientes(){

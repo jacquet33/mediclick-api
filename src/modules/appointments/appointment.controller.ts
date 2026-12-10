@@ -136,6 +136,19 @@ export class AppointmentController {
   }
 
   /**
+   * PATCH /appointments/:id/reschedule  { date, startTime, endTime?, forceCreate? }
+   * Mueve el turno; 409 si se superpone (forceCreate: true para forzar). Avisa al paciente por WhatsApp.
+   */
+  @Patch(':id/reschedule')
+  async reschedule(
+    @Param('id') id: string,
+    @OrgId() orgId: string,
+    @Body() b: { date: string; startTime: string; endTime?: string; forceCreate?: boolean },
+  ) {
+    return this.apptService.reschedule(id, orgId, { date: b?.date, startTime: b?.startTime, endTime: b?.endTime }, !!b?.forceCreate);
+  }
+
+  /**
    * PATCH /appointments/:id/status
    */
   @Patch(':id/status')
