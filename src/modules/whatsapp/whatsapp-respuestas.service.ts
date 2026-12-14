@@ -106,7 +106,8 @@ export class WhatsappRespuestasService {
     const responder = async (msg: string, tipo = 'respuesta') => {
       try {
         const wamid = await this.wa.enviarTexto(from, msg, cred);
-        await this.planes.registrarEnvio(doctorId, tipo, '+' + from, turno?.id, wamid);
+        // Respuesta libre dentro de las 24 h: es un mensaje de servicio (entra en las gratis del mes)
+        await this.planes.registrarEnvio(doctorId, tipo, '+' + from, turno?.id, wamid, false);
       } catch (e: any) {
         this.logger.warn(`No se pudo enviar la respuesta automática: ${String(e?.message).replace(/\d{6,}/g, '#').slice(0, 200)}`);
       }
