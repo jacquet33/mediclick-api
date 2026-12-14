@@ -164,7 +164,7 @@ export class WhatsappRespuestasService {
       return;
     }
     const propio = conf?.wa_respuesta_texto?.trim();
-    const proximo = turno ? `\n\nTu próximo turno: ${cuando}. Respondé *SI* para confirmarlo o *CANCELAR* si no podés asistir.` : `\n\nPara sacar turno: ${link}`;
+    const proximo = turno ? `\n\nTu próximo turno: ${cuando}. Respondé *SI* para confirmarlo o *CANCELAR* si no podés asistir.` : `\n\n📅 Reservá tu turno: ${link}`;
     await responder((propio || `Hola, gracias por escribir. Recibimos tu mensaje y te respondemos a la brevedad.`) + proximo);
   }
 }
