@@ -34,5 +34,14 @@ const { Pool } = require('pg');
   const lic = (await db.query(`SELECT license_status FROM doctors WHERE id = $1`, [d.id])).rows[0].license_status;
   const turnos = (await db.query(`SELECT count(*)::int n FROM appointments WHERE org_doctor_id = $1 AND date >= CURRENT_DATE AND status NOT IN ('cancelled')`, [d.od_id])).rows[0].n;
   console.log(`ALTA OK agenda martes 8-14 (40 min) · Ameghino 131 Comed · página https://tusrecetasmed.com/${slug} · matrícula ${lic} · turnos futuros ${turnos}`);
+  // Prueba del link público: horarios del próximo martes
+  const hoy = new Date(Date.now() - 3 * 3600e3); const dd = (2 - hoy.getUTCDay() + 7) % 7 || 7;
+  const martes = new Date(hoy.getTime() + dd * 864e5).toISOString().slice(0, 10);
+  try {
+    const r = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/api/v1/public/booking/${slug}/slots?date=${martes}`);
+    const j = await r.json(); const arr = Array.isArray(j) ? j : (j.slots || j.data || []);
+    const libres = arr.filter((x) => x.isAvailable !== false && x.available !== false && x.is_available !== false).map((x) => String(x.startTime || x.start_time || x.time || x.start).slice(0, 5));
+    console.log(`ALTA prueba link ${martes}: HTTP ${r.status} · ${libres.length} horarios libres: ${libres.join(' ')}`);
+  } catch (e) { console.log('ALTA prueba link falló', e.message); }
   await db.end();
 })().catch((e) => { console.log('ALTA error', String(e.message).slice(0, 200)); process.exit(1); });
