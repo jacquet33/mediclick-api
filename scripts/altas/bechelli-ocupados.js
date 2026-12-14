@@ -1,7 +1,7 @@
 // Marca como ocupados los turnos que la Dra. Bechelli ya dio por WhatsApp (martes 15/12: 9:00 y 11:20).
 // Usa un paciente "Turno ya reservado" para no inventar datos; ella lo reemplaza por el real desde el portal.
 const { Pool } = require('pg');
-const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['11:20', '12:00']];
+const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['11:20', '12:00'], ['12:40', '13:20']];
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   const d = (await db.query(`SELECT d.id, od.id od_id, od.organization_id org FROM doctors d JOIN organization_doctors od ON od.doctor_id = d.id AND od.is_owner
