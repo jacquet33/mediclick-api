@@ -6,7 +6,7 @@ on:
       script:
         description: Script de scripts/altas
         type: choice
-        options: [bechelli.js, bechelli-ocupados.js, solo-bechelli-visible.js, bloqueos.js, mp-estado.js]
+        options: [bechelli.js, bechelli-ocupados.js, solo-bechelli-visible.js, bloqueos.js, mp-estado.js, wa-estado.js]
 jobs:
   alta:
     runs-on: ubuntu-latest
