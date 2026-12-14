@@ -176,10 +176,10 @@ export class PlanesService {
     return { ok, usados: e.whatsapp.usados, limite: e.whatsapp.limite };
   }
 
-  async registrarEnvio(doctorId: string | null | undefined, tipo: string, telefono?: string | null, appointmentId?: string | null, wamid?: string | null) {
+  async registrarEnvio(doctorId: string | null | undefined, tipo: string, telefono?: string | null, appointmentId?: string | null, wamid?: string | null, cobrable = true) {
     await this.db.query(
-      `INSERT INTO whatsapp_envios (doctor_id, appointment_id, tipo, telefono, wamid) VALUES ($1, $2, $3, $4, $5)`,
-      [doctorId || null, appointmentId || null, tipo, telefono || null, wamid || null],
+      `INSERT INTO whatsapp_envios (doctor_id, appointment_id, tipo, telefono, wamid, cobrable) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [doctorId || null, appointmentId || null, tipo, telefono || null, wamid || null, cobrable],
     ).catch((e) => this.logger.warn(`No se pudo registrar el envío: ${e.message}`));
   }
 

@@ -15,5 +15,10 @@ const { Pool } = require('pg');
   console.log(`ALTA WA plantillas: ${t.error ? 'error ' + t.error.message : (t.data || []).map((x) => `${x.name}=${x.status}(${x.category})`).join(' ') || 'ninguna'}`);
   const pm = await g(`${w.waba_id}?fields=account_review_status,primary_funding_id`).catch(() => ({}));
   console.log(`ALTA WA cuenta: revisión=${pm.account_review_status || '-'} medio_de_pago=${pm.primary_funding_id ? 'si' : 'NO'}`);
+  // Costo del mes (estimado con la tarifa de Meta para Argentina: US$0,0299 por plantilla de utilidad)
+  const c = (await db.query(`SELECT count(*) FILTER (WHERE e.cobrable)::int pagos, count(*) FILTER (WHERE NOT e.cobrable)::int gratis
+                               FROM whatsapp_envios e JOIN doctors d ON d.id = e.doctor_id
+                              WHERE d.last_name ILIKE '%bechelli%' AND e.created_at >= date_trunc('month', now())`)).rows[0];
+  console.log(`ALTA WA costo del mes: ${c.pagos} pagos (≈ US$${(c.pagos * 0.0299).toFixed(2)}) · ${c.gratis} gratis`);
   await db.end();
 })().catch((e) => { console.log('ALTA error', String(e.message).slice(0, 200)); process.exit(1); });

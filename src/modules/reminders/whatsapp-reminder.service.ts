@@ -212,9 +212,11 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
            JOIN organization_doctors od ON od.id = a.org_doctor_id JOIN doctors d ON d.id = od.doctor_id
           WHERE a.id = $1`, [appt.id]);
       try {
-        const wamid = await this.enviarPlantilla(numero, [t?.first_name || 'paciente', t?.doctor_name || '', t?.fecha ? `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][t.dow] || ''} ${t.fecha}`.trim() : '', t?.hora || ''], plantilla, cred);
+        const dia = t?.fecha ? `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][t.dow] || ''} ${t.fecha}`.trim() : '';
+        const r = await this.enviarAhorrando(cred, numero, [t?.first_name || 'paciente', t?.doctor_name || '', dia, t?.hora || ''], plantilla,
+          `Hola ${t?.first_name || ''}, tu turno con Dr/a. ${t?.doctor_name || ''} quedó agendado para el ${dia} a las ${t?.hora || ''} hs. Te lo vamos a recordar el día anterior por este medio. Si tenés alguna duda, respondé este mensaje.`);
         confirmacion = 'enviada';
-        await this.planes.registrarEnvio(medico?.doctor_id, 'confirmacion', '+' + numero, appt.id, wamid);
+        await this.planes.registrarEnvio(medico?.doctor_id, 'confirmacion', '+' + numero, appt.id, r.wamid, r.cobrable);
       } catch (e: any) {
         confirmacion = 'error';
         this.logger.warn(`Confirmación WhatsApp ${appt.id}: ${e.message}`);
@@ -304,11 +306,13 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         }
         try {
           const cred = await this.cuentas.credenciales(t.doctor_id);
-          const wamid = await this.enviarPlantilla(String(t.phone).replace(/\D/g, ''), [
-            t.first_name || 'paciente', t.doctor_name, String(t.start_time).substring(0, 5), t.lugar || 'el consultorio',
-          ], cred ? 'recordatorio_turno' : undefined, cred);
+          const hora = String(t.start_time).substring(0, 5), lugar = t.lugar || 'el consultorio';
+          const r = await this.enviarAhorrando(cred, String(t.phone).replace(/\D/g, ''), [t.first_name || 'paciente', t.doctor_name, hora, lugar],
+            cred ? 'recordatorio_turno' : undefined,
+            `Hola ${t.first_name || ''}, te recordamos tu turno de mañana con Dr/a. ${t.doctor_name} a las ${hora} hs en ${lugar}. Si no podés asistir o tenés alguna duda, respondé este mensaje.`);
+          const wamid = r.wamid;
           if (wamid) await this.db.query(`UPDATE appointments SET whatsapp_reminder_wamid = $2, whatsapp_reminder_status = 'sent' WHERE id = $1`, [id, wamid]);
-          await this.planes.registrarEnvio(t.doctor_id, 'recordatorio', t.phone, id, wamid);
+          await this.planes.registrarEnvio(t.doctor_id, 'recordatorio', t.phone, id, wamid, r.cobrable);
           enviados++;
         } catch (e: any) {
           errores++;
@@ -401,6 +405,37 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   /** Plantilla desde el WhatsApp del médico (o el central si está habilitado). boton = parte variable del link del botón. */
   async enviarPlantillaMedico(to: string, plantilla: string, vars: string[], cred: CredWa | null, boton?: string): Promise<string | null> {
     return this.enviarPlantilla(to, vars, plantilla, cred, boton);
+  }
+
+  /**
+   * Ahorro: si el paciente le escribió al médico en las últimas ~24 h (ventana de atención abierta), el aviso
+   * sale como mensaje libre, que Meta no cobra como plantilla (entra en las respuestas gratis del mes).
+   * Si no, va la plantilla (paga). Devuelve si el envío es cobrable, para medir el costo real.
+   */
+  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string): Promise<{ wamid: string | null; cobrable: boolean }> {
+    if (cred) {
+      const v = await this.db.queryOne<{ from_phone: string }>(
+        `SELECT from_phone FROM whatsapp_events
+          WHERE kind = 'message' AND phone_number_id = $1 AND created_at > now() - interval '23 hours 30 minutes'
+            AND right(regexp_replace(coalesce(from_phone, ''), '\D', '', 'g'), 8) = right($2, 8)
+          ORDER BY created_at DESC LIMIT 1`, [cred.phoneNumberId, numero]).catch(() => null);
+      if (v?.from_phone) {
+        try {
+          const r = await fetch(`https://graph.facebook.com/v21.0/${cred.phoneNumberId}/messages`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${cred.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messaging_product: 'whatsapp', to: v.from_phone, type: 'text', text: { body: texto.slice(0, 1000) } }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (r.ok) {
+            const j: any = await r.json().catch(() => ({}));
+            return { wamid: j?.messages?.[0]?.id || null, cobrable: false };
+          }
+          this.logger.warn(`Mensaje libre no enviado (${r.status}); se usa la plantilla`);
+        } catch (e: any) { this.logger.warn(`Mensaje libre: ${e.message}; se usa la plantilla`); }
+      }
+    }
+    return { wamid: await this.enviarPlantilla(numero, vars, plantilla, cred), cobrable: true };
   }
 
   private async enviarPlantilla(to: string, vars: string[], plantilla?: string, cred?: CredWa | null, boton?: string): Promise<string | null> {
