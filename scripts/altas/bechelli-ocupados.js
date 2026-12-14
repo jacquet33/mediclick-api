@@ -1,7 +1,7 @@
 // Marca como ocupados los turnos que la Dra. Bechelli ya dio por WhatsApp (martes 15/12: 9:00 y 11:20).
 // Usa un paciente "Turno ya reservado" para no inventar datos; ella lo reemplaza por el real desde el portal.
 const { Pool } = require('pg');
-const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['12:40', '13:20']];
+const FECHA = '2026-12-15', HORAS = [['09:00', '09:30'], ['12:40', '13:10']];
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   const d = (await db.query(`SELECT d.id, od.id od_id, od.organization_id org FROM doctors d JOIN organization_doctors od ON od.doctor_id = d.id AND od.is_owner
@@ -17,7 +17,10 @@ const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['12:40', '13:20']];
   for (const r of lib.rows) console.log(`ALTA ${r.h} liberado`);
   for (const [ini, fin] of HORAS) {
     const ya = (await db.query(`SELECT 1 FROM appointments WHERE org_doctor_id = $1 AND date = $2 AND start_time = $3::time AND status <> 'cancelled'`, [d.od_id, FECHA, ini])).rowCount;
-    if (ya) { console.log(`ALTA ${ini} ya estaba ocupado`); continue; }
+    if (ya) {
+      await db.query(`UPDATE appointments SET end_time = $4::time WHERE org_doctor_id = $1 AND date = $2 AND start_time = $3::time AND patient_id = $5 AND status <> 'cancelled'`, [d.od_id, FECHA, ini, fin, p.id]);
+      console.log(`ALTA ${ini}–${fin} ocupado`); continue;
+    }
     await db.query(`INSERT INTO appointments (organization_id, org_doctor_id, patient_id, date, start_time, end_time, status, reason, created_by_type)
                     VALUES ($1, $2, $3, $4, $5::time, $6::time, 'confirmed', 'Reservado por WhatsApp', 'doctor')`, [d.org, d.od_id, p.id, FECHA, ini, fin]);
     console.log(`ALTA ${ini}–${fin} marcado como ocupado`);

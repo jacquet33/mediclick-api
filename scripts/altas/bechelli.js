@@ -15,11 +15,11 @@ const { Pool } = require('pg');
     await c.query(`UPDATE doctors SET phone = '5493442311989', specialty = 'Medicina clínica', title_prefix = COALESCE(title_prefix, 'Dra.') WHERE id = $1`, [d.id]);
     await c.query(`UPDATE organizations SET name = 'Dra. Antonella Bechelli · Médica clínica', address = 'Ameghino 131 (Comed)',
                    city = 'Concepción del Uruguay', province = 'Entre Ríos', postal_code = '3260', phone = '5493442311989',
-                   default_slot_duration = 40 WHERE id = $1`, [d.org]);
+                   default_slot_duration = 30 WHERE id = $1`, [d.org]);
     // Agenda: martes de 8 a 14, turnos de 40 minutos (reemplaza la agenda por defecto)
     await c.query(`DELETE FROM doctor_schedules WHERE org_doctor_id = $1`, [d.od_id]);
     await c.query(`INSERT INTO doctor_schedules (org_doctor_id, day_of_week, start_time, end_time, slot_duration_minutes, max_patients_per_slot)
-                   VALUES ($1, 2, '08:00', '14:00', 40, 1)`, [d.od_id]);
+                   VALUES ($1, 2, '08:00', '14:00', 30, 1)`, [d.od_id]);
     // Página de reservas activa, con slug lindo si está libre
     let bs = (await c.query(`SELECT public_slug FROM booking_settings WHERE org_doctor_id = $1`, [d.od_id])).rows[0];
     if (!bs) {
@@ -33,7 +33,7 @@ const { Pool } = require('pg');
   const slug = (await db.query(`SELECT public_slug FROM booking_settings WHERE org_doctor_id = $1`, [d.od_id])).rows[0].public_slug;
   const lic = (await db.query(`SELECT license_status FROM doctors WHERE id = $1`, [d.id])).rows[0].license_status;
   const turnos = (await db.query(`SELECT count(*)::int n FROM appointments WHERE org_doctor_id = $1 AND date >= CURRENT_DATE AND status NOT IN ('cancelled')`, [d.od_id])).rows[0].n;
-  console.log(`ALTA OK agenda martes 8-14 (40 min) · Ameghino 131 Comed · página https://tusrecetasmed.com/${slug} · matrícula ${lic} · turnos futuros ${turnos}`);
+  console.log(`ALTA OK agenda martes 8-14 (30 min) · Ameghino 131 Comed · página https://tusrecetasmed.com/${slug} · matrícula ${lic} · turnos futuros ${turnos}`);
   // Prueba del link público: horarios del próximo martes
   const hoy = new Date(Date.now() - 3 * 3600e3); const dd = (2 - hoy.getUTCDay() + 7) % 7 || 7;
   const martes = new Date(hoy.getTime() + dd * 864e5).toISOString().slice(0, 10);
