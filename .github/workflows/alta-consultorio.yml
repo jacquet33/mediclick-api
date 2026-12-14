@@ -1,0 +1,24 @@
+name: Alta de consultorio (piloto)
+# Corre un script de scripts/altas/ dentro de la API de producción (sin datos personales en el log).
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Script de scripts/altas
+        type: choice
+        options: [bechelli.js]
+jobs:
+  alta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Correr en producción
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          install -m 600 /dev/null k && printf '%s\n' "$KEY" > k
+          ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=20 "$USER@$HOST" 'docker exec -i -w /app mediclick-api node -' < "scripts/altas/$SCRIPT" | grep -E "^ALTA" | while IFS= read -r l; do echo "::notice::$l"; done
+          rm -f k

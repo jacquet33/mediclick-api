@@ -6,6 +6,8 @@ on:
     # Las pruebas de carga y otros workflows manuales no redespliegan
     paths-ignore:
       - 'scripts/carga/**'
+      - 'scripts/altas/**'
+      - '.github/workflows/alta-consultorio.yml'
       - '.github/workflows/carga.yml'
       - '.github/workflows/diagnostico.yml'
       - '.github/workflows/mantenimiento.yml'
