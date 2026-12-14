@@ -5,7 +5,10 @@ const { Pool } = require('pg');
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   const d = (await db.query(`SELECT id FROM doctors WHERE last_name = 'Apple' AND first_name = 'Revisión' ORDER BY created_at DESC LIMIT 1`)).rows[0];
-  const a = (await db.query(`SELECT email FROM doctors WHERE is_platform_admin AND is_active AND email ILIKE '%@gmail.com' ORDER BY created_at LIMIT 1`)).rows[0];
+  // Gmail del dueño: la cuenta de la página demo alejandro-jacquet-1 (o un administrador con Gmail)
+  const a = (await db.query(`SELECT d.email FROM doctors d JOIN organization_doctors od ON od.doctor_id = d.id JOIN booking_settings bs ON bs.org_doctor_id = od.id
+                               WHERE bs.public_slug = 'alejandro-jacquet-1' AND d.email ILIKE '%@gmail.com'
+                             UNION ALL SELECT email FROM doctors WHERE is_platform_admin AND email ILIKE '%@gmail.com' LIMIT 1`)).rows[0];
   if (!d || !a) { console.log(`ALTA falta ${!d ? 'la cuenta de revisión' : 'un administrador con Gmail'}`); return db.end(); }
   const [u, dom] = a.email.toLowerCase().split('@');
   const alias = `${u.split('+')[0]}+apple@${dom}`;
