@@ -1,7 +1,7 @@
 // Marca como ocupados los turnos que la Dra. Bechelli ya dio por WhatsApp (martes 15/12: 9:00 y 11:20).
 // Usa un paciente "Turno ya reservado" para no inventar datos; ella lo reemplaza por el real desde el portal.
 const { Pool } = require('pg');
-const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['11:20', '12:00'], ['12:40', '13:20']];
+const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['12:40', '13:20']];
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   const d = (await db.query(`SELECT d.id, od.id od_id, od.organization_id org FROM doctors d JOIN organization_doctors od ON od.doctor_id = d.id AND od.is_owner
@@ -9,6 +9,12 @@ const FECHA = '2026-12-15', HORAS = [['09:00', '09:40'], ['11:20', '12:00'], ['1
   if (!d) { console.log('ALTA no hay cuenta'); return db.end(); }
   let p = (await db.query(`SELECT id FROM patients WHERE organization_id = $1 AND first_name = 'Turno ya' AND last_name = 'reservado' LIMIT 1`, [d.org])).rows[0];
   if (!p) p = (await db.query(`INSERT INTO patients (organization_id, first_name, last_name) VALUES ($1, 'Turno ya', 'reservado') RETURNING id`, [d.org])).rows[0];
+  // Los "Turno ya reservado" de ese día que ya no están en la lista se liberan
+  const lib = await db.query(`UPDATE appointments SET status = 'cancelled', cancelled_at = NOW(), cancelled_reason = 'Liberado: ya no está ocupado'
+                               WHERE org_doctor_id = $1 AND date = $2 AND patient_id = $3 AND status <> 'cancelled'
+                                 AND to_char(start_time, 'HH24:MI') <> ALL($4) RETURNING to_char(start_time, 'HH24:MI') h`,
+                              [d.od_id, FECHA, p.id, HORAS.map((x) => x[0])]);
+  for (const r of lib.rows) console.log(`ALTA ${r.h} liberado`);
   for (const [ini, fin] of HORAS) {
     const ya = (await db.query(`SELECT 1 FROM appointments WHERE org_doctor_id = $1 AND date = $2 AND start_time = $3::time AND status <> 'cancelled'`, [d.od_id, FECHA, ini])).rowCount;
     if (ya) { console.log(`ALTA ${ini} ya estaba ocupado`); continue; }
