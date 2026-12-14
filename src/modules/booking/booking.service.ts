@@ -283,6 +283,9 @@ export class BookingService {
       [slug],
     );
     if (!profile) throw new NotFoundException('Página de reservas no encontrada');
+    const extra = await this.db.queryOne<{ campos_obligatorios: string[] }>(
+      `SELECT campos_obligatorios FROM booking_settings WHERE public_slug = $1`, [slug]).catch(() => null);
+    profile.campos_obligatorios = extra?.campos_obligatorios || [];
     return profile;
   }
 
@@ -336,6 +339,20 @@ export class BookingService {
   /** Crear solicitud de reserva */
   async createBooking(slug: string, dto: CreateBookingDto) {
     const profile = await this.getPublicProfile(slug);
+
+    // Campos que este médico pide como obligatorios (la página los marca; acá se controla igual)
+    const req: string[] = profile.campos_obligatorios || [];
+    const falta = (v: any) => !String(v ?? '').trim();
+    if (req.includes('dni') && (falta(dto.dni) || !/^\d{7,9}$/.test(String(dto.dni).replace(/\D/g, '')))) throw new BadRequestException('Ingresá un DNI válido (7 u 8 números)');
+    if (req.includes('dob')) {
+      const f = new Date(String(dto.dateOfBirth || '') + 'T12:00:00');
+      if (falta(dto.dateOfBirth) || isNaN(f.getTime()) || f > new Date() || f.getFullYear() < 1900) throw new BadRequestException('Ingresá tu fecha de nacimiento');
+    }
+    if (req.includes('reason') && falta(dto.reason)) throw new BadRequestException('Contanos el motivo de la consulta');
+    if (req.includes('email') && falta(dto.email)) throw new BadRequestException('Ingresá tu email');
+    if (req.includes('insurance_number') && !falta(dto.insuranceProvider) && falta(dto.insuranceNumber)) {
+      throw new BadRequestException('Ingresá el número de credencial de tu obra social');
+    }
 
     // Validaciones
     if (!profile.allow_new_patients) {

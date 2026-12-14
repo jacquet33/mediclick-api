@@ -28,6 +28,8 @@ const { Pool } = require('pg');
       const libre = (await c.query(`SELECT 1 FROM booking_settings WHERE public_slug = 'antonella-bechelli' AND org_doctor_id <> $1`, [d.od_id])).rowCount === 0;
       await c.query(`UPDATE booking_settings SET is_enabled = true ${libre ? ", public_slug = 'antonella-bechelli'" : ''} WHERE org_doctor_id = $1`, [d.od_id]);
     }
+    // Datos obligatorios en su página de reservas
+    await c.query(`UPDATE booking_settings SET campos_obligatorios = ARRAY['dni','dob','reason','insurance_number'] WHERE org_doctor_id = $1`, [d.od_id]);
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
   const slug = (await db.query(`SELECT public_slug FROM booking_settings WHERE org_doctor_id = $1`, [d.od_id])).rows[0].public_slug;

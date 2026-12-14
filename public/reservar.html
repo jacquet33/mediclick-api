@@ -80,6 +80,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--lavanda);box-shadow:0 0 0 3px rgba(31,81,48,.18)}
 .field input::placeholder{color:var(--text-muted)}
 .field .hint{font-size:11px;color:var(--text-muted);margin-top:4px}
+/* Validación en vivo: ✓ verde cuando el dato está bien, borde rojo si quedó mal al salir del campo */
+.field{position:relative}
+.field.ok input,.field.ok textarea,.field.ok select{border-color:#2E9E5B;background-color:#F4FBF6}
+.field.ok>label::after{content:" ✓";color:#2E9E5B;font-weight:800;letter-spacing:0}
+.field.bad input,.field.bad textarea{border-color:#D64545}
+.field.bad>.hint.err{color:#D64545}
+.req{color:#D64545}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .field textarea{resize:none;height:60px}
 
@@ -744,6 +751,7 @@ function showError(){
 }
 
 function renderProfile(){
+  try{aplicarObligatorios()}catch(e){console.warn(e)}
   document.getElementById('docName').textContent = 'Dr/a. ' + profile.doctor_name;
   document.getElementById('docSpec').textContent = profile.specialty || 'Medicina General';
   if(profile.medical_license)
@@ -1098,6 +1106,66 @@ function toggleOptional(){
 }
 
 // ─── Submit ──────────────────────────────────────────────
+
+// ─── Campos obligatorios del médico + validación en vivo ───
+const REQ=()=>new Set((profile&&profile.campos_obligatorios)||[]);
+const soloNum=v=>String(v||'').replace(/\D/g,'');
+const VALIDA={
+  firstName:v=>v.trim().length>=1,
+  lastName:v=>v.trim().length>=1,
+  phone:v=>!!telCompleto(v,document.getElementById('phoneCC').value),
+  insurance:v=>v.trim().length>=1,
+  insNumber:v=>v.trim().length>=1,
+  dni:v=>/^\d{7,9}$/.test(soloNum(v)),
+  dob:v=>{if(!v)return false;const f=new Date(v+'T12:00:00');return !isNaN(f)&&f<=new Date()&&f.getFullYear()>=1900},
+  reason:v=>v.trim().length>=1,
+  email:v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()),
+};
+const MSG={dni:'Ingresá tu DNI (7 u 8 números)',dob:'Ingresá tu fecha de nacimiento',reason:'Contanos brevemente el motivo',insNumber:'Ingresá el número de credencial',email:'Ingresá un email válido'};
+function marcarCampo(id,mostrarError){
+  const el=document.getElementById(id);if(!el||!VALIDA[id])return true;
+  const f=el.closest('.field');if(!f)return true;
+  const v=el.value||'';const ok=VALIDA[id](v);
+  const obligatorio=['firstName','lastName','phone'].includes(id)||(id==='insurance'&&cobertura==='cobertura')||REQ().has({insNumber:'insurance_number'}[id]||id);
+  f.classList.toggle('ok',ok);
+  const mal=!ok&&(mostrarError||f.dataset.tocado)&&(obligatorio||v.trim());
+  f.classList.toggle('bad',!!mal);
+  let e=f.querySelector('.hint.err');
+  if(mal&&MSG[id]){if(!e){e=document.createElement('div');e.className='hint err';f.appendChild(e)}e.textContent=MSG[id]}else if(e)e.remove();
+  return ok||(!obligatorio&&!v.trim());
+}
+function aplicarObligatorios(){
+  const r=REQ();
+  const lab=(id,txt)=>{const el=document.getElementById(id);const l=el&&el.closest('.field')?.querySelector('label');if(l)l.innerHTML=txt+' <span class="req">*</span>'};
+  if(r.has('dni'))lab('dni','DNI');
+  if(r.has('dob'))lab('dob','Fecha de nacimiento');
+  if(r.has('reason'))lab('reason','Motivo de consulta');
+  if(r.has('email'))lab('email','Email');
+  if(r.has('insurance_number')){lab('insNumber','N° de credencial / socio');const h=document.getElementById('insNumber').closest('.field').querySelector('.hint:not(.err)');if(h)h.textContent='Figura en tu credencial de la obra social.'}
+  // Si pide datos que estaban en "opcionales", se muestran abiertos
+  if(['dni','dob','reason','email'].some(k=>r.has(k))){
+    document.getElementById('optionalFields').classList.remove('hidden');
+    const b=document.getElementById('toggleOptBtn');if(b)b.classList.add('hidden');
+  }
+  Object.keys(VALIDA).forEach(id=>{
+    const el=document.getElementById(id);if(!el||el.dataset.val)return;el.dataset.val='1';
+    const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';
+    el.addEventListener(ev,()=>marcarCampo(id,false));
+    el.addEventListener('blur',()=>{const f=el.closest('.field');if(f)f.dataset.tocado='1';marcarCampo(id,true)});
+  });
+}
+function faltanObligatorios(){
+  const r=REQ();const ids=[];
+  if(r.has('dni'))ids.push('dni');
+  if(r.has('dob'))ids.push('dob');
+  if(cobertura==='cobertura'&&r.has('insurance_number'))ids.push('insNumber');
+  if(r.has('reason'))ids.push('reason');
+  if(r.has('email'))ids.push('email');
+  for(const id of ids){if(!marcarCampo(id,true)){const el=document.getElementById(id);showToast(MSG[id]||'Completá los datos obligatorios');el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>el.focus(),250);return true}}
+  const em=document.getElementById('email');if(em&&em.value.trim()&&!VALIDA.email(em.value)){marcarCampo('email',true);showToast('Revisá el email');em.focus();return true}
+  return false;
+}
+
 async function submitBooking(){
   const firstName=document.getElementById('firstName').value.trim();
   const lastName=document.getElementById('lastName').value.trim();
@@ -1114,6 +1182,7 @@ async function submitBooking(){
     document.getElementById('insurance').focus();
     return;
   }
+  if(faltanObligatorios())return;
 
   const btn=document.getElementById('btnSubmit');
   btn.disabled=true;btn.innerHTML='<div class="spinner" style="width:20px;height:20px;margin:0;border-width:2px"></div> Enviando...';
