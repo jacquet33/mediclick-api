@@ -127,7 +127,14 @@ export class WhatsappRespuestasService {
     if (autoOff) return;
 
     const cuando = turno ? `${DIAS[turno.dow]} ${turno.ddmm} a las ${turno.hora} hs` : '';
-    const link = turno?.public_slug ? `${this.base}/${turno.public_slug}` : this.base;
+    // Sin turno del paciente: el link de reservas del médico dueño del número (no la página general)
+    let slugMedico: string | null = turno?.public_slug || null;
+    if (!slugMedico && doctorId) {
+      slugMedico = (await this.db.queryOne<{ public_slug: string }>(
+        `SELECT bs.public_slug FROM booking_settings bs JOIN organization_doctors od ON od.id = bs.org_doctor_id
+          WHERE od.doctor_id = $1 AND bs.is_enabled AND bs.public_slug IS NOT NULL ORDER BY od.is_owner DESC LIMIT 1`, [doctorId]).catch(() => null))?.public_slug || null;
+    }
+    const link = slugMedico ? `${this.base}/${slugMedico}` : this.base;
     const accion = intencion(texto);
 
     if (turno && accion === 'confirmar') {
