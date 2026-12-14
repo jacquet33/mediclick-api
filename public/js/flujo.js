@@ -31,6 +31,8 @@
       p: med ? 'Buscás el medicamento en el listado oficial, firmás y el paciente la recibe al instante. La farmacia la valida escaneando el QR.'
              : 'Tu médico la emite y te llega al celular con un código QR. En la farmacia la escanean y la validan al momento.' }
   ];
+  var sinRx = root.hasAttribute('data-sin-receta');
+  if (sinRx) TABS = TABS.filter(function (t) { return t.k !== 'rx'; });
 
   root.innerHTML =
     '<div class="fx">' +
@@ -331,7 +333,7 @@
     await sleep(3200);
   }
 
-  var SCENES = [escenaTurnos, escenaWa, escenaRx];
+  var SCENES = sinRx ? [escenaTurnos, escenaWa] : [escenaTurnos, escenaWa, escenaRx];
 
   function setTab(i) {
     tabs.forEach(function (t, j) {

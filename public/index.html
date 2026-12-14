@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TusRecetasMed — Turnos médicos online y recetas digitales</title>
-<meta name="description" content="Encontrá tu médico y reservá turno online en segundos. Buscá por especialidad u obra social. Recibí tu receta digital en el celular.">
+<title>TusRecetasMed — Turnos médicos online con recordatorio por WhatsApp</title>
+<meta name="description" content="Encontrá tu médico y reservá turno online en segundos. Buscá por especialidad u obra social. Recibí la confirmación y el recordatorio por WhatsApp.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="TusRecetasMed — Turnos médicos online">
 <meta property="og:description" content="Encontrá tu médico y reservá turno online. Sin llamar, sin esperar.">
@@ -54,8 +54,8 @@
 
 /* Banda de médicos */
 .docband{display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center;padding:56px}
-.docband .ics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.docband .ics div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px;text-align:center;font-size:12.5px;color:rgba(237,244,234,.8)}
+.docband .ics{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.docband .ics a{display:block;transition:background .2s}.docband .ics a:hover{background:rgba(255,255,255,.12)}.docband .ics a{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px;text-align:center;font-size:12.5px;color:rgba(237,244,234,.8)}
 .docband .ics svg{margin:0 auto 8px}
 @media(max-width:800px){.docband{grid-template-columns:1fr;padding:34px 24px}}
 </style>
@@ -80,7 +80,7 @@
     <div>
       <span class="eyebrow"><span class="dot"></span>Turnos online · 24/7</span>
       <h1 class="display">Tu turno médico, <em>en segundos</em>. Sin llamar.</h1>
-      <p class="lead">Buscá por especialidad u obra social, elegí día y horario, y listo. Te recordamos el turno por WhatsApp y tu receta te llega al celular.</p>
+      <p class="lead">Buscá por especialidad u obra social, elegí día y horario, y listo. Te confirmamos y te recordamos el turno por WhatsApp, automáticamente.</p>
       <div class="search" role="search">
         <label class="fld"><svg><use href="#i-search"/></svg><input id="searchQ" type="text" placeholder="Especialidad, médico o clínica" oninput="debounceSearch()" aria-label="Buscar"></label>
         <label class="fld os"><svg><use href="#i-card"/></svg>
@@ -122,10 +122,10 @@
   <div class="wrap">
     <div class="sec-head" data-reveal>
       <span class="kicker">Cómo funciona</span>
-      <h2 class="title">Del turno a la receta, <em>sin vueltas</em></h2>
+      <h2 class="title">Del turno al recordatorio, <em>sin vueltas</em></h2>
       <p class="sub">Mirá cómo funciona, o tocá la pantalla y probalo vos.</p>
     </div>
-    <div data-flujo="paciente" data-reveal></div>
+    <div data-flujo="paciente" data-sin-receta data-reveal></div>
     </div>
 </section>
 
@@ -134,7 +134,7 @@
     <div class="bento">
       <div class="trm-card w2" data-reveal><svg class="ic lg"><use href="#i-clock"/></svg><h3>Reservá a cualquier hora</h3><p>Sin llamar ni esperar que atiendan. Los turnos están disponibles las 24 horas.</p></div>
       <div class="trm-card w2" data-reveal><svg class="ic lg"><use href="#i-bell"/></svg><h3>Avisame si se libera</h3><p>¿No hay lugar el día que querés? Anotate y te avisamos apenas se libere un turno.</p></div>
-      <div class="trm-card w2" data-reveal><svg class="ic lg"><use href="#i-rx"/></svg><h3>Tu receta en el celular</h3><p>Con QR para la farmacia. La compartís por WhatsApp o la ves desde tu cuenta.</p></div>
+      <div class="trm-card w2" data-reveal><svg class="ic lg"><use href="#i-chat"/></svg><h3>Recordatorio por WhatsApp</h3><p>Te confirmamos el turno al reservar y te lo recordamos un día antes. Si no podés ir, respondés y lo cancelás.</p></div>
       <div class="trm-card w3" data-reveal><svg class="ic lg"><use href="#i-card"/></svg><h3>Con tu obra social o particular</h3><p>Filtrá médicos que atienden tu cobertura y cargá tu credencial al reservar.</p></div>
       <div class="trm-card w3" data-reveal><svg class="ic lg"><use href="#i-shield"/></svg><h3>Tus datos, protegidos</h3><p>Conexión cifrada y acceso solo para tu médico. Cumplimos la Ley 25.326 de datos personales.</p></div>
     </div>
@@ -145,17 +145,15 @@
   <div class="docband">
     <div data-reveal>
       <span class="kicker" style="color:#A8D1AC">¿Sos médico o médica?</span>
-      <h2 class="title" style="color:#fff">Recetas, turnos e historia clínica <em>en un solo lugar</em>.</h2>
-      <p>Tu página de turnos propia, recetas electrónicas ilimitadas y recordatorios por WhatsApp. Sin tarjeta.</p>
+      <h2 class="title" style="color:#fff">Tus turnos online y <em>WhatsApp automático</em>.</h2>
+      <p>Tu página de turnos propia y confirmaciones y recordatorios automáticos desde tu propio WhatsApp. Sin tarjeta.</p>
       <div class="ctas" style="margin-top:22px"><a href="/medicos#alta" class="btn btn-pri">Probar 7 días gratis →</a><a href="/para-medicos.html" class="btn btn-sec" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.25)">Conocer más</a></div>
     </div>
     <div class="ics" data-reveal>
-      <div><svg class="ic"><use href="#i-rx"/></svg>Recetas con QR</div>
-      <div><svg class="ic"><use href="#i-cal"/></svg>Agenda online</div>
-      <div><svg class="ic"><use href="#i-doc"/></svg>Historia clínica</div>
-      <div><svg class="ic"><use href="#i-chat"/></svg>WhatsApp</div>
-      <div><svg class="ic"><use href="#i-spark"/></svg>Asistente</div>
-      <div><svg class="ic"><use href="#i-phone"/></svg>App móvil</div>
+      <a href="/para-medicos.html" style="color:inherit;text-decoration:none"><svg class="ic"><use href="#i-cal"/></svg>Agenda y página de turnos</a>
+      <a href="/para-medicos.html" style="color:inherit;text-decoration:none"><svg class="ic"><use href="#i-chat"/></svg>WhatsApp automático</a>
+      <a href="/medicos#alta" style="color:inherit;text-decoration:none"><svg class="ic"><use href="#i-bell"/></svg>Lista de espera</a>
+      <a href="/medicos#alta" style="color:inherit;text-decoration:none"><svg class="ic"><use href="#i-spark"/></svg>Probar 7 días gratis</a>
     </div>
   </div>
 </section>
@@ -166,8 +164,7 @@
     <div class="faq" data-reveal>
       <details><summary>¿Tiene costo reservar un turno?</summary><p>No. Reservar por TusRecetasMed es gratis. El valor de la consulta lo define cada profesional.</p></details>
       <details><summary>¿Cómo cancelo o cambio mi turno?</summary><p>Desde el link de confirmación que recibís al reservar, o desde "Mis turnos" si creaste tu cuenta.</p></details>
-      <details><summary>¿Dónde veo mis recetas?</summary><p>Tu médico te la envía por WhatsApp o email. También la ves en "Mis turnos" → Recetas, con el QR para la farmacia.</p></details>
-      <details><summary>¿Necesito crear una cuenta?</summary><p>No hace falta para reservar. Con una cuenta ves todos tus turnos, recetas y estudios en un solo lugar.</p></details>
+      <details><summary>¿Necesito crear una cuenta?</summary><p>No hace falta para reservar. Con una cuenta ves todos tus turnos en un solo lugar.</p></details>
     </div>
   </div>
 </section>
@@ -183,7 +180,7 @@
 </footer>
 
 <script src="/js/trm-ui.js"></script>
-<script src="/js/flujo.js?v=1" defer></script>
+<script src="/js/flujo.js?v=2" defer></script>
 <script>
 const API=window.location.origin;
 let searchTimer;
