@@ -322,12 +322,14 @@ export class BookingService {
     return slots
       .filter(s => {
         const slotDateTime = new Date(`${date}T${s.startTime}:00-03:00`); // hora de Argentina
-        return slotDateTime >= minTime && !heldTimes.has(s.startTime);
+        return slotDateTime >= minTime;
       })
+      // Los ocupados (o retenidos por otra reserva en curso) se devuelven igual, como no disponibles:
+      // la página los muestra en gris para que se vea la agenda real
       .map(s => ({
         startTime: s.startTime,
         endTime: s.endTime,
-        isAvailable: s.isAvailable,
+        isAvailable: s.isAvailable && !heldTimes.has(s.startTime),
       }));
   }
 

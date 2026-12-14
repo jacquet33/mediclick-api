@@ -193,6 +193,9 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 @keyframes pulseBtn{0%{box-shadow:0 0 0 0 rgba(31,81,48,.45)}100%{box-shadow:0 0 0 14px rgba(31,81,48,0)}}
 @keyframes cardGlow{0%{box-shadow:0 0 0 0 rgba(31,81,48,.28)}100%{box-shadow:0 0 0 10px rgba(31,81,48,0)}}
 .slots .slot{animation:slotIn .32s ease both}
+.slot.slot-taken{background:#EEF0EE;border-color:#E2E5E2;color:#9AA39C;text-decoration:line-through;cursor:not-allowed;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.slot.slot-taken small{font-size:10px;font-weight:500;text-decoration:none;margin-top:2px}
+.slot.slot-taken:hover{background:#EEF0EE;border-color:#E2E5E2}
 .slot-group{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-soft);margin:14px 0 8px}
 .slot-group:first-child{margin-top:0}
 #slotsCard.glow{animation:cardGlow .9s ease-out}
@@ -921,7 +924,8 @@ async function selectDate(iso){
     const r=await fetch(`${API}/api/v1/public/booking/${slug}/slots?date=${iso}`);
     const slots=await r.json();
     const available=slots.filter(s=>s.isAvailable);
-    if(!available.length){
+    const todos=slots; // libres y ocupados: los ocupados se ven en gris
+    if(!available.length&&!todos.length){
       content.innerHTML=`
         <p class="muted center" style="padding:12px 0">No hay horarios disponibles este día</p>
         <div class="waitlist-banner">
@@ -933,11 +937,15 @@ async function selectDate(iso){
       return;
     }
     if(selectedDate!==iso)return; // tocó otro día mientras cargaba
-    const boton=(s,i)=>`<button class="slot" style="animation-delay:${Math.min(i,18)*28}ms" onclick="selectSlot('${s.startTime}','${s.endTime}',this)">${s.startTime.substring(0,5)}</button>`;
-    const manana=available.filter(s=>parseInt(s.startTime,10)<13), tarde=available.filter(s=>parseInt(s.startTime,10)>=13);
-    content.innerHTML=(manana.length&&tarde.length)
+    const boton=(s,i)=>s.isAvailable
+      ? `<button class="slot" style="animation-delay:${Math.min(i,18)*28}ms" onclick="selectSlot('${s.startTime}','${s.endTime}',this)">${s.startTime.substring(0,5)}</button>`
+      : `<button class="slot slot-taken" style="animation-delay:${Math.min(i,18)*28}ms" disabled aria-label="${s.startTime.substring(0,5)} ocupado">${s.startTime.substring(0,5)}<small>Ocupado</small></button>`;
+    const manana=todos.filter(s=>parseInt(s.startTime,10)<13), tarde=todos.filter(s=>parseInt(s.startTime,10)>=13);
+    const sinLibres=!available.length?`<p class="muted center" style="padding:4px 0 10px">Todos los turnos de este día están ocupados</p>`:'';
+    content.innerHTML=sinLibres+((manana.length&&tarde.length)
       ? `<div class="slot-group">☀️ Mañana</div><div class="slots">${manana.map(boton).join('')}</div><div class="slot-group">🌇 Tarde</div><div class="slots">${tarde.map((x,i)=>boton(x,i+manana.length)).join('')}</div>`
-      : '<div class="slots">'+available.map(boton).join('')+'</div>';
+      : '<div class="slots">'+todos.map(boton).join('')+'</div>')
+      +(!available.length?`<div class="waitlist-banner"><div class="ico">🔔</div><p>¿Querés que te avisemos si se libera un turno?</p><button class="btn-waitlist" onclick="openWaitlist()">Avisame cuando haya turno</button></div>`:'');
     requestAnimationFrame(()=>document.getElementById('slotsCard').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));
   }catch(e){content.innerHTML='<p class="muted center">Error al cargar horarios</p>'}
 }
