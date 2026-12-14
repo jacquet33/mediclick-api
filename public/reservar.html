@@ -349,6 +349,13 @@ body{padding-bottom:96px}
     </div>
   </div>
 
+  <!-- Recordatorio por WhatsApp un día antes (se agenda solo al confirmar el turno) -->
+  <label class="card" id="waOptCard" style="display:flex;gap:12px;align-items:flex-start;cursor:pointer;border:1.5px solid #BFE3CB;background:#F4FBF6">
+    <input type="checkbox" id="waOptIn" style="width:22px;height:22px;flex-shrink:0;margin-top:2px;accent-color:#25D366">
+    <span style="font-size:14px;line-height:1.45"><strong>📲 Recordame el turno por WhatsApp un día antes</strong>
+      <small style="display:block;color:var(--text-soft,#4D5E51);margin-top:2px">Así, si no podés ir, lo reprogramás o cancelás con un mensaje. Te llega al celular que pusiste arriba.</small></span>
+  </label>
+
   <!-- Campos opcionales colapsados -->
   <button class="btn-back mb-12" onclick="toggleOptional()" id="toggleOptBtn">+ Agregar más datos (opcional)</button>
   <div id="optionalFields" class="hidden">
@@ -1340,6 +1347,8 @@ function showConfirmation(data){
   if(profile.cancellation_policy_text) policy+=`<p>${profile.cancellation_policy_text}</p>`;
   else if(profile.min_hours_before_cancel) policy+=`<p>Podés cancelar sin cargo hasta ${profile.min_hours_before_cancel} horas antes del turno.</p>`;
   if(policy){document.getElementById('policyText').innerHTML=policy;document.getElementById('policyCard').classList.remove('hidden')}
+  // Tildó "Recordame por WhatsApp": se agenda solo (el botón sigue ahí para corregir el número)
+  try{if(document.getElementById('waOptIn')?.checked&&document.getElementById('waRemBtn'))setTimeout(()=>pedirRecordatorioWa(),300)}catch(e){}
 }
 
 // ─── Waitlist ────────────────────────────────────────────
