@@ -42,6 +42,7 @@ import { TiendaService } from './modules/tienda/tienda.service';
 import { CoberturaService } from './modules/cobertura/cobertura.service';
 import { MedicamentosService } from './modules/medicamentos/medicamentos.service';
 import { PlanesService } from './modules/subscriptions/planes.service';
+import { CotizacionService } from './modules/subscriptions/cotizacion.service';
 import { WhatsappRespuestasService } from './modules/whatsapp/whatsapp-respuestas.service';
 import { AuthService } from './modules/auth/auth.service';
 import { OAuthController } from './modules/auth/oauth.controller';
@@ -313,6 +314,7 @@ class HealthController {
     DashboardService,
     MercadoPagoService,
     PlanesService,
+    CotizacionService,
     MedicamentosService,
     CoberturaService,
     PedidosService,
