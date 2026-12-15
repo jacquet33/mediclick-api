@@ -34,6 +34,11 @@
 .results-head h2{font-family:var(--serif);font-size:28px;font-weight:600;letter-spacing:-.5px}
 .results-head span{font-size:14px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+.carru{position:relative}.carru .track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:4px 2px 14px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.carru .track>.doc{flex:0 0 min(320px,86%);scroll-snap-align:start}
+.carru .nav{position:absolute;top:42%;width:40px;height:40px;border-radius:50%;border:1px solid var(--line,#ddd);background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.12);font-size:20px;cursor:pointer;display:grid;place-items:center;z-index:2}
+.carru .nav.l{left:-8px}.carru .nav.r{right:-8px}@media(max-width:640px){.carru .nav{display:none}}
+.doc .av img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .doc{cursor:pointer}
 .doc .top{display:flex;gap:14px;align-items:center}
 .doc .av{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,var(--sage),var(--sage2));color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;flex-shrink:0;box-shadow:0 8px 18px -10px rgba(60,118,61,.8)}
@@ -80,17 +85,12 @@
     <div>
       <span class="eyebrow"><span class="dot"></span>Turnos online · 24/7</span>
       <h1 class="display">Tu turno médico, <em>en segundos</em>. Sin llamar.</h1>
-      <p class="lead">Buscá por especialidad u obra social, elegí día y horario, y listo. Te confirmamos y te recordamos el turno por WhatsApp, automáticamente.</p>
+      <p class="lead">Buscá por especialidad o ciudad, elegí día y horario, y listo. Te confirmamos y te recordamos el turno por WhatsApp, automáticamente.</p>
       <div class="search" role="search">
-        <label class="fld"><svg><use href="#i-search"/></svg><input id="searchQ" type="text" placeholder="Especialidad, médico o clínica" oninput="debounceSearch()" aria-label="Buscar"></label>
+        <label class="fld"><svg><use href="#i-search"/></svg><input id="searchQ" type="text" placeholder="Especialidad, médico o ciudad (ej: clínica)" oninput="debounceSearch()" aria-label="Buscar"></label>
         <label class="fld os"><svg><use href="#i-card"/></svg>
-          <select id="searchIns" onchange="doSearch()" aria-label="Obra social">
-            <option value="">Obra social</option>
-            <option>IOSPER</option><option>OSDE</option><option>Swiss Medical</option>
-            <option>Galeno</option><option>Medicus</option><option>PAMI</option>
-            <option>Sancor Salud</option><option>Federada Salud</option><option>IOMA</option>
-            <option>Accord Salud</option><option>Medifé</option><option>Omint</option>
-            <option>Hospital Italiano</option><option>Particular</option>
+          <select id="searchCity" onchange="doSearch()" aria-label="Ciudad o zona">
+            <option value="">Todas las ciudades</option>
           </select></label>
         <button class="btn btn-pri" onclick="doSearch();document.getElementById('results').scrollIntoView({behavior:'smooth'})">Buscar</button>
       </div>
@@ -198,12 +198,12 @@ function debounceSearch(){clearTimeout(searchTimer);searchTimer=setTimeout(doSea
 
 async function doSearch(){
   const q=document.getElementById('searchQ').value.trim();
-  const ins=document.getElementById('searchIns').value;
   const res=document.getElementById('resultsInner');
   res.innerHTML='<div class="grid"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
   const params=new URLSearchParams();
   if(q) params.set('q',q);
-  if(ins) params.set('insurance',ins);
+  const city=document.getElementById('searchCity').value;
+  if(city) params.set('city',city);
   try{
     const data=await(await fetch(`${API}/api/v1/public/directory/doctors?${params}`)).json();
     renderResults(data.doctors||[],data.total||0);
@@ -220,10 +220,10 @@ function renderResults(doctors,total){
   }
   res.innerHTML=`
     <div class="results-head"><h2>Profesionales disponibles</h2><span>${total} encontrados</span></div>
-    <div class="grid">${doctors.map(d=>`
+    <div class="carru"><button type="button" class="nav l" aria-label="Anteriores" onclick="this.parentNode.querySelector('.track').scrollBy({left:-340})">‹</button><button type="button" class="nav r" aria-label="Siguientes" onclick="this.parentNode.querySelector('.track').scrollBy({left:340})">›</button><div class="track">${doctors.map(d=>`
       <a class="trm-card doc" data-reveal href="/reservar/${encodeURIComponent(d.public_slug)}">
         <div class="top">
-          <div class="av">${esc((d.name||'').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
+          <div class="av">${d.avatar_url?`<img src="${esc(d.avatar_url)}" alt="" loading="lazy">`:esc((d.name||'').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
           <div><div class="nm">Dr/a. ${esc(d.name)}</div><div class="sp">${esc(d.specialty||'Medicina general')}</div>${d.medical_license?`<div class="li">MP ${esc(d.medical_license)}</div>`:''}</div>
         </div>
         <div class="meta">
@@ -231,11 +231,19 @@ function renderResults(doctors,total){
           ${d.address?`<div><svg><use href="#i-card"/></svg>${esc(d.address)}${d.city?', '+esc(d.city):''}</div>`:''}
         </div>
         <div class="go">${d.consultation_fee?`<span class="fee">$${Number(d.consultation_fee).toLocaleString('es-AR')}</span>`:'<span></span>'}<span class="btn btn-pri">Reservar turno</span></div>
-      </a>`).join('')}</div>`;
+      </a>`).join('')}</div></div>`;
   window.trmReveal&&window.trmReveal();
 }
 
+async function loadCities(){
+  try{
+    const cs=await(await fetch(`${API}/api/v1/public/directory/cities`)).json();
+    const sel=document.getElementById('searchCity');
+    (cs||[]).forEach(c=>{if(!c.city)return;const o=document.createElement('option');o.value=c.city;o.textContent=c.city+(c.province?` (${c.province})`:'');sel.appendChild(o)});
+  }catch{}
+}
 loadSpecialties();
+loadCities();
 doSearch();
 </script>
 </body>

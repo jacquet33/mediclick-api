@@ -40,26 +40,29 @@ export class DirectoryController {
       WHERE bs.is_enabled = true
     `;
     const params: any[] = [];
+    const N = (x: string) => `translate(lower(${x}), 'áéíóúüñ', 'aeiouun')`;
+    const norm = (t: string) => `%${t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()}%`;
 
     if (specialty) {
-      params.push(`%${specialty}%`);
-      sql += ` AND d.specialty ILIKE $${params.length}`;
+      params.push(norm(specialty));
+      sql += ` AND ${N('d.specialty')} LIKE $${params.length}`;
     }
 
     if (city) {
-      params.push(`%${city}%`);
-      sql += ` AND (o.city ILIKE $${params.length} OR o.province ILIKE $${params.length})`;
+      params.push(norm(city));
+      sql += ` AND (${N('o.city')} LIKE $${params.length} OR ${N('o.province')} LIKE $${params.length})`;
     }
 
     if (query) {
-      params.push(`%${query}%`);
-      sql += ` AND (d.first_name || ' ' || d.last_name ILIKE $${params.length}
-                OR d.specialty ILIKE $${params.length}
-                OR o.name ILIKE $${params.length})`;
+      params.push(norm(query));
+      sql += ` AND (${N("d.first_name || ' ' || d.last_name")} LIKE $${params.length}
+                OR ${N('d.specialty')} LIKE $${params.length}
+                OR ${N('o.name')} LIKE $${params.length}
+                OR ${N('o.city')} LIKE $${params.length})`;
     }
 
     sql += ` ORDER BY d.last_name, d.first_name`;
-    sql += ` LIMIT ${parseInt(limit || '20')} OFFSET ${parseInt(offset || '0')}`;
+    sql += ` LIMIT ${Math.min(parseInt(limit || '20') || 20, 50)} OFFSET ${Math.max(parseInt(offset || '0') || 0, 0)}`;
 
     const doctors = await this.db.queryMany(sql, params);
     return { doctors, total: doctors.length };
