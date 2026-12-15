@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TusRecetasMed para médicos — Turnos online y recordatorios por WhatsApp</title>
+<title>TusRecetasMed — Software para médicos, consultorios y clínicas</title>
 <meta name="description" content="Turnos online con tu propio link y confirmación y recordatorio automáticos por WhatsApp desde tu número. Probalo 7 días gratis, sin tarjeta.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="TusRecetasMed para médicos">
@@ -37,15 +37,63 @@
 .wa-pop{position:absolute;right:-18px;bottom:26px;width:250px;background:#fff;border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);border:1px solid var(--line);font-size:12.5px;animation:bob 5s ease-in-out infinite}
 .wa-pop b{display:flex;align-items:center;gap:6px;font-size:12px;color:#1E8A4C;margin-bottom:4px}
 @media(max-width:900px){.wa-pop{position:static;width:auto;margin-top:12px}}
+
+/* Rediseño: país, demo, segmentos, módulos, comparación */
+.pais-bar{background:var(--cara);color:#fff;font-size:13px}
+.pais-bar .wrap{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:6px 0;flex-wrap:wrap}
+.pais-bar span{opacity:.8;margin-right:4px}@media(max-width:520px){.pais-bar span{display:none}.pais-bar .wrap{justify-content:center}}
+.pais{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:4px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}
+.pais.on{background:#fff;color:var(--cara)}
+.hero2 h1.display{font-size:clamp(34px,4.6vw,56px)}
+.hero2 h1 em{color:var(--sage2)}
+.demo-card{background:#fff;border:1px solid var(--line);border-radius:26px;padding:26px;box-shadow:0 40px 80px -40px rgba(27,42,32,.45);display:grid;gap:12px}
+.demo-card h2{margin:0;font-family:var(--serif);font-size:26px}.demo-card h2 span{color:var(--sage2)}
+.demo-card .dsub{margin:-4px 0 4px;color:var(--soft);font-size:14px}
+.demo-card label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}
+.demo-card input,.demo-card select{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:15px Inter,system-ui,sans-serif;background:var(--bg2)}
+.demo-card input:focus,.demo-card select:focus{outline:2px solid var(--sage);border-color:var(--sage)}
+.demo-card .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.demo-card .tel{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.demo-card .acepto{display:flex;gap:8px;align-items:center;font-weight:500;color:var(--soft)}.demo-card .acepto input{width:auto}
+.demo-card .btn{width:100%;justify-content:center;font-size:16px;padding:14px}
+.demo-card .alt{text-align:center;font-size:13px;color:var(--soft)}
+.demo-card .derr{background:#fdecec;color:#a33;border-radius:10px;padding:8px 10px;font-size:13px}
+@media(max-width:520px){.demo-card .g2{grid-template-columns:1fr}}
+.seg-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:22px}
+.seg-tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 18px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;color:var(--soft)}
+.seg-tabs button.on{background:var(--cara);color:#fff;border-color:var(--cara)}
+.seg-body{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;align-items:center}
+.seg-txt h3{font-family:var(--serif);font-size:28px;margin:0 0 6px}
+@media(max-width:900px){.seg-body{grid-template-columns:1fr}}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.mod{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;text-decoration:none;color:inherit;transition:transform .2s,box-shadow .2s}
+a.mod:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(31,81,48,.5)}
+.mod h3{margin:4px 0 0;font-size:17px}.mod p{margin:0;color:var(--soft);font-size:14px;line-height:1.5;flex:1}
+.mod span{font-size:13px;font-weight:700;color:var(--sage2)}
+.mod.pronto{background:var(--bg2);border-style:dashed}
+.mod h3 em{display:inline-block;white-space:nowrap;font-style:normal;font-size:11px;font-weight:700;background:var(--cara-l);color:var(--cara);padding:3px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.cmp{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;max-width:880px;margin:0 auto}
+.cmp-row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;padding:14px 18px;border-top:1px solid var(--line);font-size:14.5px;align-items:center}
+.cmp-row.head{border-top:0;background:var(--bg2);font-weight:700}
+.cmp-row b{color:var(--sage2)}.cmp-row span:last-child{color:var(--muted)}
+@media(max-width:600px){.cmp-row{grid-template-columns:1fr 1fr;font-size:13px}.cmp-row>span:first-child{grid-column:1/-1;font-weight:600}}
 </style>
 </head>
 <body>
 
+<div class="pais-bar" role="navigation" aria-label="País">
+  <div class="wrap"><span>Elegí tu país:</span>
+    <button type="button" class="pais" data-pais="AR">🇦🇷 Argentina</button>
+    <button type="button" class="pais" data-pais="UY">🇺🇾 Uruguay</button>
+    <button type="button" class="pais" data-pais="CL">🇨🇱 Chile</button>
+  </div>
+</div>
 <nav class="trm-nav">
   <div class="wrap">
     <a href="/" class="brand" aria-label="TusRecetasMed"><img src="/img/logo.svg" alt=""><span>TusRecetas<em>Med</em></span></a>
     <div class="nav-links">
       <a href="#funciones" class="hide-m">Funciones</a>
+      <a href="#para-quien" class="hide-m">Para quién</a>
       <a href="#precios" class="hide-m">Precios</a>
       <a href="#tu-link" class="hide-m">Tu link</a>
       <a href="#preguntas" class="hide-m">Preguntas</a>
@@ -55,41 +103,53 @@
   </div>
 </nav>
 
-<header class="hero">
-  <div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
+
+
+<header class="hero hero2">
   <div class="wrap">
     <div>
-      <span class="eyebrow"><span class="dot"></span>Para médicos y consultorios</span>
-      <h1 class="display">¿Seguís dando turnos <em>por teléfono</em>?</h1>
-      <p class="lead">Con TusRecetasMed tus pacientes reservan solos desde tu link, y les llega la confirmación y el recordatorio por WhatsApp desde tu número. Vos ves todo en tu agenda, desde el celular o la compu.</p>
+      <span class="eyebrow"><span class="dot"></span>Software para médicos, consultorios y clínicas</span>
+      <h1 class="display">Tu consultorio <em>pierde pacientes y turnos</em> cada día que seguís con el teléfono y el papel</h1>
+      <p class="lead">Turnos que se pierden, pacientes que no avisan, una secretaria atada al teléfono y una agenda en planillas. TusRecetasMed ordena todo en un solo lugar y le habla a tus pacientes por WhatsApp, solo.</p>
       <ul class="checks">
-        <li>Avisás a la lista de espera cuando se libera un turno</li>
-        <li>Tu página de turnos: tusrecetasmed.com/tu-nombre</li>
-        <li>Confirmaciones y recordatorios automáticos por WhatsApp, desde tu número o el del consultorio</li>
+        <li>100% en la nube: desde la compu o el celular, sin instalar nada</li>
+        <li>Sin contratos ni permanencia: cancelás cuando quieras</li>
+        <li>Turnos online 24/7 con tu propio link y avisos desde tu propio WhatsApp</li>
+        <li>Te lo dejamos funcionando nosotros, con soporte humano por WhatsApp</li>
       </ul>
-      <div class="ctas">
-        <a href="/medicos#alta" class="btn btn-pri">Probar 7 días gratis →</a>
-        <a href="https://wa.me/5493447414137?text=Hola!%20Quiero%20una%20demo%20de%20TusRecetasMed%20para%20mi%20consultorio" target="_blank" rel="noopener" class="btn btn-sec">💬 Pedí una demo por WhatsApp</a>
-      </div>
-      <p class="micro">7 días gratis · Sin tarjeta · Listo en 2 minutos</p>
+      <p class="micro" data-pais-txt="AR">🇦🇷 Precios en pesos · 7 días gratis · Sin tarjeta</p>
+      <p class="micro" data-pais-txt="UY" hidden>🇺🇾 Disponible en Uruguay · 7 días gratis · Te pasamos el precio en tu moneda</p>
+      <p class="micro" data-pais-txt="CL" hidden>🇨🇱 Disponible en Chile · 7 días gratis · Te pasamos el precio en tu moneda</p>
     </div>
 
-    <div class="desk" data-reveal aria-hidden="true">
-      <div class="desk-bar"><i></i><i></i><i></i><span>tusrecetasmed.com/portal</span></div>
-      <div class="desk-body">
-        <div class="desk-top"><b>Hoy · 6 turnos</b><span class="live">En vivo</span></div>
-        <div class="row"><time>09:00</time><div>Martina G.<small>Control · OSDE</small></div><span class="pill ok">Confirmó</span></div>
-        <div class="row new"><time>09:30</time><div>Jorge I.<small>Primera consulta · Particular</small></div><span class="pill web">Reservó online</span></div>
-        <div class="row"><time>10:00</time><div>Lucía B.<small>Resultados · Swiss Medical</small></div><span class="pill wa">Recordatorio ✓</span></div>
-        <div class="row"><time>10:30</time><div>Libre<small>Se ofrece a la lista de espera</small></div><span class="pill free">Disponible</span></div>
-        <div class="row"><time>11:00</time><div>Carlos M.<small>Control · IOSPER</small></div><span class="pill ok">Confirmó</span></div>
+    <form class="demo-card" id="demoForm" data-reveal novalidate>
+      <h2><span>Pedí una demo</span> gratis</h2>
+      <p class="dsub">Te mostramos el sistema con tu agenda en 15 minutos. Te escribimos por WhatsApp.</p>
+      <div class="g2">
+        <label>Nombre *<input name="nombre" required autocomplete="given-name"></label>
+        <label>Apellido *<input name="apellido" required autocomplete="family-name"></label>
       </div>
-      <div class="wa-pop"><b><svg class="ic sm"><use href="#i-chat"/></svg>WhatsApp · recordatorio</b>Hola Lucía, te recordamos tu turno mañana 10:00 con la Dra. Paz. ¿Confirmás?</div>
-    </div>
+      <label>WhatsApp *
+        <div class="tel"><select name="pref" aria-label="Código de país"><option value="+54">🇦🇷 +54</option><option value="+598">🇺🇾 +598</option><option value="+56">🇨🇱 +56</option></select><input name="tel" required inputmode="tel" autocomplete="tel-national" placeholder="Ej: 3442 123456"></div>
+      </label>
+      <div class="g2">
+        <label>Ciudad *<input name="ciudad" required autocomplete="address-level2"></label>
+        <label>Especialidad<input name="esp" placeholder="Ej: Clínica médica"></label>
+      </div>
+      <div class="g2">
+        <label>Soy *<select name="tipo" required><option value="">Elegí una opción</option><option>Médico/a independiente</option><option>Consultorio (2 a 5 profesionales)</option><option>Clínica o centro médico</option><option>Secretaria / administración</option></select></label>
+        <label>Profesionales *<input name="cant" required inputmode="numeric" placeholder="Cantidad real"></label>
+      </div>
+      <label class="acepto"><input type="checkbox" name="ok" required><span>Acepto la <a href="/privacidad.html" target="_blank">Política de privacidad</a></span></label>
+      <div class="derr" id="demoErr" hidden></div>
+      <button class="btn btn-pri" type="submit">Quiero mi demo por WhatsApp →</button>
+      <a class="alt" href="/medicos#alta">o probalo vos mismo 7 días gratis</a>
+    </form>
   </div>
 </header>
 
-<section class="trust" aria-label="Seguridad e integraciones">
+
+<section class="trust" id="seguridad" aria-label="Seguridad e integraciones">
   <div class="wrap trust-row">
     <div class="trust-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.4Z"/></svg><div><b>Integración oficial con WhatsApp Business</b><span>App aprobada por Meta · negocio verificado</span></div></div>
     <div class="trust-item"><svg class="ic"><use href="#i-shield"/></svg><div><b>Datos cifrados</b><span>HTTPS con TLS 1.3 · copias diarias</span></div></div>
@@ -97,6 +157,63 @@
     <div class="trust-item"><svg class="ic"><use href="#i-cal"/></svg><div><b>Turnos 24/7</b><span>Tus pacientes reservan aunque estés atendiendo</span></div></div>
   </div>
 </section>
+
+<section class="sec" id="funciones" style="padding-top:20px">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <span class="kicker">Todo lo que incluye</span>
+      <h2 class="title">Todo tu consultorio, <span class="sage">en un solo lugar</span></h2>
+      <p class="sub">Funciones pensadas con médicos: obras sociales, matrícula, WhatsApp y la forma real en que se trabaja en un consultorio.</p>
+    </div>
+    <div class="mods">
+      <a class="mod" data-reveal href="#tu-link"><svg class="ic"><use href="#i-cal"/></svg><h3>Agenda y turnos online</h3><p>Tu link propio. Los pacientes ven solo tus horarios libres y reservan solos, las 24 horas.</p><span>Ver cómo funciona →</span></a>
+      <a class="mod" data-reveal href="#como"><svg class="ic"><use href="#i-chat"/></svg><h3>WhatsApp automático</h3><p>Confirmación y recordatorio desde tu número. Responden SI o CANCELAR y la agenda se actualiza sola.</p><span>Ver el recorrido →</span></a>
+      <a class="mod" data-reveal href="#calculadora"><svg class="ic"><use href="#i-bell"/></svg><h3>Menos ausencias</h3><p>Lista de espera automática: si alguien cancela, el turno se ofrece a quien estaba esperando.</p><span>Calculá cuánto recuperás →</span></a>
+      <a class="mod" data-reveal href="#para-quien"><svg class="ic"><use href="#i-team"/></svg><h3>Secretaria y equipo</h3><p>Usuarios con permisos, varios profesionales y sala de espera del día.</p><span>Ver por tamaño →</span></a>
+      <a class="mod" data-reveal href="/medicos#alta"><svg class="ic"><use href="#i-search"/></svg><h3>Pacientes y cobertura</h3><p>Ficha con DNI, obra social y afiliado, historial de turnos y datos validados al reservar.</p><span>Probalo gratis →</span></a>
+      <a class="mod" data-reveal href="/medicos#alta"><svg class="ic"><use href="#i-doc"/></svg><h3>Historia clínica</h3><p>Evoluciones, antecedentes, alergias y estudios. Inalterable y con registro de accesos (Ley 26.529).</p><span>Probalo gratis →</span></a>
+      <a class="mod" data-reveal href="/medicos#alta"><svg class="ic"><use href="#i-card"/></svg><h3>Reportes y facturación</h3><p>Turnos atendidos, ausentismo y ocupación. Prestaciones y nomencladores para tus obras sociales.</p><span>Probalo gratis →</span></a>
+      <a class="mod" data-reveal href="#seguridad"><svg class="ic"><use href="#i-shield"/></svg><h3>Datos protegidos</h3><p>Cifrado TLS 1.3, copias diarias, doble factor y registro de actividad inalterable.</p><span>Ver seguridad →</span></a>
+      <div class="mod pronto" data-reveal><svg class="ic"><use href="#i-rx"/></svg><h3>Receta electrónica <em>En habilitación</em></h3><p>Con firma, QR y token de dispensa. Se activa cuando concluya la inscripción en el registro nacional (ReNaPDiS). Solo Argentina.</p></div>
+      <div class="mod pronto" data-reveal><svg class="ic"><use href="#i-phone"/></svg><h3>App para iPhone <em>Próximamente</em></h3><p>Tu agenda y tus avisos en el bolsillo, también para tu secretaria. Ya está en revisión.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="para-quien">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <span class="kicker">Para cada tamaño</span>
+      <h2 class="title">Un sistema que <em>crece con vos</em></h2>
+      <p class="sub">Empezás solo con tu link de turnos y sumás secretaria, colegas y sedes cuando lo necesites.</p>
+    </div>
+    <div class="seg-tabs" role="tablist">
+      <button type="button" role="tab" class="on" data-seg="med">Médico/a independiente</button>
+      <button type="button" role="tab" data-seg="con">Consultorio</button>
+      <button type="button" role="tab" data-seg="cli">Clínica o centro</button>
+    </div>
+    <div class="seg-body">
+      <div class="seg-txt">
+        <div data-seg-c="med"><h3>Atendé más, contestá menos el teléfono</h3><ul class="checks"><li>Tu link de turnos para Instagram y WhatsApp</li><li>Confirmación y recordatorio automáticos desde tu número</li><li>Si alguien cancela, se avisa a tu lista de espera</li><li>Tu agenda en el celular, con aviso de cada turno nuevo</li></ul><a href="#precios" class="btn btn-sec">Ver plan Profesional</a></div>
+        <div data-seg-c="con" hidden><h3>Una agenda para todo el equipo</h3><ul class="checks"><li>Hasta 3 médicos, cada uno con su link y su agenda</li><li>Secretaria con su usuario: da, mueve y confirma turnos</li><li>Sala de espera del día: quién llegó y quién falta</li><li>Avisos por WhatsApp desde el número del consultorio</li></ul><a href="#precios" class="btn btn-sec">Ver plan Consultorio</a></div>
+        <div data-seg-c="cli" hidden><h3>Control de toda la institución</h3><ul class="checks"><li>Hasta 10 profesionales, roles y permisos por persona</li><li>Reportes de turnos, ausentismo y ocupación</li><li>Historia clínica con registro de cada acceso</li><li>Alta y migración de pacientes asistida, sin costo</li></ul><a href="#precios" class="btn btn-sec">Ver plan Clínica</a></div>
+      </div>
+      <div class="desk" data-reveal aria-hidden="true">
+        <div class="desk-bar"><i></i><i></i><i></i><span>tusrecetasmed.com/portal</span></div>
+        <div class="desk-body">
+          <div class="desk-top"><b>Hoy · 6 turnos</b><span class="live">En vivo</span></div>
+          <div class="row"><time>09:00</time><div>Martina G.<small>Control · OSDE</small></div><span class="pill ok">Confirmó</span></div>
+          <div class="row new"><time>09:30</time><div>Jorge I.<small>Primera consulta · Particular</small></div><span class="pill web">Reservó online</span></div>
+          <div class="row"><time>10:00</time><div>Lucía B.<small>Resultados · Swiss Medical</small></div><span class="pill wa">Recordatorio ✓</span></div>
+          <div class="row"><time>10:30</time><div>Libre<small>Se ofrece a la lista de espera</small></div><span class="pill free">Disponible</span></div>
+          <div class="row"><time>11:00</time><div>Carlos M.<small>Control · IOSPER</small></div><span class="pill ok">Confirmó</span></div>
+        </div>
+        <div class="wa-pop"><b><svg class="ic sm"><use href="#i-chat"/></svg>WhatsApp · recordatorio</b>Hola Lucía, te recordamos tu turno mañana 10:00 con la Dra. Paz. ¿Confirmás?</div>
+      </div>
+    </div>
+  </div>
+</section>
+
 
 <section class="sec" id="como">
   <div class="wrap">
@@ -182,6 +299,24 @@
   </div>
 </section>
 
+<section class="sec" id="por-que" style="padding-top:10px">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <span class="kicker">Por qué TusRecetasMed</span>
+      <h2 class="title">Hecho para cómo <em>trabajás de verdad</em></h2>
+    </div>
+    <div class="cmp" data-reveal>
+      <div class="cmp-row head"><span></span><b>TusRecetasMed</b><span>Sistemas tradicionales</span></div>
+      <div class="cmp-row"><span>Avisos por WhatsApp desde tu propio número</span><b>✓ Incluido</b><span>Mail o SMS, o con costo extra</span></div>
+      <div class="cmp-row"><span>Link de turnos para Instagram y WhatsApp</span><b>✓ En 2 minutos</b><span>Configuración con un técnico</span></div>
+      <div class="cmp-row"><span>Contrato</span><b>✓ Sin permanencia</b><span>Plazos mínimos</span></div>
+      <div class="cmp-row"><span>Precio</span><b>✓ Claro, publicado</b><span>"Pedí una cotización"</span></div>
+      <div class="cmp-row"><span>Puesta en marcha</span><b>✓ Te lo dejamos andando</b><span>Capacitaciones pagas</span></div>
+      <div class="cmp-row"><span>Soporte</span><b>✓ Humano, por WhatsApp</b><span>Tickets y mails</span></div>
+    </div>
+  </div>
+</section>
+
 <section class="sec" id="antes">
   <div class="wrap">
     <div class="sec-head" data-reveal>
@@ -212,24 +347,10 @@
   </div>
 </section>
 
-<section class="sec" id="funciones" style="padding-top:20px">
-  <div class="wrap">
-    <div class="sec-head" data-reveal>
-      <span class="kicker">Funciones</span>
-      <h2 class="title">Todo tu consultorio, <span class="sage">en un solo lugar</span></h2>
-      <p class="sub">Pensado con médicos argentinos: obras sociales, matrícula y WhatsApp.</p>
-    </div>
-    <div class="bento">
-      <div class="trm-card w3" data-reveal><svg class="ic lg"><use href="#i-cal"/></svg><h3>Agenda y turnos online</h3><p>Tu link propio para compartir por WhatsApp o Instagram. Los pacientes eligen día y horario, con o sin obra social, y vos lo ves al instante. Solo ven tus horarios libres.</p></div>
-      <div class="trm-card w3" data-reveal><svg class="ic lg"><use href="#i-chat"/></svg><h3>WhatsApp automático</h3><p>Confirmación al reservar y recordatorio el día anterior, desde tu número, el del consultorio o el de la secretaría. El paciente responde SI o CANCELAR y la agenda se actualiza sola.</p></div>
-      <div class="trm-card w2" data-reveal><svg class="ic"><use href="#i-bell"/></svg><h3>Lista de espera</h3><p>Si alguien cancela, el turno se ofrece a quien estaba esperando. Menos huecos en tu agenda.</p></div>
-      <div class="trm-card w2" data-reveal><svg class="ic"><use href="#i-search"/></svg><h3>Pacientes y cobertura</h3><p>Ficha con DNI, obra social y número de afiliado, y el historial de turnos de cada paciente.</p></div>
-      <div class="trm-card w2" data-reveal><svg class="ic"><use href="#i-team"/></svg><h3>Secretaria y equipo</h3><p>Tu secretaria da y reprograma turnos con su propio usuario y permisos. Sala de espera del día incluida.</p></div>
-      <div class="trm-card w3" data-reveal><svg class="ic lg"><use href="#i-shield"/></svg><h3>Datos protegidos</h3><p>Conexión cifrada TLS 1.3, copias de seguridad diarias y registro de cada acceso, según la Ley 25.326.</p></div>
-      <a class="trm-card w3" data-reveal href="https://wa.me/5493447414137?text=Hola!%20Quiero%20una%20demo%20de%20TusRecetasMed%20para%20mi%20consultorio" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><svg class="ic lg"><use href="#i-spark"/></svg><h3>¿Querés verlo funcionando?</h3><p>Escribinos por WhatsApp y te mostramos el sistema con tu agenda en 15 minutos. <b style="color:var(--primary)">Pedir una demo →</b></p></a>
-    </div>
-  </div>
-</section>
+
+
+
+
 
 <section class="sec dark">
   <div class="wrap">
@@ -251,7 +372,7 @@
   </div>
 </section>
 
-<section class="sec">
+<section class="sec" id="calculadora">
   <div class="wrap">
     <div class="sec-head" data-reveal>
       <span class="kicker">Calculadora</span>
@@ -281,21 +402,21 @@
     <div class="sec-head" data-reveal>
       <span class="kicker">Precios</span>
       <h2 class="title">Probalo 7 días gratis. <span class="sage">Después, un precio claro.</span></h2>
-      <p class="sub">Todo incluido desde el primer día, sin tarjeta. Precios finales en pesos, sin permanencia: cancelás cuando quieras.</p>
+      <p class="sub" data-pais-txt="AR">Todo incluido desde el primer día, sin tarjeta. Precios finales en pesos argentinos, sin permanencia: cancelás cuando quieras.</p><p class="sub" data-pais-txt="UY" hidden>Todo incluido desde el primer día, sin tarjeta y sin permanencia. Te pasamos el precio en pesos uruguayos por WhatsApp.</p><p class="sub" data-pais-txt="CL" hidden>Todo incluido desde el primer día, sin tarjeta y sin permanencia. Te pasamos el precio en pesos chilenos por WhatsApp.</p>
     </div>
     <div class="plans">
       <div class="plan hot" data-reveal><span class="badge">El más elegido</span>
-        <h3>Profesional</h3><div class="price">$12.999 <small>/mes</small></div>
+        <h3>Profesional</h3><div class="price" data-ars>$12.999 <small>/mes</small></div>
         <p class="pdesc">Un médico, con todo incluido.</p>
         <ul><li>1 profesional + secretaria</li><li>Turnos online, agenda y lista de espera</li><li><b>1.000 avisos automáticos por WhatsApp al mes</b> (≈500 turnos)</li><li>El paciente confirma o cancela respondiendo</li><li>Sala de espera, lista de espera y estudios compartidos</li></ul>
         <a href="/medicos#alta" class="btn btn-pri">Probar 7 días gratis</a></div>
       <div class="plan" data-reveal>
-        <h3>Consultorio</h3><div class="price">$21.000 <small>/mes</small></div>
+        <h3>Consultorio</h3><div class="price" data-ars>$21.000 <small>/mes</small></div>
         <p class="pdesc">Hasta 3 médicos, todo el equipo.</p>
-        <ul><li><b>Hasta 3 médicos</b> + secretarías</li><li><b>3.000 avisos automáticos por WhatsApp al mes</b> para todo el equipo</li><li>Todo lo de Profesional, para cada médico</li><li><b>Apps para iPhone y Android</b> para cada médico y secretaria: separá tu vida de tu consultorio</li><li>Agenda de todo el equipo y permisos</li><li>Facturación y obras sociales</li><li>Soporte prioritario</li></ul>
+        <ul><li><b>Hasta 3 médicos</b> + secretarías</li><li><b>3.000 avisos automáticos por WhatsApp al mes</b> para todo el equipo</li><li>Todo lo de Profesional, para cada médico</li><li>Agenda de todo el equipo y permisos</li><li>Facturación y obras sociales</li><li>Soporte prioritario</li></ul>
         <a href="/medicos#alta" class="btn btn-sec">Probar 7 días gratis</a></div>
       <div class="plan" data-reveal>
-        <h3>Clínica</h3><div class="price">$60.000 <small>/mes</small></div>
+        <h3>Clínica</h3><div class="price" data-ars>$60.000 <small>/mes</small></div>
         <p class="pdesc">Hasta 10 profesionales.</p>
         <ul><li><b>Hasta 10 profesionales</b> + secretarías</li><li><b>Avisos automáticos por WhatsApp ilimitados</b></li><li>Todo lo de Consultorio</li><li>Reportes del equipo y de ausentismo</li><li>Alta y migración asistida de pacientes</li><li>Soporte prioritario por WhatsApp</li><li>¿Más de 10 profesionales? <a href="mailto:support@tusrecetasmed.com?subject=Plan%20Cl%C3%ADnica%20TusRecetasMed">Escribinos</a></li></ul>
         <a href="/medicos#alta" class="btn btn-sec">Probar 7 días gratis</a></div>
@@ -356,6 +477,45 @@
     $('cR').textContent='$'+f.format(r);
   }
   ['cT','cA','cV'].forEach(function(i){$(i).addEventListener('input',calc)});calc();
+})();
+</script>
+
+<script>
+(function(){
+  var WA='5493447414137';
+  // País
+  var PREF={AR:'+54',UY:'+598',CL:'+56'};
+  function setPais(p){
+    try{localStorage.setItem('trm_pais',p)}catch(e){}
+    document.querySelectorAll('.pais').forEach(function(b){b.classList.toggle('on',b.dataset.pais===p)});
+    document.querySelectorAll('[data-pais-txt]').forEach(function(e){e.hidden=e.dataset.paisTxt!==p});
+    document.querySelectorAll('[data-ars]').forEach(function(e){
+      if(!e.dataset.orig)e.dataset.orig=e.innerHTML;
+      e.innerHTML=p==='AR'?e.dataset.orig:'<a href="https://wa.me/'+WA+'?text='+encodeURIComponent('Hola! Quiero el precio de TusRecetasMed en '+(p==='UY'?'Uruguay':'Chile'))+'" target="_blank" rel="noopener" style="font-size:18px">Consultá el precio →</a>';
+    });
+    var sel=document.querySelector('#demoForm [name=pref]');if(sel)sel.value=PREF[p];
+  }
+  var ini='AR';try{ini=localStorage.getItem('trm_pais')||'AR'}catch(e){}
+  document.querySelectorAll('.pais').forEach(function(b){b.addEventListener('click',function(){setPais(b.dataset.pais)})});
+  setPais(ini);
+  // Segmentos
+  document.querySelectorAll('.seg-tabs button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('.seg-tabs button').forEach(function(x){x.classList.toggle('on',x===b)});
+    document.querySelectorAll('[data-seg-c]').forEach(function(c){c.hidden=c.dataset.segC!==b.dataset.seg});
+  })});
+  // Demo: arma el mensaje y abre WhatsApp (no se guarda nada en el sitio)
+  var f=document.getElementById('demoForm');
+  if(f)f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var v=function(n){return (f.elements[n].value||'').trim()};
+    var err=document.getElementById('demoErr');
+    var falta=['nombre','apellido','tel','ciudad','tipo','cant'].filter(function(n){return !v(n)});
+    if(falta.length||!f.elements.ok.checked){err.textContent=falta.length?'Completá los campos con *':'Aceptá la política de privacidad para continuar';err.hidden=false;return}
+    err.hidden=true;
+    var pais={'+54':'Argentina','+598':'Uruguay','+56':'Chile'}[v('pref')]||'';
+    var txt='Hola! Quiero una demo de TusRecetasMed.\n\nNombre: '+v('nombre')+' '+v('apellido')+'\nWhatsApp: '+v('pref')+' '+v('tel')+'\nCiudad: '+v('ciudad')+(pais?' ('+pais+')':'')+'\nSoy: '+v('tipo')+'\nProfesionales: '+v('cant')+(v('esp')?'\nEspecialidad: '+v('esp'):'');
+    window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(txt),'_blank','noopener');
+  });
 })();
 </script>
 </body>
