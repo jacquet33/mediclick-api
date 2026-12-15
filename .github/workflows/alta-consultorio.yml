@@ -6,7 +6,7 @@ on:
       script:
         description: Script de scripts/altas
         type: choice
-        options: [bechelli.js, bechelli-ocupados.js, solo-bechelli-visible.js, bloqueos.js, mp-estado.js, wa-estado.js, wa-bechelli.js, bechelli-respuesta.js, revision-apple.js, revision-apple-email.js, dominios-admin.js, bechelli-plan.js, bechelli-turnos.js, bechelli-anticipacion.js, bechelli-comed.js, obra-social-carne.js, bechelli-matricula-estado.js, bechelli-directorio.js, web-version.js]
+        options: [bechelli.js, bechelli-ocupados.js, solo-bechelli-visible.js, bloqueos.js, mp-estado.js, wa-estado.js, wa-bechelli.js, bechelli-respuesta.js, revision-apple.js, revision-apple-email.js, dominios-admin.js, bechelli-plan.js, bechelli-turnos.js, bechelli-anticipacion.js, bechelli-comed.js, obra-social-carne.js, bechelli-matricula-estado.js, bechelli-directorio.js, web-version.js, precios-mp.js]
 jobs:
   alta:
     runs-on: ubuntu-latest
