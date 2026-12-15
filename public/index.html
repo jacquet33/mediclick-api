@@ -63,10 +63,20 @@
 .docband .ics a{display:block;transition:background .2s}.docband .ics a:hover{background:rgba(255,255,255,.12)}.docband .ics a{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px;text-align:center;font-size:12.5px;color:rgba(237,244,234,.8)}
 .docband .ics svg{margin:0 auto 8px}
 @media(max-width:800px){.docband{grid-template-columns:1fr;padding:34px 24px}}
+.rol-bar{background:var(--cara);color:#fff}
+.rol-bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;flex-wrap:wrap}
+.rol-sw{display:inline-flex;background:rgba(255,255,255,.12);border-radius:999px;padding:3px}
+.rol-sw a{color:#fff;text-decoration:none;font:700 13.5px Inter,system-ui,sans-serif;padding:7px 16px;border-radius:999px;opacity:.85}
+.rol-sw a.on{background:#fff;color:var(--cara);opacity:1}
+.rol-bar .paises{display:flex;gap:6px;align-items:center;font-size:13px}
+@media(max-width:560px){.rol-bar .wrap{justify-content:center}.rol-bar .paises span{display:none}}
 </style>
 </head>
 <body>
 
+<div class="rol-bar"><div class="wrap">
+  <div class="rol-sw" role="tablist" aria-label="¿Quién sos?"><a href="/" class="on" role="tab" aria-selected="true">🙋 Soy paciente</a><a href="/para-medicos" role="tab">🩺 Soy médico / consultorio</a></div>
+</div></div>
 <nav class="trm-nav">
   <div class="wrap">
     <a href="/" class="brand" aria-label="TusRecetasMed"><img src="/img/logo.svg" alt=""><span>TusRecetas<em>Med</em></span></a>
