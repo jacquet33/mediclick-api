@@ -24,7 +24,14 @@ import { PlanesService } from '../subscriptions/planes.service';
  *   Si no podés asistir, avisá al consultorio.
  */
 /** Plantillas del seguimiento post-consulta: si no están aprobadas, se reintenta más tarde (nunca hello_world) */
-const SIN_HELLO_WORLD = ['resumen_consulta', 'seguimiento_consulta', 'control_turno'];
+const SIN_HELLO_WORLD = ['resumen_consulta', 'resumen_consulta_v2', 'seguimiento_consulta', 'control_turno', 'turno_cancelado_consultorio', 'turno_disponible_espera', 'ausente_reprogramar', 'receta_disponible'];
+
+/** Plantillas nuevas y la anterior equivalente a usar mientras Meta no las apruebe (mismas variables) */
+const PLANTILLA_PREVIA: Record<string, string> = {
+  recordatorio_turno_botones: 'recordatorio_turno',
+  turno_reprogramado: 'confirmacion_turno',
+  resumen_consulta_v2: 'resumen_consulta',
+};
 
 @Injectable()
 export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
@@ -241,7 +248,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     const numero = t?.whatsapp_reminder ? WhatsappReminderService.normalizarCelular(t.phone) : null;
     if (!numero) return 'sin_whatsapp';
     const cred = await this.cuentas.credenciales(t.doctor_id);
-    const plantilla = cred ? 'confirmacion_turno' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
+    const plantilla = cred ? 'turno_reprogramado' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
     if (!(cred || this.centralMedicos) || !plantilla) return 'manual';
     if (!(await this.planes.puedeEnviarWaAuto(t.doctor_id)).ok) return 'limite';
     try {
@@ -308,7 +315,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
           const cred = await this.cuentas.credenciales(t.doctor_id);
           const hora = String(t.start_time).substring(0, 5), lugar = t.lugar || 'el consultorio';
           const r = await this.enviarAhorrando(cred, String(t.phone).replace(/\D/g, ''), [t.first_name || 'paciente', t.doctor_name, hora, lugar],
-            cred ? 'recordatorio_turno' : undefined,
+            cred ? 'recordatorio_turno_botones' : undefined,
             `Hola ${t.first_name || ''}, te recordamos tu turno de mañana con Dr/a. ${t.doctor_name} a las ${hora} hs en ${lugar}. Si no podés asistir o tenés alguna duda, respondé este mensaje.`);
           const wamid = r.wamid;
           if (wamid) await this.db.query(`UPDATE appointments SET whatsapp_reminder_wamid = $2, whatsapp_reminder_status = 'sent' WHERE id = $1`, [id, wamid]);
@@ -495,6 +502,12 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     });
     if (!r.ok) {
       const body = await r.text().catch(() => '');
+      // Plantilla nueva todavía sin aprobar en la cuenta del médico: se usa la anterior equivalente (mismas variables)
+      const previa = cred && plantilla ? PLANTILLA_PREVIA[plantilla] : undefined;
+      if (previa && /"code":\s*(132000|132001|132015|132016)/.test(body)) {
+        this.logger.warn(`Plantilla ${plantilla} sin aprobar; se usa ${previa}`);
+        return this.enviarPlantillaA(to, vars, previa, cred, boton);
+      }
       // Número central de prueba: si la plantilla todavía no está aprobada (132001), se manda la de ejemplo de Meta
       if (!cred && plantilla !== 'hello_world' && !String(plantilla || '').startsWith('tienda_') && !SIN_HELLO_WORLD.includes(String(plantilla)) && /"code":\s*13200[01]/.test(body)) {
         this.logger.warn(`Plantilla ${plantilla} sin aprobar en el número central; se envía hello_world`);

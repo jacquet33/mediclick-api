@@ -35,6 +35,62 @@ export const PLANTILLAS = [
     example: ['Juan', 'Ana Pérez', 'marzo'],
     buttons: [{ type: 'URL', text: 'Reservar turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
   },
+  // Recordatorio con botones: el paciente confirma o cancela con un toque (si no está aprobada, se usa recordatorio_turno)
+  {
+    name: 'recordatorio_turno_botones',
+    text: 'Hola {{1}}, te recordamos tu turno de mañana con Dr/a. {{2}} a las {{3}} hs en {{4}}. ¿Asistís?',
+    example: ['Juan', 'Ana Pérez', '10:00', 'Consultorio Centro'],
+    buttons: [{ type: 'QUICK_REPLY', text: 'Confirmo' }, { type: 'QUICK_REPLY', text: 'Necesito cancelar' }],
+  },
+  // Aviso de turno reprogramado por el consultorio (si no está aprobada, se usa confirmacion_turno)
+  {
+    name: 'turno_reprogramado',
+    text: 'Hola {{1}}, tu turno con Dr/a. {{2}} cambió de horario: ahora es el {{3}} a las {{4}} hs. ¿Te queda bien?',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11', '10:00'],
+    buttons: [{ type: 'QUICK_REPLY', text: 'Confirmo' }, { type: 'QUICK_REPLY', text: 'Necesito cancelar' }],
+  },
+  // Recordatorio el mismo día, unas horas antes
+  {
+    name: 'turno_hoy',
+    text: 'Hola {{1}}, hoy tenés turno con Dr/a. {{2}} a las {{3}} hs en {{4}}. Si no podés asistir, avisanos con el botón así otro paciente puede usar el horario.',
+    example: ['Juan', 'Ana Pérez', '10:00', 'Consultorio Centro'],
+    buttons: [{ type: 'QUICK_REPLY', text: 'Confirmo' }, { type: 'QUICK_REPLY', text: 'Necesito cancelar' }],
+  },
+  // El consultorio canceló el turno (agenda cerrada, imprevisto del médico)
+  {
+    name: 'turno_cancelado_consultorio',
+    text: 'Hola {{1}}, tu turno con Dr/a. {{2}} del {{3}} a las {{4}} hs fue cancelado por el consultorio. Disculpá las molestias. Podés sacar un nuevo turno desde el botón.',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11', '10:00'],
+    buttons: [{ type: 'URL', text: 'Sacar nuevo turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
+  },
+  // Lista de espera: se liberó un horario
+  {
+    name: 'turno_disponible_espera',
+    text: 'Hola {{1}}, se liberó un turno con Dr/a. {{2}} el {{3}} a las {{4}} hs. Estabas en la lista de espera: si lo querés, reservalo desde el botón antes de que lo tome otro paciente.',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11', '10:00'],
+    buttons: [{ type: 'URL', text: 'Reservar turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
+  },
+  // El paciente no vino: invitación a reprogramar
+  {
+    name: 'ausente_reprogramar',
+    text: 'Hola {{1}}, hoy no pudimos verte en tu turno de las {{2}} hs con Dr/a. {{3}}. Si querés, podés sacar un nuevo turno desde el botón.',
+    example: ['Juan', '10:00', 'Ana Pérez'],
+    buttons: [{ type: 'URL', text: 'Sacar nuevo turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
+  },
+  // Resumen de consulta, texto nuevo (la primera versión fue rechazada por Meta)
+  {
+    name: 'resumen_consulta_v2',
+    text: 'Hola {{1}}, Dr/a. {{2}} dejó disponible el resumen de tu consulta del {{3}}. Para verlo tocá el botón; te vamos a pedir parte de tu DNI.',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
+    buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
+  },
+  // Receta electrónica (cuando se habilite ReNaPDiS)
+  {
+    name: 'receta_disponible',
+    text: 'Hola {{1}}, Dr/a. {{2}} te envió una receta electrónica el {{3}}. Desde el botón la ves y la presentás en la farmacia.',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
+    buttons: [{ type: 'URL', text: 'Ver receta', url: '{{BASE}}/retirar/{{1}}', example: ['{{BASE}}/retirar/a1b2c3d4'] }],
+  },
 ] as { name: string; text: string; example: string[]; buttons?: any[] }[];
 
 export interface CredWa { phoneNumberId: string; token: string }
