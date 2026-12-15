@@ -47,6 +47,7 @@
     <div class="nav-links">
       <a href="#funciones" class="hide-m">Funciones</a>
       <a href="#precios" class="hide-m">Precios</a>
+      <a href="#tu-link" class="hide-m">Tu link</a>
       <a href="#preguntas" class="hide-m">Preguntas</a>
       <a href="/portal">Ingresar</a>
       <a href="/medicos#alta" class="btn btn-pri btn-sm">Probar gratis</a>
@@ -105,6 +106,79 @@
       <p class="sub">Así lo vive tu paciente y así llega a tu consultorio. Tocá la pantalla para probarlo.</p>
     </div>
     <div data-flujo="medico" data-sin-receta data-reveal></div>
+  </div>
+</section>
+
+<section class="sec" id="tu-link">
+  <style>
+  .lk-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:8px}
+  @media(max-width:980px){.lk-steps{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.lk-steps{grid-template-columns:1fr}}
+  .lk{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px -22px rgba(31,81,48,.5)}
+  .lk .n{width:30px;height:30px;border-radius:50%;background:var(--cara);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+  .lk h3{margin:0;font-size:17px}.lk p{margin:0;color:var(--soft);font-size:14px;line-height:1.5}
+  .lk .ph{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;font:13px/1.35 system-ui,-apple-system,sans-serif;color:var(--ink);min-height:170px}
+  .lk .bar{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:8px}
+  .lk .chipl{display:flex;align-items:center;gap:8px;background:var(--cara-l);border-radius:10px;padding:8px 10px;font-weight:600;color:var(--cara)}
+  .lk .copy{margin-left:auto;background:var(--cara);color:#fff;border-radius:8px;padding:4px 8px;font-size:11px}
+  .lk .ig{display:flex;gap:10px;align-items:center}.lk .ig .av{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#f9ce34,#ee2a7b,#6228d7);padding:2px}
+  .lk .ig .av i{display:block;width:100%;height:100%;border-radius:50%;background:var(--sage)}
+  .lk .bio{margin-top:8px;font-size:12px;line-height:1.45}.lk .bio a{color:#00376b;font-weight:600;text-decoration:none}
+  .lk .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.lk .slots span{border:1px solid var(--line);border-radius:8px;text-align:center;padding:5px 0;font-size:12px}
+  .lk .slots .on{background:var(--cara);color:#fff;border-color:var(--cara)}.lk .slots .off{background:#f1f3f1;color:#aab3ab;text-decoration:line-through}
+  .lk .wa{background:#e7fbe6;border-radius:12px 12px 12px 4px;padding:9px 10px;font-size:12px;margin-top:6px}
+  .lk .ok{color:var(--sage2);font-weight:700}
+  .lk-cta{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:22px}
+  </style>
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <span class="kicker">Tu link de turnos</span>
+      <h2 class="title">Del link en tu Instagram <em>al turno confirmado</em></h2>
+      <p class="sub">Sin app para tus pacientes: tocan tu link, eligen horario y listo. Así funciona, paso a paso.</p>
+    </div>
+    <div class="lk-steps">
+      <div class="lk" data-reveal>
+        <span class="n">1</span><h3>Copiás tu link</h3>
+        <div class="ph" aria-hidden="true">
+          <div class="bar">tusrecetasmed.com/portal · Reservas online</div>
+          <b>Tu página de turnos</b>
+          <div class="chipl" style="margin-top:8px">tusrecetasmed.com/dra-laura-paz <span class="copy">Copiar</span></div>
+          <div style="margin-top:10px;font-size:12px;color:var(--soft)">✓ Martes y jueves · 8 a 14 hs<br>✓ Turnos cada 30 min<br>✓ Obras sociales y particular</div>
+        </div>
+        <p>Al crear tu cuenta y cargar tus horarios, tenés tu link propio. Lo copiás desde <b>Reservas online</b>, en el portal o en la app.</p>
+      </div>
+      <div class="lk" data-reveal>
+        <span class="n">2</span><h3>Lo ponés en tu bio</h3>
+        <div class="ph" aria-hidden="true">
+          <div class="ig"><span class="av"><i></i></span><div><b>dra.laurapaz</b><div style="font-size:11px;color:var(--muted)">Médica clínica</div></div></div>
+          <div class="bio">🩺 Clínica médica · Adultos<br>📍 Concepción del Uruguay<br>📅 Reservá tu turno 👇<br><a>tusrecetasmed.com/dra-laura-paz</a></div>
+        </div>
+        <p>En Instagram: <b>Editar perfil → Enlaces</b>. También en tu estado de WhatsApp, en Google Maps o en la respuesta automática de tu WhatsApp.</p>
+      </div>
+      <div class="lk" data-reveal>
+        <span class="n">3</span><h3>Tu paciente reserva</h3>
+        <div class="ph" aria-hidden="true">
+          <div class="bar">tusrecetasmed.com/dra-laura-paz</div>
+          <b>Dra. Laura Paz</b> · <span style="color:var(--soft)">Mar 22 dic</span>
+          <div class="slots"><span>08:00</span><span class="off">08:30</span><span class="on">09:00</span><span>09:30</span><span class="off">10:00</span><span>10:30</span></div>
+          <div style="margin-top:8px;font-size:12px">DNI <span class="ok">✓</span> · Nacimiento <span class="ok">✓</span> · Motivo <span class="ok">✓</span></div>
+        </div>
+        <p>Toca el link, ve <b>solo tus horarios libres</b>, elige uno y completa DNI, fecha de nacimiento, motivo y obra social. Le lleva un minuto.</p>
+      </div>
+      <div class="lk" data-reveal>
+        <span class="n">4</span><h3>Confirmado por WhatsApp</h3>
+        <div class="ph" aria-hidden="true">
+          <div class="bar">WhatsApp · Consultorio Dra. Paz</div>
+          <div class="wa">Hola Lucía 👋 Tu turno quedó reservado:<br>📅 martes 22/12 · ⏰ 09:00<br>Respondé <b>SI</b> para confirmar o <b>CANCELAR</b> si no podés.</div>
+          <div class="wa" style="margin-top:8px">⏰ Recordatorio: mañana a las 09:00 tenés turno.</div>
+        </div>
+        <p>Le llega la confirmación desde <b>tu número</b> y el recordatorio el día antes. Vos lo ves en tu agenda al instante, con aviso en el celular.</p>
+      </div>
+    </div>
+    <div class="lk-cta" data-reveal>
+      <a href="/medicos#alta" class="btn btn-pri">Crear mi link gratis →</a>
+      <a href="https://wa.me/5493447414137?text=Hola!%20Quiero%20una%20demo%20de%20TusRecetasMed%20para%20mi%20consultorio" target="_blank" rel="noopener" class="btn btn-sec">💬 Pedir una demo</a>
+    </div>
   </div>
 </section>
 
