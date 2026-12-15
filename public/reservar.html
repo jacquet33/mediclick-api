@@ -326,7 +326,7 @@ body{padding-bottom:96px}
       <div class="field">
         <label>Obra social / Prepaga *</label>
         <div class="search-select" id="insuranceSearch">
-          <input id="insurance" placeholder="Escribí para buscar en la lista..." autocomplete="off" style="padding-right:42px">
+          <input id="insurance" placeholder="Buscá o escribí tu obra social..." autocomplete="off" style="padding-right:42px">
           <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#4D5E51;font-size:16px;display:flex;align-items:center;gap:2px"
                 id="insListIcon">▾</span>
           <button class="clear hidden" id="insClear" onclick="clearInsurance()">×</button>
@@ -599,10 +599,13 @@ let OBRAS_SOCIALES = [
   "Prevención Salud","Red Sanitas","Sancor Salud","SEMPRE","SEROS","Sipssa","Staff Médico",
   "Subsidio de Salud","Swiss Medical","Unión Personal","William Hope"
 ].sort();
+// Nombre completo de cada sigla, para poder buscar por "carne", "comercio", etc.
+const OS_NOMBRE={};
+const sinTildes=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Suma las que se carguen en la base (padrón de obras sociales) sin depender de que responda
 fetch('/api/v1/public/directory/insurers').then(r=>r.ok?r.json():[]).then(rows=>{
   const ya=new Set(OBRAS_SOCIALES.map(x=>x.toLowerCase()));
-  (rows||[]).forEach(r=>{const l=(r.label||'').trim();if(l&&!ya.has(l.toLowerCase())){OBRAS_SOCIALES.push(l);ya.add(l.toLowerCase())}});
+  (rows||[]).forEach(r=>{const l=(r.label||'').trim();if(l&&r.name)OS_NOMBRE[l.toLowerCase()]=r.name;if(l&&!ya.has(l.toLowerCase())){OBRAS_SOCIALES.push(l);ya.add(l.toLowerCase())}});
   OBRAS_SOCIALES.sort((a,b)=>a.localeCompare(b,'es'));
 }).catch(()=>{});
 
@@ -780,20 +783,22 @@ let insuranceInitialized = false;
 
 function renderDdItems(items){
   // Sin onclick inline: la selección se maneja con un solo listener en la lista (ver initInsuranceSearch)
-  return items.map(o=>`<div class="dd-item" role="option" data-val="${o.replace(/"/g,'&quot;')}">${o}</div>`).join('');
+  return items.map(o=>{const n=OS_NOMBRE[o.toLowerCase()];const extra=n&&n.toLowerCase()!==o.toLowerCase()?`<small style="display:block;opacity:.65;font-size:11px">${n}</small>`:'';return `<div class="dd-item" role="option" data-val="${o.replace(/"/g,'&quot;')}">${o}${extra}</div>`}).join('');
 }
 
 const listaCobertura=()=>OBRAS_SOCIALES.filter(o=>!/particular|sin obra/i.test(o));
 function showInsuranceDropdown(){
   const input = document.getElementById('insurance');
   const dd = document.getElementById('insuranceDd');
-  const q = input.value.toLowerCase().trim();
+  const original = input.value.trim(), q = sinTildes(original);
   if(q.length < 1){
     dd.innerHTML = renderDdItems(listaCobertura().slice(0,8));
   } else {
-    const matches = listaCobertura().filter(o=>o.toLowerCase().includes(q)).slice(0,8);
-    if(!matches.length){dd.classList.remove('open');return}
-    dd.innerHTML = renderDdItems(matches);
+    const matches = listaCobertura().filter(o=>sinTildes(o).includes(q)||sinTildes(OS_NOMBRE[o.toLowerCase()]).includes(q)).slice(0,8);
+    const exacta = matches.some(o=>sinTildes(o)===q);
+    // Si la suya no está en la lista, puede usar lo que escribió: nadie queda sin poder reservar
+    const otra = exacta ? '' : `<div class="dd-item" role="option" data-val="${original.replace(/"/g,'&quot;').replace(/</g,'&lt;')}">✏️ Usar «${original.replace(/</g,'&lt;')}» (no está en la lista)</div>`;
+    dd.innerHTML = renderDdItems(matches) + otra;
   }
   dd.classList.add('open');
 }
