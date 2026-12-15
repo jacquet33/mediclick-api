@@ -2377,7 +2377,7 @@ async function abrirBaja(){
     sh.querySelector('#bNext').onclick=()=>{const x=sh.querySelector('input[name=bm]:checked');if(!x){alert('Elegí un motivo');return}motivo=x.value;detalle=sh.querySelector('#bDet').value;paso2()}};
   const oferta=()=>{
     if(motivo==='caro'&&r.descuentoDisponible) return {k:'descuento',t:'50% de descuento el próximo mes',d:'Te cobramos la mitad el próximo mes y seguís con todo. Después vuelve al precio normal; podés cancelar cuando quieras.',b:'Quiero el 50% de descuento'};
-    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo médico cuesta $12.999 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
+    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo médico cuesta US$ 10 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
     if(motivo==='no_uso'||motivo==='complicado') return {k:'ayuda',t:'Te lo dejamos andando nosotros',d:'Te escribimos por WhatsApp hoy y en 15 minutos configuramos la agenda, tu página de turnos y los avisos.',b:'Sí, quiero ayuda'};
     if(r.descuentoDisponible&&motivo!=='cierro') return {k:'descuento',t:'Antes de irte: 50% el próximo mes',d:'Seguís con todo a mitad de precio un mes más.',b:'Quiero el 50% de descuento'};
     return null};
