@@ -73,3 +73,17 @@
   function init() { sprite(); reveal(); nav(); glow(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+// Botón flotante: demo por WhatsApp
+(function(){
+  try{
+    if(document.getElementById('trmWaFab'))return;
+    var a=document.createElement('a');a.id='trmWaFab';a.target='_blank';a.rel='noopener';
+    a.href='https://wa.me/5493447414137?text='+encodeURIComponent('Hola! Quiero una demo de TusRecetasMed para mi consultorio');
+    a.setAttribute('aria-label','Pedí una demo por WhatsApp');
+    a.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.4.2.5.3.1.2.1.7-.1 1.3Z"/></svg><span>Pedí una demo</span>';
+    a.style.cssText='position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;align-items:center;gap:8px;background:#25D366;color:#fff;text-decoration:none;font:600 14px/1 system-ui,-apple-system,sans-serif;padding:12px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.18)';
+    var add=function(){document.body.appendChild(a)};
+    document.body?add():document.addEventListener('DOMContentLoaded',add);
+  }catch(e){}
+})();
