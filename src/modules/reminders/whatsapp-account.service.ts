@@ -108,6 +108,25 @@ export class WhatsappAccountService {
     return !!(this.config.get('META_APP_ID') && this.config.get('META_APP_SECRET') && this.config.get('META_ES_CONFIG_ID') && this.config.get('ENCRYPTION_KEY'));
   }
 
+  /** Medio de pago en Meta: sin él, Meta acepta los envíos pero no los entrega. Se consulta a Meta como mucho cada 30 min. */
+  private pagoCache = new Map<string, { t: number; v: any }>();
+  private async medioDePago(doctorId: string): Promise<{ ok: boolean | null; waba?: string; business?: string; portfolio?: string }> {
+    const c = this.pagoCache.get(doctorId);
+    if (c && Date.now() - c.t < 30 * 60_000) return c.v;
+    let v: any = { ok: null };
+    try {
+      const key = this.config.get<string>('ENCRYPTION_KEY');
+      const w = await this.db.queryOne(`SELECT waba_id, pgp_sym_decrypt(token_enc, $2) AS token FROM doctor_whatsapp_accounts WHERE doctor_id = $1`, [doctorId, key]);
+      if (w?.waba_id && w?.token) {
+        const r = await fetch(`https://graph.facebook.com/v21.0/${w.waba_id}?fields=currency,owner_business_info`, { headers: { Authorization: `Bearer ${w.token}` }, signal: AbortSignal.timeout(8000) });
+        const j: any = await r.json();
+        if (!j.error) v = { ok: !!j.currency, waba: w.waba_id, business: j.owner_business_info?.id, portfolio: j.owner_business_info?.name };
+      }
+    } catch { /* sin respuesta de Meta: no se muestra el aviso */ }
+    this.pagoCache.set(doctorId, { t: Date.now(), v });
+    return v;
+  }
+
   async estado(doctorId: string) {
     const r = await this.db.queryOne(
       `SELECT display_phone, verified_name, connected_at, templates, compartido FROM doctor_whatsapp_accounts WHERE doctor_id = $1`, [doctorId]);
@@ -125,6 +144,7 @@ export class WhatsappAccountService {
       conectadoEl: r?.connected_at || null,
       plantillas: r?.templates || null,
       compartido: !!r?.compartido,
+      pago: r ? await this.medioDePago(doctorId) : null,
       // Sin número propio: el WhatsApp del consultorio que comparte otro profesional
       delConsultorio: delConsultorio ? { numero: delConsultorio.display_phone, nombre: delConsultorio.verified_name, medico: delConsultorio.medico } : null,
     };

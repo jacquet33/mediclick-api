@@ -1033,6 +1033,10 @@ async function renderWaCuenta(){
     el.innerHTML=`<div class="wa-ok"><div><b>✓ Conectado</b> · ${esc(st.numero||'')}${st.nombre?' · '+esc(st.nombre):''}</div>
       <p class="muted" style="font-size:13px;margin:6px 0 10px">Las confirmaciones y los recordatorios a tus pacientes salen desde este número. Seguís usando tu WhatsApp como siempre.</p>
       ${ok?'':'<p class="muted" style="font-size:12px;color:#B45309">Meta todavía está revisando los mensajes. Puede tardar unas horas.</p>'}
+      ${st.pago&&st.pago.ok===false?`<div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:12px 14px;margin:4px 0 12px;font-size:13px;color:#7C2D12">
+        <b>⚠ Falta cargar un medio de pago en Meta.</b> Sin una tarjeta en tu cuenta de WhatsApp Business, Meta no entrega las confirmaciones ni los recordatorios (aunque acá figuren enviados).<br>
+        Entrá con <b>el Facebook con el que conectaste</b>${st.pago.portfolio?` (portfolio <b>${esc(st.pago.portfolio)}</b>)`:''} y andá a <b>Configuración de la cuenta → Pagos → Agregar método de pago</b>.
+        ${st.pago.waba?`<br><a href="https://business.facebook.com/wa/manage/home/?waba_id=${esc(st.pago.waba)}${st.pago.business?'&business_id='+esc(st.pago.business):''}" target="_blank" rel="noopener" style="font-weight:700">Abrir mi cuenta de WhatsApp en Meta →</a>`:''}</div>`:''}
       <label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px;font-size:13px;cursor:pointer"><input type="checkbox" ${st.compartido?'checked':''} onchange="compartirWa(this)" style="width:18px;height:18px;margin-top:1px">
         <span><b>Usar este número para todo el consultorio</b><br><span class="muted">Los profesionales de tu consultorio o clínica que no tengan WhatsApp propio envían sus avisos desde este número (ideal para el WhatsApp de la secretaría).</span></span></label>
       ${pruebaWaHtml(st)}
@@ -1046,6 +1050,13 @@ async function renderWaCuenta(){
     return;
   }
   el.innerHTML=compartidoHtml+`<p class="muted" style="font-size:13px;margin-bottom:12px">Conectá tu WhatsApp Business y los recordatorios y confirmaciones les llegan a tus pacientes <b>desde tu número</b>, sin que tengas que hacer nada. Podés seguir usando la app en tu celular.</p>
+    <div style="background:#F0F7F2;border:1px solid #CFE6D3;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:13px">
+      <b>Antes de conectar, tené a mano:</b>
+      <ol style="margin:6px 0 0 18px;padding:0;line-height:1.55">
+        <li><b>Un número de celular con WhatsApp Business</b> (el del consultorio o el tuyo). Si usás WhatsApp común, pasalo a WhatsApp Business: es gratis y conservás tus chats.</li>
+        <li><b>Tu cuenta de Facebook (Meta)</b>: entrá con la del consultorio o la tuya, no con la de otra persona. Esa cuenta va a quedar como dueña del WhatsApp en Meta y es la única que puede administrarlo.</li>
+        <li><b>Una tarjeta para Meta</b>: después de conectar, cargala en Meta (Configuración de la cuenta → Pagos). Meta cobra cada aviso aparte, unos US$ 0,03; sin tarjeta no se envían.</li>
+      </ol></div>
     <div class="flex" style="flex-wrap:wrap;gap:8px"><button class="btn btn-sm wa-btn" onclick="conectarWa(true)">Conectar mi WhatsApp Business</button>
     <button class="btn btn-sm btn-outline" onclick="conectarWa(false)">Usar un número nuevo</button></div>
     <p class="muted" style="font-size:11px;margin-top:8px">Se abre una ventana de Meta donde elegís tu número. Meta te cobra cada mensaje en tu propia cuenta de WhatsApp Business.</p>
