@@ -487,7 +487,7 @@ body{padding-bottom:96px}
     <button onclick="sendChat()" style="background:var(--lavanda);color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer;font-size:14px">→</button>
   </div>
 </div>
-<button id="chatFab" onclick="toggleChat()" style="position:fixed;bottom:20px;right:20px;width:56px;height:56px;border-radius:50%;background:var(--lavanda);color:#fff;border:none;box-shadow:0 4px 16px rgba(31,81,48,.3);cursor:pointer;font-size:24px;z-index:100;display:flex;align-items:center;justify-content:center">💬</button>
+<button id="chatFab" hidden onclick="toggleChat()" style="display:none!important;position:fixed;bottom:20px;right:20px;width:56px;height:56px;border-radius:50%;background:var(--lavanda);color:#fff;border:none;box-shadow:0 4px 16px rgba(31,81,48,.3);cursor:pointer;font-size:24px;z-index:100;display:flex;align-items:center;justify-content:center">💬</button>
 
 <script>
 // ─── Toast para validaciones (reemplaza alert) ─────
