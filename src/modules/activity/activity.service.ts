@@ -64,7 +64,13 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
                 d.onboarding_emails_opt_out AS desuscripto,
                 (SELECT max(step) FROM doctor_onboarding_emails e WHERE e.doctor_id = d.id AND e.ok) AS recordatorios,
                 (SELECT count(*) FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id WHERE od.doctor_id = d.id)::int AS turnos,
-                (SELECT count(*) FROM prescriptions rx WHERE rx.doctor_id = d.id)::int AS recetas
+                (SELECT count(*) FROM prescriptions rx WHERE rx.doctor_id = d.id)::int AS recetas,
+                d.prueba_hasta,
+                (SELECT s.plan::text || '/' || s.status::text FROM subscriptions s WHERE s.doctor_id = d.id ORDER BY s.created_at DESC LIMIT 1) AS plan,
+                (SELECT o.name FROM organization_doctors od JOIN organizations o ON o.id = od.organization_id
+                  WHERE od.doctor_id = d.id ORDER BY od.is_owner DESC NULLS LAST LIMIT 1) AS consultorio,
+                (SELECT o.city FROM organization_doctors od JOIN organizations o ON o.id = od.organization_id
+                  WHERE od.doctor_id = d.id ORDER BY od.is_owner DESC NULLS LAST LIMIT 1) AS ciudad
            FROM doctors d ORDER BY d.created_at DESC LIMIT 300`),
       this.db.queryMany(
         `SELECT kind, user_type, email, detail, ip, created_at FROM auth_events ORDER BY created_at DESC LIMIT 200`),

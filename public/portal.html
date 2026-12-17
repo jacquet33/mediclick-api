@@ -1149,6 +1149,10 @@ async function renderCrecimiento(elId){
 
 // ─── Administración: altas y accesos ─────────────────────
 const EV_TXT={login_ok:['Ingresó','confirmed'],login_fail:['Login fallido','cancelled'],google_ok:['Ingresó con Google','confirmed'],google_signup:['Alta con Google','in_progress'],google_fail:['Google falló','cancelled'],register_doctor:['Alta de médico','in_progress'],register_patient:['Alta de paciente','in_progress'],register_fail:['Alta fallida','cancelled']};
+const PLAN_TXT={free:'Gratis',pro:'Profesional',centro:'Consultorio',centro10:'Consultorio',clinica:'Clínica'};
+function planTxt(m){const pr=m.prueba_hasta&&new Date(m.prueba_hasta)>new Date();const [p,st]=String(m.plan||'').split('/');
+  const base=p?`${PLAN_TXT[p]||p}${st&&st!=='active'?' ('+st+')':''}`:'Sin plan';
+  return pr?`<span class="badge-sm in_progress">Prueba 7 días</span><br><small class="muted">hasta ${new Date(m.prueba_hasta).toLocaleDateString('es-AR',{day:'numeric',month:'short'})}</small>`:base}
 const EST_MED={verified:['Verificado','confirmed'],pending:['En revisión','pending'],unverified:['Alta incompleta','no_show'],rejected:['Rechazado','cancelled']};
 async function abrirActividad(){
   const main=document.getElementById('mainContent');main.innerHTML='<div class="spinner"></div>';
@@ -1171,8 +1175,10 @@ async function abrirActividad(){
         <div class="act-bars">${d.porDia.map(x=>`<div title="${fmtDate(x.dia)}: ${x.logins} ingresos, ${x.medicos} médicos nuevos, ${x.pacientes} pacientes nuevos, ${x.fallidos} fallidos"><span style="height:${Math.round((x.logins)/max*100)}%" class="b1"></span><span style="height:${Math.round((x.medicos+x.pacientes)/max*100)}%" class="b2"></span><small>${x.dia.slice(8)}</small></div>`).join('')}</div>
         <p class="muted" style="font-size:11px;margin-top:6px"><i class="lg b1"></i> ingresos · <i class="lg b2"></i> altas nuevas. Los ingresos se registran desde hoy.</p></div>
       <div class="card"><div class="card-title" style="justify-content:space-between"><span>🩺 Médicos (${d.medicos.length})</span><span class="muted" style="font-size:12px">${r.recordatorios_enviados} recordatorios de alta enviados por email</span></div>
-        <div class="table-wrap"><table><tr><th>Médico</th><th>Estado</th><th>Le falta</th><th>Alta</th><th>Último ingreso</th><th>Uso</th><th></th></tr>
-        ${d.medicos.map(m=>{const e=EST_MED[m.estado]||[m.estado,''];const f=falta(m);return `<tr><td><b>${esc([m.first_name,m.last_name].filter(Boolean).join(' ')||'(sin nombre)')}</b><br><small class="muted">${esc(m.email||'')}${m.specialty?' · '+esc(m.specialty):''}</small></td>
+        <div class="table-wrap"><table><tr><th>Médico</th><th>Consultorio</th><th>Plan</th><th>Estado</th><th>Le falta</th><th>Alta</th><th>Último ingreso</th><th>Uso</th><th></th></tr>
+        ${d.medicos.map(m=>{const e=EST_MED[m.estado]||[m.estado,''];const f=falta(m);return `<tr><td><b>${esc([m.first_name,m.last_name].filter(Boolean).join(' ')||'(sin nombre)')}</b><br><small class="muted">${esc(m.email||'')}${m.specialty?' · '+esc(m.specialty):''}${m.phone?'<br>'+esc(m.phone):''}</small></td>
+          <td style="font-size:12px">${esc(m.consultorio||'—')}${m.ciudad?`<br><small class="muted">${esc(m.ciudad)}</small>`:''}</td>
+          <td style="font-size:12px">${planTxt(m)}</td>
           <td><span class="badge-sm ${e[1]}">${e[0]}</span>${m.nota?`<br><small class="muted">${esc(m.nota)}</small>`:''}</td>
           <td style="font-size:12px">${m.estado==='verified'?'—':(f.join(', ')||'revisión')}${m.recordatorios?`<br><small class="muted">📧 ${m.recordatorios} recordatorio${m.recordatorios>1?'s':''}</small>`:''}${m.desuscripto?'<br><small class="muted">no quiere emails</small>':''}</td>
           <td style="font-size:12px">${hace(m.created_at)}</td><td style="font-size:12px">${hace(m.last_login_at)}</td>
