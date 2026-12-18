@@ -82,6 +82,10 @@ jobs:
             docker logs trm-fisc-api 2>&1 | grep -E "Migración .* falló" | sed "s/\x1b\[[0-9;]*m//g" | sed -E "s/.*Migración //" | cut -c1-230 | head -15 | sed "s/^/FIS mig /"
             docker logs --since 3h trm-fisc-api 2>&1 | grep -iE "\[Fiscalizacion\]" | tail -8 | cut -c1-220 | sed "s/^/FIS log /"
             docker logs --since 3h mediclick-api 2>&1 | grep -iE "Migración|RegistroActividad|SegundoFactor|ERROR" | tail -6 | cut -c1-220 | sed "s/^/FIS prodlog /"
+            echo "TUR uptime=$(uptime -p) api_inicio=$(docker inspect -f "{{.State.StartedAt}}" mediclick-api | cut -c1-16) traefik_inicio=$(docker inspect -f "{{.State.StartedAt}}" traefik | cut -c1-16) reinicios_api=$(docker inspect -f "{{.RestartCount}}" mediclick-api)"
+            docker logs --since 6h traefik 2>&1 | grep -iE "level=(error|warn)|ERR|WRN" | sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g" | tail -8 | cut -c1-220 | sed "s/^/TUR traefik /"
+            journalctl --since "6 hours ago" -p warning --no-pager 2>/dev/null | grep -viE "sshd|pam_unix|Invalid user|Disconnected|authentication" | tail -6 | cut -c1-200 | sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g" | sed "s/^/TUR sys /"
+            dmesg 2>/dev/null | grep -iE "oom|link is down|eth0|reset" | tail -4 | cut -c1-160 | sed "s/^/TUR dmesg /"
           ' > out.txt 2>&1 || true
           echo "PUBKEY $(ssh-keygen -y -f k 2>/dev/null)" >> out.txt
           for d in tusrecetasmed.com www.tusrecetasmed.com; do echo "DOMINIO $d dns=$(dig +short $d A | tr "\n" , ) https=$(curl -s -m 10 -o /dev/null -w %{http_code} https://$d/api/v1/health || true) cert=$(echo | timeout 8 openssl s_client -connect $d:443 -servername $d 2>/dev/null | openssl x509 -noout -issuer -enddate 2>/dev/null | tr "\n" " " | head -c 160)" >> out.txt; done
