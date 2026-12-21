@@ -1100,6 +1100,13 @@ async function pedirRecordatorioWa(){
     if(!r.ok) throw new Error(d.message||'No se pudo agendar');
     const dia=new Date(selectedDate+'T12:00:00');dia.setDate(dia.getDate()-1);
     const cuando=dia.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'numeric'});
+    if(d.confirmacion==='por_whatsapp'&&d.whatsapp&&d.whatsapp.numero){
+      const href=`https://wa.me/${d.whatsapp.numero}?text=${encodeURIComponent(d.whatsapp.texto)}`;
+      document.getElementById('waRem').innerHTML=`<div class="wa-rem-ok"><strong>Último paso: mandanos un WhatsApp</strong>
+        <span>Tocá el botón: se abre WhatsApp con el mensaje listo, solo tenés que enviarlo. Te respondemos al instante con la confirmación de tu turno y el día anterior te lo recordamos.</span>
+        <a href="${href}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;padding:14px 16px;border-radius:12px;background:#25D366;color:#fff;font-weight:700;font-size:16px;text-decoration:none">📲 Recibir confirmación por WhatsApp</a></div>`;
+      return;
+    }
     const yaLlega=d.confirmacion==='enviada';
     window._waRemHtml=window._waRemHtml||null;
     document.getElementById('waRem').innerHTML=`<div class="wa-rem-ok"><strong>✓ Recordatorio agendado</strong>

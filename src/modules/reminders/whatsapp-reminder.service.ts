@@ -160,6 +160,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         /13200[01]/.test(m) ? 'Meta todavía está revisando el mensaje de confirmación. Probá de nuevo en un rato.' :
         /"code":\s*190|OAuth|token/i.test(m) ? 'La conexión con Meta venció. Desconectá tu WhatsApp y volvé a conectarlo.' :
         /131042|payment/i.test(m) ? 'Tu cuenta de WhatsApp Business no tiene un medio de pago cargado en Meta.' :
+        /SIN_VENTANA/.test(m) ? 'Tenés activado el modo sin costo: los mensajes pagos de Meta (como esta prueba) no se envían. Tus pacientes reciben la confirmación gratis cuando te escriben desde el botón de su reserva.' :
         /133010|not registered/i.test(m) ? 'El número conectado todavía no terminó de registrarse en Meta. Esperá unos minutos y probá de nuevo.' :
         'Meta rechazó el mensaje. Escribinos a support@tusrecetasmed.com y lo revisamos.';
       throw new BadRequestException(motivo);
@@ -205,11 +206,13 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
 
     // Mensaje de confirmación inmediato: el paciente comprueba que su número quedó bien cargado.
     // Usa la plantilla WHATSAPP_TEMPLATE_CONFIRM (aprobada en Meta). Sin WhatsApp Business configurado no se envía nada.
-    let confirmacion: 'enviada' | 'error' | 'no_configurado' | 'limite' = 'no_configurado';
+    let confirmacion: 'enviada' | 'error' | 'no_configurado' | 'limite' | 'por_whatsapp' = 'no_configurado';
     const medico = await this.db.queryOne(
       `SELECT od.doctor_id FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id WHERE a.id = $1`, [appt.id]);
     const cred = await this.cuentas.credenciales(medico?.doctor_id);
     const plantilla = cred ? 'confirmacion_turno' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
+    const sinCosto = !!cred && await this.soloGratis(medico?.doctor_id);
+    let porWhatsapp: { numero: string; texto: string } | null = null;
     const cupo = (cred || this.centralMedicos) && plantilla ? await this.planes.puedeEnviarWaAuto(medico?.doctor_id) : { ok: true };
     if (!cupo.ok) confirmacion = 'limite';
     else if ((cred || this.centralMedicos) && plantilla) {
@@ -219,18 +222,28 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
            FROM appointments a JOIN patients p ON p.id = a.patient_id
            JOIN organization_doctors od ON od.id = a.org_doctor_id JOIN doctors d ON d.id = od.doctor_id
           WHERE a.id = $1`, [appt.id]);
+      const dia = t?.fecha ? `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][t.dow] || ''} ${t.fecha}`.trim() : '';
       try {
-        const dia = t?.fecha ? `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][t.dow] || ''} ${t.fecha}`.trim() : '';
         const r = await this.enviarAhorrando(cred, numero, [t?.first_name || 'paciente', t?.doctor_name || '', dia, t?.hora || ''], plantilla,
-          `Hola ${t?.first_name || ''}, tu turno con Dr/a. ${t?.doctor_name || ''} quedó agendado para el ${dia} a las ${t?.hora || ''} hs. Te lo vamos a recordar el día anterior por este medio. Si tenés alguna duda, respondé este mensaje.`);
+          `Hola ${t?.first_name || ''}, tu turno con Dr/a. ${t?.doctor_name || ''} quedó agendado para el ${dia} a las ${t?.hora || ''} hs. Te lo vamos a recordar el día anterior por este medio. Si tenés alguna duda, respondé este mensaje.`, sinCosto);
         confirmacion = 'enviada';
         await this.planes.registrarEnvio(medico?.doctor_id, 'confirmacion', '+' + numero, appt.id, r.wamid, r.cobrable);
       } catch (e: any) {
-        confirmacion = 'error';
-        this.logger.warn(`Confirmación WhatsApp ${appt.id}: ${e.message}`);
+        if (e?.message === 'SIN_VENTANA') {
+          // Sin costo: el paciente nos escribe primero (botón en su pantalla) y le contestamos gratis
+          const cta = await this.db.queryOne<{ display_phone: string }>(`SELECT display_phone FROM doctor_whatsapp_accounts WHERE doctor_id = $1`, [medico?.doctor_id]);
+          porWhatsapp = {
+            numero: String(cta?.display_phone || '').replace(/\D/g, ''),
+            texto: `Hola! Reservé un turno con Dr/a. ${t?.doctor_name || ''} para el ${dia} a las ${t?.hora || ''} hs. Quiero recibir la confirmación y el recordatorio por acá. Código ${WhatsappReminderService.codigoTurno(appt.id)}`,
+          };
+          confirmacion = 'por_whatsapp' as any;
+        } else {
+          confirmacion = 'error';
+          this.logger.warn(`Confirmación WhatsApp ${appt.id}: ${e.message}`);
+        }
       }
     }
-    return { ok: true, phone: nuevo, appointmentId: appt.id, confirmacion, automatico: !!cred || this.centralMedicos };
+    return { ok: true, phone: nuevo, appointmentId: appt.id, confirmacion, automatico: !!cred || this.centralMedicos, whatsapp: porWhatsapp };
   }
 
   /**
@@ -314,15 +327,23 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         }
         try {
           const cred = await this.cuentas.credenciales(t.doctor_id);
+          const sinCosto = !!cred && await this.soloGratis(t.doctor_id);
           const hora = String(t.start_time).substring(0, 5), lugar = t.lugar || 'el consultorio';
           const r = await this.enviarAhorrando(cred, String(t.phone).replace(/\D/g, ''), [t.first_name || 'paciente', t.doctor_name, hora, lugar],
             cred ? 'recordatorio_turno_botones' : undefined,
-            `Hola ${t.first_name || ''}, te recordamos tu turno de mañana con Dr/a. ${t.doctor_name} a las ${hora} hs en ${lugar}. Si no podés asistir o tenés alguna duda, respondé este mensaje.`);
+            `Hola ${t.first_name || ''}, te recordamos tu turno de mañana con Dr/a. ${t.doctor_name} a las ${hora} hs en ${lugar}. Si no podés asistir o tenés alguna duda, respondé este mensaje.`, sinCosto);
           const wamid = r.wamid;
           if (wamid) await this.db.query(`UPDATE appointments SET whatsapp_reminder_wamid = $2, whatsapp_reminder_status = 'sent' WHERE id = $1`, [id, wamid]);
           await this.planes.registrarEnvio(t.doctor_id, 'recordatorio', t.phone, id, wamid, r.cobrable);
           enviados++;
         } catch (e: any) {
+          if (e?.message === 'SIN_VENTANA') {
+            // Sin costo: queda en el Dashboard para enviarlo con un botón desde la app (gratis)
+            await this.db.query(
+              `UPDATE appointments SET whatsapp_reminder_sent_at = NULL, whatsapp_reminder_channel = NULL, whatsapp_auto_omitido_at = now(),
+                      whatsapp_reminder_error = NULL WHERE id = $1`, [id]);
+            continue;
+          }
           errores++;
           await this.db.query(
             `UPDATE appointments SET whatsapp_reminder_error = $2 WHERE id = $1`,
@@ -344,15 +365,15 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     const r = await this.db.queryOne(
       `INSERT INTO doctor_reminder_settings (doctor_id) VALUES ($1)
        ON CONFLICT (doctor_id) DO UPDATE SET doctor_id = EXCLUDED.doctor_id
-       RETURNING whatsapp_reminder_mode, whatsapp_reminder_all, wa_respuestas_auto, wa_respuesta_texto`,
+       RETURNING whatsapp_reminder_mode, whatsapp_reminder_all, wa_respuestas_auto, wa_respuesta_texto, wa_solo_gratis`,
       [doctorId],
     );
     const propio = !!(await this.cuentas.credenciales(doctorId));
     return { modo: r.whatsapp_reminder_mode, todos: r.whatsapp_reminder_all, automaticoDisponible: this.centralMedicos || propio, whatsappPropio: propio,
-      respuestasAuto: r.wa_respuestas_auto !== false, respuestaTexto: r.wa_respuesta_texto || '' };
+      respuestasAuto: r.wa_respuestas_auto !== false, respuestaTexto: r.wa_respuesta_texto || '', soloGratis: !!r.wa_solo_gratis };
   }
 
-  async setModo(doctorId: string, modo?: string, todos?: boolean, respuestasAuto?: boolean, respuestaTexto?: string) {
+  async setModo(doctorId: string, modo?: string, todos?: boolean, respuestasAuto?: boolean, respuestaTexto?: string, soloGratis?: boolean) {
     if (modo && !['manual', 'auto'].includes(modo)) throw new BadRequestException('Modo inválido');
     if (modo === 'auto' && !this.centralMedicos && !(await this.cuentas.credenciales(doctorId))) throw new BadRequestException('Para el envío automático conectá tu WhatsApp Business. Mientras tanto usá el modo manual.');
     await this.db.query(
@@ -361,6 +382,9 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
          whatsapp_reminder_all = COALESCE($3, doctor_reminder_settings.whatsapp_reminder_all), updated_at = now()`,
       [doctorId, modo ?? null, typeof todos === 'boolean' ? todos : null],
     );
+    if (typeof soloGratis === 'boolean') {
+      await this.db.query(`UPDATE doctor_reminder_settings SET wa_solo_gratis = $2, updated_at = now() WHERE doctor_id = $1`, [doctorId, soloGratis]);
+    }
     if (typeof respuestasAuto === 'boolean' || typeof respuestaTexto === 'string') {
       await this.db.query(
         `UPDATE doctor_reminder_settings SET wa_respuestas_auto = COALESCE($2, wa_respuestas_auto),
@@ -420,7 +444,17 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
    * sale como mensaje libre, que Meta no cobra como plantilla (entra en las respuestas gratis del mes).
    * Si no, va la plantilla (paga). Devuelve si el envío es cobrable, para medir el costo real.
    */
-  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string): Promise<{ wamid: string | null; cobrable: boolean }> {
+  /** ¿El médico eligió no gastar en WhatsApp? (sólo respuestas gratis dentro de las 24 h) */
+  async soloGratis(doctorId?: string | null): Promise<boolean> {
+    if (!doctorId) return false;
+    const r = await this.db.queryOne<{ wa_solo_gratis: boolean }>(`SELECT wa_solo_gratis FROM doctor_reminder_settings WHERE doctor_id = $1`, [doctorId]).catch(() => null);
+    return !!r?.wa_solo_gratis;
+  }
+
+  /** Código corto del turno para que el paciente lo mande por WhatsApp (6 caracteres del id) */
+  static codigoTurno(id: string): string { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
+
+  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string, sinCosto = false): Promise<{ wamid: string | null; cobrable: boolean }> {
     if (cred) {
       const v = await this.db.queryOne<{ from_phone: string }>(
         `SELECT from_phone FROM whatsapp_events
@@ -443,6 +477,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         } catch (e: any) { this.logger.warn(`Mensaje libre: ${e.message}; se usa la plantilla`); }
       }
     }
+    if (sinCosto) throw new Error('SIN_VENTANA');
     return { wamid: await this.enviarPlantilla(numero, vars, plantilla, cred), cobrable: true };
   }
 
@@ -480,6 +515,12 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async enviarPlantillaA(to: string, vars: string[], plantilla?: string, cred?: CredWa | null, boton?: string) {
+    // Modo sin costo: ninguna plantilla paga sale del número de ese médico
+    if (cred) {
+      const g = await this.db.queryOne(`SELECT 1 FROM doctor_whatsapp_accounts w JOIN doctor_reminder_settings rs ON rs.doctor_id = w.doctor_id
+                                          WHERE w.phone_number_id = $1 AND rs.wa_solo_gratis`, [cred.phoneNumberId]).catch(() => null);
+      if (g) throw new Error('SIN_VENTANA');
+    }
     const phoneId = cred?.phoneNumberId || await this.phoneIdCentral();
     const token = cred?.token || this.config.get('WHATSAPP_TOKEN');
     const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;

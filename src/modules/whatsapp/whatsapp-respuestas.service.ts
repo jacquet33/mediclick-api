@@ -70,6 +70,7 @@ export class WhatsappRespuestasService {
     if (!from) return;
     const texto = m?.text?.body || m?.button?.text || m?.button?.payload || m?.interactive?.button_reply?.title || m?.interactive?.list_reply?.title || '';
 
+    const codigo = (String(texto).toUpperCase().match(/C[OÓ]DIGO\s+([A-F0-9]{6})/) || [])[1] || null;
     // ¿De qué consultorio es el número que recibió el mensaje?
     const cuenta = pnid ? await this.db.queryOne<{ doctor_id: string }>(`SELECT doctor_id FROM doctor_whatsapp_accounts WHERE phone_number_id = $1`, [pnid]) : null;
     const central = !cuenta && await this.wa.esNumeroCentral(pnid);
@@ -91,11 +92,12 @@ export class WhatsappRespuestasService {
          LEFT JOIN booking_settings bs ON bs.org_doctor_id = od.id
         WHERE a.status NOT IN ('cancelled','completed','no_show')
           AND (a.date + a.start_time) AT TIME ZONE 'America/Argentina/Buenos_Aires' > now() - interval '2 hours'
-          AND right(regexp_replace(COALESCE(a.whatsapp_reminder_phone, p.phone, ''), '\\D', '', 'g'), 10) = $1
+          AND (right(regexp_replace(COALESCE(a.whatsapp_reminder_phone, p.phone, ''), '\\D', '', 'g'), 10) = $1
+               OR ($3::text IS NOT NULL AND upper(left(replace(a.id::text, '-', ''), 6)) = $3))
           AND ($2::uuid[] IS NULL AND NOT EXISTS (SELECT 1 FROM doctor_whatsapp_accounts w WHERE w.doctor_id = od.doctor_id)
                OR od.doctor_id = ANY($2::uuid[]))
-        ORDER BY a.date, a.start_time LIMIT 1`,
-      [clave, medicosDelNumero],
+        ORDER BY (upper(left(replace(a.id::text, '-', ''), 6)) = $3) DESC NULLS LAST, a.date, a.start_time LIMIT 1`,
+      [clave, medicosDelNumero, codigo],
     );
     const doctorId = turno?.doctor_id || cuenta?.doctor_id || null;
 
@@ -138,6 +140,15 @@ export class WhatsappRespuestasService {
     const link = slugMedico ? `${this.base}/${slugMedico}` : this.base;
     const accion = intencion(texto);
 
+    // Pidió la confirmación desde el botón de su reserva (modo sin costo): se le contesta gratis y queda
+    // anotado su número para el recordatorio
+    if (turno && codigo) {
+      await this.db.query(
+        `UPDATE appointments SET whatsapp_reminder = true, whatsapp_reminder_phone = $2,
+                whatsapp_reminder_requested_at = COALESCE(whatsapp_reminder_requested_at, now()) WHERE id = $1`, [turno.id, '+' + from]);
+      await responder(`¡Listo, ${turno.first_name}! Tu turno con Dr/a. ${turno.medico} quedó agendado para el ${cuando}. El día anterior te lo recordamos por acá.\n\nRespondé *SI* para confirmarlo o *CANCELAR* si no podés asistir.`, 'confirmacion_gratis');
+      return;
+    }
     if (turno && accion === 'confirmar') {
       await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()) WHERE id = $1`, [turno.id]);
       await responder(`¡Gracias, ${turno.first_name}! Tu turno del ${cuando} con Dr/a. ${turno.medico} quedó confirmado. Te esperamos.`);

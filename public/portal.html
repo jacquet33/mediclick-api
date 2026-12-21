@@ -2286,6 +2286,7 @@ async function loadConfig(){
           <label style="${waCfg?.automaticoDisponible?'':'opacity:.55'}"><input type="radio" name="recModo" value="auto" ${waCfg?.modo==='auto'?'checked':''} ${waCfg?.automaticoDisponible?'':'disabled'}> <span><b>Automático</b> — se envía solo desde WhatsApp Business.${waCfg?.automaticoDisponible?'':' <i>Disponible cuando se conecte el número de WhatsApp Business.</i>'}</span></label>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:10px"><input type="checkbox" id="recTodos" ${waCfg?.todos!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--primary)"> Recordar a todos los turnos (si no, solo a quienes lo pidieron al reservar)</label>
+        ${waCfg?.whatsappPropio?`<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px"><input type="checkbox" id="recGratis" ${waCfg?.soloGratis?'checked':''} style="width:18px;height:18px;accent-color:var(--primary);margin-top:1px"> <span><b>Sin costo en Meta</b> — no se usan mensajes pagos. El paciente toca un botón al reservar y te escribe por WhatsApp; la confirmación le llega gratis. Los recordatorios que no entren gratis quedan en el Dashboard para enviarlos con un botón desde tu WhatsApp.</span></label>`:''}
         <p id="recUso" class="muted" style="font-size:12px;margin-top:8px"></p>
         <p id="recMsg" class="muted" style="font-size:12px;margin-top:8px"></p>
       </div>
@@ -2307,8 +2308,8 @@ async function loadConfig(){
         <p class="muted" style="font-size:13px">El chatbot está disponible en tu página de reservas. Responde preguntas frecuentes de tus pacientes automáticamente.</p>
         <a href="/reservar/${bkSettings?.public_slug||bkSettings?.slug||''}" target="_blank" class="btn btn-sm btn-outline" style="display:inline-flex;width:auto;padding:8px 16px;margin-top:8px;text-decoration:none">Ver chatbot en acción</a>
       </div>`;
-    const guardarRec=async()=>{const modo=document.querySelector('input[name=recModo]:checked')?.value,todos=document.getElementById('recTodos').checked,m=document.getElementById('recMsg');
-      try{await apiFetch('/api/v1/reminders/whatsapp/config',{method:'PUT',body:{modo,todos}});m.textContent='✅ Guardado';m.style.color='var(--success)'}catch(e){m.textContent=e.message;m.style.color='var(--danger)'}};
+    const guardarRec=async()=>{const modo=document.querySelector('input[name=recModo]:checked')?.value,todos=document.getElementById('recTodos').checked,m=document.getElementById('recMsg'),gEl=document.getElementById('recGratis');
+      try{await apiFetch('/api/v1/reminders/whatsapp/config',{method:'PUT',body:{modo,todos,...(gEl?{soloGratis:gEl.checked}:{})}});m.textContent='✅ Guardado';m.style.color='var(--success)'}catch(e){m.textContent=e.message;m.style.color='var(--danger)'}};
     document.querySelectorAll('#cfgRec input').forEach(i=>i.onchange=guardarRec);
     const rg=document.getElementById('respGuardar');
     if(rg){const guardarResp=async()=>{const m=document.getElementById('respMsg');
