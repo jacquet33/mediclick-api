@@ -160,7 +160,7 @@ export class WhatsappRespuestasService {
           SELECT 1 FROM whatsapp_events x, jsonb_array_elements(COALESCE(x.payload->'value'->'message_echoes', '[]'::jsonb)) e
            WHERE x.kind = 'other' AND x.payload->>'field' = 'smb_message_echoes' AND x.created_at > now() - interval '36 hours'
              AND right(regexp_replace(COALESCE(e->>'to', ''), '\\D', '', 'g'), 10) = $1)`, [clave]).catch(() => null);
-    if (charlaReciente && accion !== 'cancelar') {
+    if (charlaReciente && accion !== 'cancelar' && !esBoton) {
       if (turno && accion === 'confirmar') {
         await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()) WHERE id = $1`, [turno.id]);
       }

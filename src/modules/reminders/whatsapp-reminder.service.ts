@@ -331,7 +331,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
           const hora = String(t.start_time).substring(0, 5), lugar = t.lugar || 'el consultorio';
           const r = await this.enviarAhorrando(cred, String(t.phone).replace(/\D/g, ''), [t.first_name || 'paciente', t.doctor_name, hora, lugar],
             cred ? 'recordatorio_turno_botones' : undefined,
-            `Hola ${t.first_name || ''}, te recordamos tu turno de mañana con Dr/a. ${t.doctor_name} a las ${hora} hs en ${lugar}. Si no podés asistir o tenés alguna duda, respondé este mensaje.`, sinCosto);
+            `Hola ${t.first_name || ''}, te recordamos tu turno de mañana con Dr/a. ${t.doctor_name} a las ${hora} hs en ${lugar}. ¿Asistís?`, sinCosto, ['Confirmo', 'Necesito cancelar']);
           const wamid = r.wamid;
           if (wamid) await this.db.query(`UPDATE appointments SET whatsapp_reminder_wamid = $2, whatsapp_reminder_status = 'sent' WHERE id = $1`, [id, wamid]);
           await this.planes.registrarEnvio(t.doctor_id, 'recordatorio', t.phone, id, wamid, r.cobrable);
@@ -454,7 +454,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   /** Código corto del turno para que el paciente lo mande por WhatsApp (6 caracteres del id) */
   static codigoTurno(id: string): string { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
 
-  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string, sinCosto = false): Promise<{ wamid: string | null; cobrable: boolean }> {
+  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string, sinCosto = false, botones?: string[]): Promise<{ wamid: string | null; cobrable: boolean }> {
     if (cred) {
       const v = await this.db.queryOne<{ from_phone: string }>(
         `SELECT from_phone FROM whatsapp_events
@@ -466,7 +466,11 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
           const r = await fetch(`https://graph.facebook.com/v21.0/${cred.phoneNumberId}/messages`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${cred.token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messaging_product: 'whatsapp', to: v.from_phone, type: 'text', text: { body: texto.slice(0, 1000) } }),
+            // Dentro de las 24 h los mensajes con botones también son gratis (no son plantilla)
+            body: JSON.stringify(botones?.length
+              ? { messaging_product: 'whatsapp', to: v.from_phone, type: 'interactive', interactive: { type: 'button', body: { text: texto.slice(0, 1000) },
+                  action: { buttons: botones.slice(0, 3).map((t, i) => ({ type: 'reply', reply: { id: `b${i}`, title: t.slice(0, 20) } })) } } }
+              : { messaging_product: 'whatsapp', to: v.from_phone, type: 'text', text: { body: texto.slice(0, 1000) } }),
             signal: AbortSignal.timeout(15_000),
           });
           if (r.ok) {
