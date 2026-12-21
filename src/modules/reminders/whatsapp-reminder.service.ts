@@ -24,12 +24,13 @@ import { PlanesService } from '../subscriptions/planes.service';
  *   Si no podés asistir, avisá al consultorio.
  */
 /** Plantillas del seguimiento post-consulta: si no están aprobadas, se reintenta más tarde (nunca hello_world) */
-const SIN_HELLO_WORLD = ['resumen_consulta', 'resumen_consulta_v2', 'seguimiento_consulta', 'control_turno', 'turno_cancelado_consultorio', 'turno_disponible_espera', 'ausente_reprogramar', 'receta_disponible'];
+const SIN_HELLO_WORLD = ['resumen_consulta', 'resumen_consulta_v2', 'resumen_consulta_v3', 'seguimiento_consulta', 'control_turno', 'turno_cancelado_consultorio', 'turno_disponible_espera', 'ausente_reprogramar', 'receta_disponible'];
 
 /** Plantillas nuevas y la anterior equivalente a usar mientras Meta no las apruebe (mismas variables) */
 const PLANTILLA_PREVIA: Record<string, string> = {
   recordatorio_turno_botones: 'recordatorio_turno',
   turno_reprogramado: 'confirmacion_turno',
+  resumen_consulta_v3: 'resumen_consulta_v2',
   resumen_consulta_v2: 'resumen_consulta',
 };
 

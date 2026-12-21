@@ -251,7 +251,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
         WHERE id = $1 AND resumen_enviado_at IS NULL RETURNING id`, [id]);
     if (!tomado) return { ok: true };
     try {
-      const wamid = await this.plantilla(c, 'resumen_consulta_v2',
+      const wamid = await this.plantilla(c, 'resumen_consulta_v3',
         [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
       await this.db.query(`UPDATE consulta_seguimientos SET resumen_wamid = $2, resumen_error = NULL WHERE id = $1`, [id, wamid]);
       return { ok: true };

@@ -84,6 +84,13 @@ export const PLANTILLAS = [
     example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
     buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
   },
+  // v3: texto de aviso de servicio (Meta rechazó v1 y v2 por "Category mismatch")
+  {
+    name: 'resumen_consulta_v3',
+    text: 'Hola {{1}}, el resumen de tu consulta con Dr/a. {{2}} del {{3}} ya está disponible. Podés verlo desde el botón; por seguridad te vamos a pedir parte de tu DNI.',
+    example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
+    buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
+  },
   // Receta electrónica (cuando se habilite ReNaPDiS)
   {
     name: 'receta_disponible',
