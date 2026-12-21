@@ -21,12 +21,9 @@ const { Pool } = require('pg');
 })();
 ;(async () => {
   const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-  const r = await db.query(`SELECT coalesce(payload->'entry'->0->'changes'->0->>'field', payload->>'object', '?') f,
-      (payload->'entry'->0->'changes'->0->'value' ? 'statuses') st, (payload->'entry'->0->'changes'->0->'value' ? 'messages') ms, count(*)::int n,
-      to_char(max(created_at) AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM HH24:MI') u,
-      left(string_agg(DISTINCT coalesce(payload->'entry'->0->'changes'->0->'value'->'statuses'->0->>'status',''), ','), 60) estados,
-      left(string_agg(DISTINCT coalesce(payload->'entry'->0->'changes'->0->'value'->'statuses'->0->'errors'->0->>'code',''), ','), 60) errores
-    FROM whatsapp_events WHERE kind='other' AND created_at > '2026-12-17 16:00' GROUP BY 1,2,3 ORDER BY n DESC LIMIT 10`);
-  for (const x of r.rows) console.log(`ALTA other field=${x.f} statuses=${x.st} messages=${x.ms} n=${x.n} último=${x.u} estados=${x.estados} errores=${x.errores}`);
+  const r = await db.query(`SELECT payload->>'field' f, count(*)::int n, to_char(max(created_at) AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM HH24:MI') u,
+      left(regexp_replace(max(coalesce(payload->'value'->>'event','') || ' ' || coalesce(payload->'value'->>'decision','') || ' ' || coalesce(payload->'value'->'ban_info'->>'waba_ban_state','') || ' ' || coalesce(payload->'value'->>'message_template_name','') || ' ' || coalesce(payload->'value'->>'reason','')), '[0-9]{6,}', '#', 'g'), 160) d
+    FROM whatsapp_events WHERE kind='other' AND created_at > '2026-12-15' GROUP BY 1 ORDER BY 3 DESC`);
+  for (const x of r.rows) console.log(`ALTA otro field=${x.f} n=${x.n} último=${x.u} ej=${x.d}`);
   await db.end();
 })();
