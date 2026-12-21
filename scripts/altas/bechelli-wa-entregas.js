@@ -13,3 +13,9 @@ const { Pool } = require('pg');
   console.log(`ALTA eventos de estado 48h=${ev.rows[0].n} último=${ev.rows[0].u ? new Date(ev.rows[0].u).toISOString().slice(0, 16) : '-'}`);
   await db.end();
 })().catch((e) => { console.log('ALTA error', String(e.message).slice(0, 200)); process.exit(1); });
+;(async () => {
+  const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const r = await db.query(`SELECT kind, count(*)::int n, to_char(max(created_at) AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM HH24:MI') u FROM whatsapp_events WHERE created_at > now() - interval '10 days' GROUP BY kind`);
+  console.log('ALTA eventos 10d por tipo: ' + r.rows.map((x) => `${x.kind}=${x.n} (último ${x.u})`).join(' | '));
+  await db.end();
+})();
