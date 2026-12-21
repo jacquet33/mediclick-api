@@ -149,6 +149,24 @@ export class WhatsappRespuestasService {
       await responder(`¡Listo, ${turno.first_name}! Tu turno con Dr/a. ${turno.medico} quedó agendado para el ${cuando}. El día anterior te lo recordamos por acá.\n\nRespondé *SI* para confirmarlo o *CANCELAR* si no podés asistir.`, 'confirmacion_gratis');
       return;
     }
+    // ¿El consultorio le escribió hace poco (a mano desde la app o un aviso del sistema)? Entonces lo que
+    // contesta el paciente ("gracias", "ok", "dale") es parte de esa charla: no se responde nada automático.
+    // Solo se marca la confirmación ("SI") y se respeta un "CANCELAR" explícito.
+    const charlaReciente = await this.db.queryOne(
+      `SELECT 1 WHERE EXISTS (
+          SELECT 1 FROM whatsapp_envios WHERE right(regexp_replace(telefono, '\\D', '', 'g'), 10) = $1
+             AND tipo <> 'prueba' AND created_at > now() - interval '36 hours')
+        OR EXISTS (
+          SELECT 1 FROM whatsapp_events x, jsonb_array_elements(COALESCE(x.payload->'value'->'message_echoes', '[]'::jsonb)) e
+           WHERE x.kind = 'other' AND x.payload->>'field' = 'smb_message_echoes' AND x.created_at > now() - interval '36 hours'
+             AND right(regexp_replace(COALESCE(e->>'to', ''), '\\D', '', 'g'), 10) = $1)`, [clave]).catch(() => null);
+    if (charlaReciente && accion !== 'cancelar') {
+      if (turno && accion === 'confirmar') {
+        await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()) WHERE id = $1`, [turno.id]);
+      }
+      return;
+    }
+
     if (turno && accion === 'confirmar') {
       await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()) WHERE id = $1`, [turno.id]);
       await responder(`¡Gracias, ${turno.first_name}! Tu turno del ${cuando} con Dr/a. ${turno.medico} quedó confirmado. Te esperamos.`);
