@@ -19,3 +19,14 @@ const { Pool } = require('pg');
   console.log('ALTA eventos 10d por tipo: ' + r.rows.map((x) => `${x.kind}=${x.n} (último ${x.u})`).join(' | '));
   await db.end();
 })();
+;(async () => {
+  const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const r = await db.query(`SELECT coalesce(payload->'entry'->0->'changes'->0->>'field', payload->>'object', '?') f,
+      (payload->'entry'->0->'changes'->0->'value' ? 'statuses') st, (payload->'entry'->0->'changes'->0->'value' ? 'messages') ms, count(*)::int n,
+      to_char(max(created_at) AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM HH24:MI') u,
+      left(string_agg(DISTINCT coalesce(payload->'entry'->0->'changes'->0->'value'->'statuses'->0->>'status',''), ','), 60) estados,
+      left(string_agg(DISTINCT coalesce(payload->'entry'->0->'changes'->0->'value'->'statuses'->0->'errors'->0->>'code',''), ','), 60) errores
+    FROM whatsapp_events WHERE kind='other' AND created_at > '2026-12-17 16:00' GROUP BY 1,2,3 ORDER BY n DESC LIMIT 10`);
+  for (const x of r.rows) console.log(`ALTA other field=${x.f} statuses=${x.st} messages=${x.ms} n=${x.n} último=${x.u} estados=${x.estados} errores=${x.errores}`);
+  await db.end();
+})();
