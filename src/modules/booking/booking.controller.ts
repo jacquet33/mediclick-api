@@ -204,6 +204,10 @@ ${!cancelado && !msg ? `<div style="margin-top:20px;display:grid;gap:10px">
   <div style="font-weight:700">¿Asistís a tu turno?</div>
   ${form('confirmar', '✓ Sí, asisto', bVerde + (foco === 'confirmar' ? ';box-shadow:0 0 0 4px #BFE8CB' : ''))}
   ${form('cancelar', 'No, cancelar el turno', bRojo + (foco === 'cancelar' ? ';box-shadow:0 0 0 4px #F5D0D0' : ''))}</div>` : ''}
+${!cancelado && t.incompleto && t.slug ? `<div style="margin-top:18px;padding:16px;border-radius:14px;background:#FFF7E0">
+  <div style="font-weight:800">📝 Completá tus datos antes de la consulta</div>
+  <div style="font-size:14px;margin:4px 0 10px">DNI, fecha de nacimiento y obra social: así el día del turno no esperás en recepción.</div>
+  <a href="/registro/${e(t.slug)}" style="display:block;text-align:center;padding:13px;border-radius:12px;background:#B07A00;color:#fff;font-weight:800;text-decoration:none">Completar mis datos</a></div>` : ''}
 ${!cancelado ? `<div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap">
   <a href="${this.turnoEmail.googleLink(t)}" style="flex:1;text-align:center;padding:12px;border-radius:12px;background:#E8F0FE;color:#1A56C4;font-weight:700;text-decoration:none">📅 Google Calendar</a>
   <a href="/api/v1/public/booking/status/${e(token)}/calendario.ics" style="flex:1;text-align:center;padding:12px;border-radius:12px;background:#F1F1F1;color:#111;font-weight:700;text-decoration:none">🍎 iPhone</a></div>` : ''}

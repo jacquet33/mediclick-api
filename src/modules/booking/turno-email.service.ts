@@ -8,6 +8,7 @@ import { correTareas } from '../../common/rol';
 interface TurnoMail {
   id: string; fecha: string; inicio: string; fin: string; status: string;
   email: string | null; nombre: string; medico: string; consultorio: string; direccion: string | null; token: string | null;
+  slug: string | null; incompleto: boolean;
 }
 
 const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -43,7 +44,9 @@ export class TurnoEmailService implements OnModuleInit {
               to_char(COALESCE(a.end_time, a.start_time + interval '30 minutes'),'HH24:MI') fin, a.status::text status,
               NULLIF(trim(p.email),'') email, p.first_name nombre, d.first_name || ' ' || d.last_name medico,
               o.name consultorio, o.address direccion,
-              (SELECT br.confirmation_token FROM booking_requests br WHERE br.appointment_id = a.id ORDER BY br.created_at DESC LIMIT 1) token
+              (SELECT br.confirmation_token FROM booking_requests br WHERE br.appointment_id = a.id ORDER BY br.created_at DESC LIMIT 1) token,
+              (SELECT bs.public_slug FROM booking_settings bs WHERE bs.org_doctor_id = a.org_doctor_id LIMIT 1) slug,
+              (NULLIF(trim(coalesce(p.dni,'')),'') IS NULL OR NULLIF(trim(coalesce(p.insurance_provider,'')),'') IS NULL OR p.date_of_birth IS NULL) incompleto
          FROM appointments a JOIN patients p ON p.id = a.patient_id
          JOIN organization_doctors od ON od.id = a.org_doctor_id JOIN doctors d ON d.id = od.doctor_id
          JOIN organizations o ON o.id = a.organization_id
@@ -102,6 +105,9 @@ export class TurnoEmailService implements OnModuleInit {
       ${tk ? `<p style="margin:18px 0 6px;font-weight:700">${tipo === 'recordatorio' ? '¿Asistís?' : '¿Todo bien con el horario?'}</p>
       ${btn(`${b}/api/v1/public/booking/status/${tk}/turno?accion=confirmar`, '✓ Confirmo', '#1F6B36')}
       ${btn(`${b}/api/v1/public/booking/status/${tk}/turno?accion=cancelar`, 'Necesito cancelar', '#F2F2F2', '#A32F2F')}` : ''}
+      ${t.incompleto && t.slug ? `<div style="margin-top:18px;padding:14px 16px;border-radius:12px;background:#FFF7E0"><strong>📝 Completá tus datos antes de la consulta</strong><br>
+        <span style="font-size:14px">DNI, fecha de nacimiento y obra social. Así el día del turno no esperás en recepción.</span><br>
+        ${btn(`${b}/registro/${t.slug}`, 'Completar mis datos', '#B07A00')}</div>` : ''}
       <p style="color:#666;font-size:12px;margin-top:18px">Si no podés asistir, avisá con tiempo así el horario lo puede usar otro paciente.</p>`);
   }
 
