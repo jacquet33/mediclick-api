@@ -8,6 +8,9 @@ const { Pool } = require('pg');
   const p = await fetch(b + '/turno'); const html = await p.text();
   const i = await fetch(b + '/calendario.ics'); const ics = await i.text();
   console.log(`ALTA columnas=${cols.rows[0].n}/3 · pagina=${p.status} botones=${/Sí, asisto/.test(html)} formulario_datos=${/Completar mis datos/.test(html)} · ics=${i.status} ${i.headers.get('content-type')} vevent=${/BEGIN:VEVENT/.test(ics)} dtstart=${(ics.match(/DTSTART:(\d{8}T\d{4})/) || [])[1] ? 'ok' : 'no'}`);
-  console.log(`ALTA smtp configurado=${!!(process.env.SMTP_HOST || process.env.SMTP_USER || process.env.RESEND_API_KEY)}`);
+  const fs = require('fs'); let envf = ''; for (const f of ['/app/.env', '/app/.env.production']) { try { envf += fs.readFileSync(f, 'utf8'); } catch {} }
+  console.log(`ALTA smtp: env=${!!process.env.SMTP_HOST} archivo=${/^SMTP_HOST=\S+/m.test(envf)} claves=${Object.keys(process.env).filter((k) => /SMTP|MAIL|RESEND|BREVO/i.test(k)).join(',') || '-'}`);
+  const log = await db.query(`SELECT count(*)::int n FROM information_schema.tables WHERE table_name = 'email_log'`).catch(() => ({ rows: [{ n: 0 }] }));
+  console.log(`ALTA tabla email_log=${log.rows[0].n}`);
   await db.end();
 })().catch((e) => { console.log('ALTA error', String(e.message).slice(0, 200)); process.exit(1); });
