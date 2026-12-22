@@ -125,6 +125,7 @@ import { AiController } from './modules/ai/ai.controller';
 import { PatientDocumentsController, MyDocumentsController } from './modules/documents/documents.controller';
 import { WhatsappReminderController } from './modules/reminders/whatsapp-reminder.controller';
 import { DashboardController } from './modules/dashboard/dashboard.controller';
+import { WidgetController } from './modules/widget/widget.controller';
 import { DashboardService } from './modules/dashboard/dashboard.service';
 import { PaymentController } from './modules/payments/payment.controller';
 import { MercadoPagoService } from './modules/payments/mercadopago.service';
@@ -250,6 +251,7 @@ class HealthController {
     OnboardingController,
     PatientDocumentsController, MyDocumentsController, AiController, GrowthController, AdminActivityController, OnboardingPublicController, WhatsappReminderController, ReminderCronController,
     DashboardController,
+    WidgetController,
     PaymentController,
   ],
   providers: [
