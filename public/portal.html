@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TusRecetasMed">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B2A20">
@@ -738,6 +739,7 @@ function initApp(){
   if(_h==='baja'){window._abrirBaja=true;_h='plan'}
   navigateTo(_h&&/^[a-z-]+$/.test(_h)&&document.querySelector(`.nav-item[data-id="${_h}"]`)?_h:getDefaultSection());
   if(_h) history.replaceState(null,'',location.pathname);
+  if(userType!=='patient'&&new URLSearchParams(location.search).get('recepcion')==='1') setTimeout(abrirRecepcion,300);
   bannerApp();
   if(userData?.debe_cambiar_clave) setTimeout(()=>cambiarClave(true),400);
 }
@@ -772,6 +774,7 @@ function buildNav(){
         {id:'dashboard',icon:'📊',label:'Dashboard'},
         {id:'turnos',icon:'🗂️',label:'Turnos'},
         {id:'sala-espera',icon:'🏥',label:'Sala de espera'},
+        {id:'recepcion',icon:'📺',label:'Modo recepción'},
         {id:'agenda',icon:'📅',label:'Agenda'},
         {id:'config-agenda',icon:'🕘',label:'Configurar agenda'},
       ]},
@@ -811,6 +814,7 @@ function buildNav(){
         {id:'dashboard',icon:'📊',label:'Dashboard'},
         {id:'turnos',icon:'🗂️',label:'Turnos'},
         {id:'sala-espera',icon:'🏥',label:'Sala de espera'},
+        {id:'recepcion',icon:'📺',label:'Modo recepción'},
         {id:'agenda',icon:'📅',label:'Agenda'},
         {id:'config-agenda',icon:'🕘',label:'Configurar agenda'},
       ]},
@@ -832,6 +836,72 @@ const NAV_COLORES={'dashboard':'#1F5130','turnos':'#2E7BC4','sala-espera':'#7A5B
 const NAV_ICONS={'dashboard':'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>','turnos':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="m9 13 2 2 4-4"/>','sala-espera':'<path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M6 19v2M18 19v2"/>','agenda':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>','config-agenda':'<path d="M21 11V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6"/><path d="M16 3v4M8 3v4M3 10h18"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.8v1.9l1.2 1"/>','pacientes':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>','historial':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/>','recetas':'<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>','waitlist':'<path d="M10 6h11M10 12h11M10 18h11"/><path d="M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>','obras-sociales':'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v6M9 11h6"/>','equipo':'<circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6"/><circle cx="18" cy="18" r="3"/><path d="M18 13.5v1.5M18 21v1.5M22.5 18H21M15 18h-1.5M21.2 14.8l-1 1M15.8 20.2l-1 1M21.2 21.2l-1-1M15.8 15.8l-1-1"/>','facturacion':'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>','matricula':'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 10h4M14 14h4M5 16.5c.6-1.2 1.7-2 3-2s2.4.8 3 2"/>','plan':'<circle cx="12" cy="8" r="6"/><path d="M15.5 13.5 17 22l-5-3-5 3 1.5-8.5"/>','config':'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.2a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.2a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.2a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.2a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>','mis-turnos':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>','reservar-turno':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/>','mi-historial':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>','mis-recetas':'<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>','mis-documentos':'<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>','mensajes':'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>','mi-perfil':'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'};
 const navIcon=(id,fb)=>NAV_ICONS[id]?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[id]}</svg>`:fb;
 
+
+// ─── Modo recepción: agenda del día a pantalla completa para una tablet ──────────
+let _rec={t:null,reloj:null,lock:null};
+const REC_EST={pending:['Pendiente','#8A6D1A','#FFF4D6'],pending_approval:['A aprobar','#8A6D1A','#FFF4D6'],pending_payment:['Falta pago','#8A6D1A','#FFF4D6'],
+  confirmed:['Confirmado','#1F6B36','#DFF3E3'],checked_in:['En sala','#0B5CAD','#DCEBFB'],in_progress:['Atendiendo','#6B2FA3','#EEE3FA'],
+  completed:['Atendido','#55606A','#ECEFF1'],no_show:['Ausente','#A32F2F','#FBE3E3']};
+async function abrirRecepcion(){
+  cerrarRecepcion();
+  const el=document.createElement('div');el.id='recepcion';
+  el.style.cssText='position:fixed;inset:0;z-index:9999;background:#F3F7F3;color:#16301F;overflow:auto;font-family:inherit';
+  el.innerHTML=`<div style="max-width:1400px;margin:0 auto;padding:24px 28px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+      <div><div id="recFecha" style="font-size:18px;color:#4B6352;font-weight:600;text-transform:capitalize"></div>
+      <div id="recHora" style="font-size:56px;font-weight:800;letter-spacing:-1px;line-height:1"></div></div>
+      <div style="display:flex;gap:10px;align-items:center"><span id="recAct" style="font-size:13px;color:#6B7F70"></span>
+      <button class="btn btn-outline" onclick="pantallaCompleta()">⛶ Pantalla completa</button>
+      <button class="btn btn-primary" onclick="cerrarRecepcion()">✕ Salir</button></div></div>
+    <div id="recKpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:20px 0"></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px" id="recCols">
+      <div class="card" style="margin:0"><div class="card-title" style="font-size:20px">📅 Agenda de hoy</div><div id="recAgenda"></div></div>
+      <div style="display:grid;gap:18px;align-content:start">
+        <div class="card" style="margin:0;border:2px solid #2E7D4F"><div class="card-title" style="font-size:20px">⏭️ Próximo paciente</div><div id="recProx"></div></div>
+        <div class="card" style="margin:0"><div class="card-title" style="font-size:20px">🏥 En sala de espera</div><div id="recSala"></div></div>
+        <div class="card" style="margin:0"><div class="card-title" style="font-size:20px">💬 Recordatorios de mañana</div><div id="recRec"></div></div>
+      </div></div>
+    <p style="text-align:center;color:#6B7F70;font-size:13px;margin-top:18px">Se actualiza solo cada 30 segundos · Para tenerlo como app: en el navegador de la tablet, "Agregar a pantalla de inicio"</p></div>`;
+  document.body.appendChild(el);
+  if(window.innerWidth<900) el.querySelector('#recCols').style.gridTemplateColumns='1fr';
+  const tic=()=>{const n=new Date();el.querySelector('#recHora').textContent=n.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+    el.querySelector('#recFecha').textContent=n.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})};
+  tic();_rec.reloj=setInterval(tic,1000);
+  try{_rec.lock=await navigator.wakeLock?.request('screen')}catch{}
+  document.addEventListener('visibilitychange',recVisible);
+  await recCargar();_rec.t=setInterval(recCargar,30000);
+}
+async function recVisible(){if(document.visibilityState==='visible'&&document.getElementById('recepcion')){try{_rec.lock=await navigator.wakeLock?.request('screen')}catch{}recCargar()}}
+function pantallaCompleta(){const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen||(()=>{})).call(e)}
+function cerrarRecepcion(){clearInterval(_rec.t);clearInterval(_rec.reloj);try{_rec.lock?.release()}catch{}_rec={t:null,reloj:null,lock:null};
+  document.removeEventListener('visibilitychange',recVisible);document.getElementById('recepcion')?.remove();try{document.fullscreenElement&&document.exitFullscreen()}catch{}}
+async function recCargar(){
+  const el=document.getElementById('recepcion');if(!el)return;
+  let d;try{d=await apiFetch('/api/v1/dashboard')}catch(e){el.querySelector('#recAct').textContent='⚠️ Sin conexión, reintentando…';return}
+  el.querySelector('#recAct').textContent='Actualizado '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  const t=d.today||{},lista=(t.schedule||[]).filter(a=>a.status!=='cancelled');
+  const kp=[['Turnos hoy',t.total||0,'#16301F'],['Confirmados',t.confirmed||0,'#1F6B36'],['En sala',(t.checkedIn||0),'#0B5CAD'],['Atendidos',t.completed||0,'#55606A'],['Ausentes',t.noShow||0,'#A32F2F']];
+  el.querySelector('#recKpi').innerHTML=kp.map(([l,v,c])=>`<div class="card" style="margin:0;padding:16px 18px"><div style="font-size:40px;font-weight:800;color:${c}">${v}</div><div style="color:#4B6352;font-weight:600">${l}</div></div>`).join('');
+  const hm=x=>String(x||'').slice(0,5), ahora=new Date().toTimeString().slice(0,5);
+  const chip=st=>{const e=REC_EST[st]||[st,'#555','#eee'];return `<span style="background:${e[2]};color:${e[1]};font-weight:700;border-radius:999px;padding:5px 12px;font-size:14px;white-space:nowrap">${e[0]}</span>`};
+  el.querySelector('#recAgenda').innerHTML=lista.length?lista.map(a=>{const pasado=hm(a.end_time||a.start_time)<ahora&&['completed','no_show'].includes(a.status);
+    return `<div style="display:grid;grid-template-columns:78px 1fr auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #E6EDE7;${pasado?'opacity:.55':''}">
+      <b style="font-size:22px">${hm(a.start_time)}</b><div><div style="font-size:19px;font-weight:700">${esc(a.patient_name||'')}</div>
+      ${a.reason?`<div style="color:#6B7F70;font-size:14px">${esc(a.reason)}</div>`:''}</div>${chip(a.status)}</div>`}).join('')
+    :'<p class="muted" style="font-size:18px;padding:20px 0;text-align:center">No hay turnos para hoy</p>';
+  const prox=lista.find(a=>['confirmed','pending','pending_approval','checked_in'].includes(a.status)&&hm(a.start_time)>=ahora)||lista.find(a=>a.status==='checked_in');
+  el.querySelector('#recProx').innerHTML=prox?`<div style="font-size:44px;font-weight:800">${hm(prox.start_time)}</div><div style="font-size:24px;font-weight:700">${esc(prox.patient_name||'')}</div><div style="margin-top:8px">${chip(prox.status)}</div>`
+    :'<p class="muted" style="font-size:18px">No hay más turnos hoy</p>';
+  const sala=lista.filter(a=>a.status==='checked_in');
+  el.querySelector('#recSala').innerHTML=sala.length?sala.map(a=>`<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:18px"><b>${esc(a.patient_name||'')}</b><span>${hm(a.start_time)}</span></div>`).join('')
+    :'<p class="muted" style="font-size:16px">Nadie esperando</p>';
+  let r=[];try{r=await apiFetch('/api/v1/reminders/whatsapp/pendientes')}catch{}
+  const lr=Array.isArray(r)?r:asList(r);
+  const porEnviar=lr.filter(x=>!x.enviado_at);
+  el.querySelector('#recRec').innerHTML=lr.length?`<div style="font-size:18px"><b>${lr.length-porEnviar.length}</b> enviados · <b style="color:${porEnviar.length?'#A86B00':'#1F6B36'}">${porEnviar.length}</b> por enviar</div>
+    ${porEnviar.length?'<p class="muted" style="font-size:14px;margin-top:6px">Enviálos desde el Dashboard con el botón de cada uno.</p>':''}`:'<p class="muted" style="font-size:16px">Sin turnos mañana</p>';
+}
+
 function navigateTo(id){
   currentSection=id;
   // Auto-close sidebar on mobile
@@ -847,6 +917,7 @@ function navigateTo(id){
     'seguridad':()=>loadSeguridad(),
     'config-agenda':loadConfigAgenda,
     'sala-espera':loadWaitingRoom,
+    'recepcion':()=>{abrirRecepcion();navigateTo(getDefaultSection())},
     'agenda':loadAgenda,
     'pacientes':loadPacientes,
     'recetas':loadRecetas,
