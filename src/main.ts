@@ -130,6 +130,7 @@ import { DashboardService } from './modules/dashboard/dashboard.service';
 import { PaymentController } from './modules/payments/payment.controller';
 import { MercadoPagoService } from './modules/payments/mercadopago.service';
 import { EmailService } from './modules/email/email.service';
+import { TurnoEmailService } from './modules/booking/turno-email.service';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule, ThrottlerStorage } from '@nestjs/throttler';
 import { IpThrottlerGuard } from './common/guards/ip-throttler.guard';
@@ -323,6 +324,7 @@ class HealthController {
     TiendaService,
     WhatsappRespuestasService,
     EmailService,
+    TurnoEmailService,
     { provide: APP_GUARD, useClass: ProGuard },
   ],
 })

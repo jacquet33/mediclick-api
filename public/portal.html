@@ -1367,6 +1367,14 @@ function _accionesTurno(a){
     default: return '';
   }
 }
+// Cómo se avisó / confirmó el turno (como "Notificado vía email" / "Confirmado por WhatsApp")
+function avisoCanal(a){
+  const c=a.confirmado_por, chip=(t,bg,fg)=>`<span class="badge-sm" style="background:${bg};color:${fg};margin-left:4px">${t}</span>`;
+  if(a.paciente_confirmo_at) return chip(c==='email'?'✓ Confirmó por email':c==='whatsapp'?'✓ Confirmó por WhatsApp':'✓ Confirmó','#DFF3E3','#1F6B36');
+  if(a.whatsapp_reminder_sent_at) return chip('Avisado por WhatsApp','#E7F8EC','#1F6B36');
+  if(a.email_recordatorio_at||a.email_confirmacion_at) return chip('📧 Avisado por email','#E3EEFB','#0B5CAD');
+  return '';
+}
 function filaTurno(a){
   const f=new Date((a.date||'').slice(0,10)+'T12:00:00');
   const tel=a.patient_phone?waReminderBtn(a.patient_phone,a.patient_name,fmtDateLong((a.date||'').slice(0,10)),a.start_time?.slice(0,5)):'';
@@ -1377,7 +1385,7 @@ function filaTurno(a){
       ${a.doctor_name&&(_medicos||[]).length>1?`<small>Dr/a. ${esc(a.doctor_name)}</small>`:''}
       ${a.cancelled_reason?`<small style="display:block;color:#993535">Motivo: ${esc(a.cancelled_reason)}</small>`:''}
     </div>
-    <div class="side"><span class="badge-sm ${a.status}">${statusLabel(a.status)}</span>
+    <div class="side"><span class="badge-sm ${a.status}">${statusLabel(a.status)}</span>${avisoCanal(a)}
     <div class="acts">${['confirmed','pending','pending_approval'].includes(a.status)?tel:''}${accionesTurno(a)}</div></div>
   </div>`;
 }

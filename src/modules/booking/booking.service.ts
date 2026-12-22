@@ -1,3 +1,4 @@
+import { TurnoEmailService } from './turno-email.service';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { AppointmentService } from '../appointments/appointment.service';
@@ -61,6 +62,7 @@ export class BookingService {
     private db: DatabaseService,
     private apptService: AppointmentService,
     private pushService: PushNotificationService,
+    private turnoEmail: TurnoEmailService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -438,7 +440,7 @@ export class BookingService {
       ).catch((e) => this.logger.warn(`No se pudo completar el paciente: ${e.message}`));
     }
 
-    return this.db.transaction(async (client) => {
+    const creado = await this.db.transaction(async (client) => {
       // Crear solicitud
       const booking = await client.query(
         `INSERT INTO booking_requests (
@@ -516,6 +518,9 @@ export class BookingService {
         } : null,
       };
     });
+    // Email con la invitación de calendario (si el paciente dejó su email)
+    if (creado.status === 'confirmed' && creado.booking?.appointment_id) this.turnoEmail.confirmacion(creado.booking.appointment_id);
+    return creado;
   }
 
   /** Consultar estado de una reserva por token */
@@ -699,7 +704,7 @@ export class BookingService {
       [booking.org_doctor_id],
     );
 
-    return this.db.transaction(async (client) => {
+    const aprobado = await this.db.transaction(async (client) => {
       // Crear paciente si no existe
       let patientId = booking.patient_id;
       if (!patientId) {
@@ -749,6 +754,8 @@ export class BookingService {
 
       return { appointment: apptResult.rows[0], patientId };
     });
+    if (aprobado?.appointment?.id) this.turnoEmail.confirmacion(aprobado.appointment.id);
+    return aprobado;
   }
 
   /** Rechazar solicitud */

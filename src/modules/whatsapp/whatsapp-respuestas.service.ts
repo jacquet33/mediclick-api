@@ -162,13 +162,13 @@ export class WhatsappRespuestasService {
              AND right(regexp_replace(COALESCE(e->>'to', ''), '\\D', '', 'g'), 10) = $1)`, [clave]).catch(() => null);
     if (charlaReciente && accion !== 'cancelar' && !esBoton) {
       if (turno && accion === 'confirmar') {
-        await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()) WHERE id = $1`, [turno.id]);
+        await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()), confirmado_por = COALESCE(confirmado_por, 'whatsapp') WHERE id = $1`, [turno.id]);
       }
       return;
     }
 
     if (turno && accion === 'confirmar') {
-      await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()) WHERE id = $1`, [turno.id]);
+      await this.db.query(`UPDATE appointments SET paciente_confirmo_at = COALESCE(paciente_confirmo_at, now()), confirmado_por = COALESCE(confirmado_por, 'whatsapp') WHERE id = $1`, [turno.id]);
       await responder(`¡Gracias, ${turno.first_name}! Tu turno del ${cuando} con Dr/a. ${turno.medico} quedó confirmado. Te esperamos.`);
       return;
     }

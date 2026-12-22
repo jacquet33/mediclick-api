@@ -8,6 +8,7 @@ import { CaptchaGuard } from '../../common/guards/captcha.guard';
 import { Controller, Get, Post, Put, Patch, Body, Param, Query } from '@nestjs/common';
 import { BookingService } from './booking.service';
 import { WhatsappReminderService } from '../reminders/whatsapp-reminder.service';
+import { TurnoEmailService } from './turno-email.service';
 import { CreateBookingDto, BookingSettingsDto } from '../../common/dto/booking.dto';
 import { PublicRegisterPatientDto } from '../../common/dto/public-patient.dto';
 import { UploadPaymentProofDto, CancelBookingDto, WhatsappReminderDto } from '../../common/dto/misc.dto';
@@ -23,7 +24,7 @@ import { PublicThrottle, StrictThrottle } from '../../common/decorators/throttle
 @PublicThrottle()
 @Controller('api/v1/public/booking')
 export class PublicBookingController {
-  constructor(private bookingService: BookingService, private waReminder: WhatsappReminderService, private schedules: ScheduleService) {}
+  constructor(private bookingService: BookingService, private waReminder: WhatsappReminderService, private schedules: ScheduleService, private turnoEmail: TurnoEmailService) {}
 
   /** POST /public/booking/status/:token/whatsapp-reminder — el paciente pide recordatorio 1 día antes */
   @Post('status/:token/whatsapp-reminder')
@@ -148,6 +149,65 @@ export class PublicBookingController {
     @Body() dto: UploadPaymentProofDto,
   ) {
     return this.bookingService.uploadPaymentProof(token, dto.proofUrl, dto.reference);
+  }
+
+  /** GET /public/booking/status/:token/calendario.ics — agregar el turno al calendario (iPhone, Outlook, Google) */
+  @Get('status/:token/calendario.ics')
+  async calendario(@Param('token') token: string, @Res() res: Response) {
+    const t = await this.turnoEmail.turnoPorToken(token);
+    if (!t) { res.status(404).send('Turno no encontrado'); return; }
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', 'inline; filename="turno.ics"');
+    res.send(this.turnoEmail.ics(t));
+  }
+
+  /** GET /public/booking/status/:token/turno — página del turno desde el email: "Sí, asisto" / "No, cancelar" */
+  @Get('status/:token/turno')
+  async paginaTurno(@Param('token') token: string, @Query('accion') accion: string, @Res() res: Response) {
+    const t = await this.turnoEmail.turnoPorToken(token);
+    res.type('html').send(this.paginaHtml(t, token, null, accion === 'cancelar' ? 'cancelar' : 'confirmar'));
+  }
+
+  /** POST /public/booking/status/:token/turno — el paciente confirma o cancela (formulario, no un link: los
+   *  antivirus del correo abren los links solos y no deben confirmar ni cancelar nada) */
+  @Post('status/:token/turno')
+  async accionTurno(@Param('token') token: string, @Body() body: any, @Res() res: Response) {
+    const accion = body?.accion === 'cancelar' ? 'cancelar' : 'confirmar';
+    let msg = '';
+    try {
+      if (accion === 'confirmar') { const t = await this.turnoEmail.confirmarPorEmail(token); msg = t ? (t.status === 'cancelled' ? 'Este turno ya estaba cancelado.' : '¡Gracias! Tu turno quedó confirmado. Te esperamos.') : 'No encontramos el turno.'; }
+      else { await this.bookingService.cancelBooking(token, 'Cancelado por el paciente desde el email'); msg = 'Listo, cancelamos tu turno. Gracias por avisar.'; }
+    } catch (e: any) { msg = e?.message || 'No pudimos procesar el pedido.'; }
+    const t = await this.turnoEmail.turnoPorToken(token);
+    res.type('html').send(this.paginaHtml(t, token, msg, accion));
+  }
+
+  private paginaHtml(t: any, token: string, msg: string | null, foco: 'confirmar' | 'cancelar') {
+    const e = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const cuando = t ? `${new Date(`${t.fecha}T12:00:00Z`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} a las ${t.inicio} hs` : '';
+    const cancelado = t?.status === 'cancelled';
+    const form = (accion: string, txt: string, estilo: string) =>
+      `<form method="post" style="margin:0"><input type="hidden" name="accion" value="${accion}"><button style="${estilo}">${txt}</button></form>`;
+    const bVerde = 'width:100%;padding:16px;border:0;border-radius:14px;background:#1F6B36;color:#fff;font-size:18px;font-weight:800;cursor:pointer';
+    const bRojo = 'width:100%;padding:14px;border:2px solid #E5B4B4;border-radius:14px;background:#fff;color:#A32F2F;font-size:16px;font-weight:700;cursor:pointer';
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tu turno</title></head>
+<body style="margin:0;background:#F3F7F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#16301F">
+<div style="max-width:440px;margin:0 auto;padding:28px 20px">
+<div style="font-weight:800;color:#2E7D4F;margin-bottom:18px">TusRecetasMed</div>
+${!t ? '<h2>No encontramos el turno</h2>' : `
+<div style="background:#fff;border-radius:18px;padding:22px;box-shadow:0 8px 30px -18px rgba(0,0,0,.25)">
+<div style="font-size:14px;color:#6B7F70;font-weight:700">TU TURNO</div>
+<div style="font-size:22px;font-weight:800;margin:6px 0;text-transform:capitalize">${e(cuando)}</div>
+<div>Dr/a. ${e(t.medico)}</div><div style="color:#6B7F70">${e([t.consultorio, t.direccion].filter(Boolean).join(' · '))}</div>
+${msg ? `<div style="margin-top:16px;padding:14px;border-radius:12px;background:${cancelado ? '#FBE3E3' : '#DFF3E3'};font-weight:700">${e(msg)}</div>` : ''}
+${!cancelado && !msg ? `<div style="margin-top:20px;display:grid;gap:10px">
+  <div style="font-weight:700">¿Asistís a tu turno?</div>
+  ${form('confirmar', '✓ Sí, asisto', bVerde + (foco === 'confirmar' ? ';box-shadow:0 0 0 4px #BFE8CB' : ''))}
+  ${form('cancelar', 'No, cancelar el turno', bRojo + (foco === 'cancelar' ? ';box-shadow:0 0 0 4px #F5D0D0' : ''))}</div>` : ''}
+${!cancelado ? `<div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap">
+  <a href="${this.turnoEmail.googleLink(t)}" style="flex:1;text-align:center;padding:12px;border-radius:12px;background:#E8F0FE;color:#1A56C4;font-weight:700;text-decoration:none">📅 Google Calendar</a>
+  <a href="/api/v1/public/booking/status/${e(token)}/calendario.ics" style="flex:1;text-align:center;padding:12px;border-radius:12px;background:#F1F1F1;color:#111;font-weight:700;text-decoration:none">🍎 iPhone</a></div>` : ''}
+</div>`}</div></body></html>`;
   }
 
   /** POST /public/booking/status/:token/cancel */

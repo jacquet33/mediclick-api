@@ -688,6 +688,7 @@ export class AppointmentService {
     const order = finalizados ? 'a.date DESC, a.start_time DESC' : 'a.date ASC, a.start_time ASC';
     const appointments = await this.db.queryMany(
       `SELECT a.id, to_char(a.date, 'YYYY-MM-DD') AS date, a.start_time, a.end_time, a.status, a.reason, a.notes, a.is_first_visit,
+              a.paciente_confirmo_at, a.confirmado_por, a.whatsapp_reminder_sent_at, a.email_confirmacion_at, a.email_recordatorio_at,
               a.created_by_type, a.created_at, a.cancelled_reason,
               p.id AS patient_id, p.first_name || ' ' || p.last_name AS patient_name, p.phone AS patient_phone,
               p.email AS patient_email, p.dni AS patient_dni, p.insurance_provider,
