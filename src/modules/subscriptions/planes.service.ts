@@ -9,10 +9,13 @@ export type PlanId = 'gratis' | 'profesional' | 'consultorio' | 'clinica';
  * Planes publicados en tusrecetasmed.com/para-medicos. waAutoMes = avisos automáticos de WhatsApp
  * (confirmación + recordatorio) por mes; -1 = sin límite. En Consultorio y Clínica el cupo es de todo el equipo.
  */
+/** Promo: 6 meses del plan Profesional pagando todo junto (un solo pago por Mercado Pago) */
+export const PROMO_SEMESTRAL = { usd: 45, meses: 6, plan: 'profesional' as const };
+
 export const PLANES: Record<PlanId, { nombre: string; precio: number; usd?: number; waAutoMes: number; profesionales: number; mpPlan?: string }> = {
   // 'gratis' = prueba vencida sin plan pago: se consulta todo, pero no se emiten recetas ni avisos automáticos
   gratis: { nombre: 'Sin plan', precio: 0, waAutoMes: 0, profesionales: 1 },
-  profesional: { nombre: 'Profesional', precio: 12999, usd: 8, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
+  profesional: { nombre: 'Profesional', precio: 19800, usd: 12, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
   consultorio: { nombre: 'Consultorio', precio: 21000, usd: 18, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
   clinica: { nombre: 'Clínica', precio: 60000, usd: 35, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
 };

@@ -29,6 +29,13 @@ export class PaymentController {
     return this.mpService.createSubscription(req.user.doctorId, dto.plan as 'pro' | 'centro' | 'clinica');
   }
 
+  /** POST /api/v1/payments/semestral — promo: 6 meses del plan Profesional en un solo pago */
+  @Post('semestral')
+  async semestral(@Req() req: Request) {
+    if (!req.user?.doctorId || (req.user as any).userType !== 'doctor') throw new ForbiddenException('El plan lo administra el médico titular');
+    return this.mpService.crearPagoSemestral(req.user.doctorId);
+  }
+
   // ─── Cancelar ─────────────────────────────────────────────
 
   /** POST /api/v1/payments/cancel

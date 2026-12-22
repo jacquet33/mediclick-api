@@ -2364,6 +2364,10 @@ async function loadPlan(){
       <p class="muted" style="font-size:12px;margin-top:6px">Cada turno usa hasta 2 avisos: la confirmación al reservar y el recordatorio del día anterior. Las respuestas a tus pacientes y los recordatorios que mandás con un toque no cuentan. Si llegás al tope, los recordatorios que faltan quedan en el Dashboard para enviarlos con un toque.</p>
       <p class="muted" style="font-size:12px">Meta cobra cada aviso en tu propia cuenta de WhatsApp Business (unos centavos de dólar por mensaje), aparte del plan.</p></div>
     </div>
+    ${!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 45</b>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 7,50 por mes en vez de US$ 12). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
+      <button class="btn btn-sm btn-primary" onclick="pagoSemestral(this)">Aprovechar la promo</button></div></div>`:''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">${['profesional','consultorio','clinica'].map(tarjeta).join('')}</div>
     <p id="planMsg" style="font-size:13px;margin-top:10px"></p>
     <p class="muted" style="font-size:12px;margin-top:6px">Los pagos se hacen con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) y se renuevan cada mes. Te enviamos la factura C por mail. Podés cancelar cuando quieras. ¿Dudas? support@tusrecetasmed.com</p>
@@ -2371,6 +2375,11 @@ async function loadPlan(){
     ${sub&&sub.estado!=='pending'&&!sub.cancelada?`<p style="text-align:center;margin:26px 0 8px"><a href="#" onclick="abrirBaja();return false" class="muted" style="font-size:12px;text-decoration:underline">Administrar suscripción</a></p>`:''}`;
   if(window._abrirBaja){window._abrirBaja=false;if(sub&&sub.estado!=='pending'&&!sub.cancelada)abrirBaja()}
   if(window.renderMisFacturas) renderMisFacturas('misFacturas', true);
+}
+async function pagoSemestral(btn){
+  const m=document.getElementById('planMsg');btn.disabled=true;m.style.color='';m.textContent='Abriendo Mercado Pago…';
+  try{const r=await apiFetch('/api/v1/payments/semestral',{method:'POST'});location.href=r.checkoutUrl}
+  catch(e){m.textContent=e.message;m.style.color='var(--danger)';btn.disabled=false}
 }
 async function mejorarPlan(plan,btn){
   const m=document.getElementById('planMsg');btn.disabled=true;m.style.color='';m.textContent='Abriendo Mercado Pago…';
@@ -2395,7 +2404,7 @@ async function abrirBaja(){
     sh.querySelector('#bNext').onclick=()=>{const x=sh.querySelector('input[name=bm]:checked');if(!x){alert('Elegí un motivo');return}motivo=x.value;detalle=sh.querySelector('#bDet').value;paso2()}};
   const oferta=()=>{
     if(motivo==='caro'&&r.descuentoDisponible) return {k:'descuento',t:'50% de descuento el próximo mes',d:'Te cobramos la mitad el próximo mes y seguís con todo. Después vuelve al precio normal; podés cancelar cuando quieras.',b:'Quiero el 50% de descuento'};
-    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo médico cuesta US$ 8 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
+    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo médico cuesta US$ 12 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
     if(motivo==='no_uso'||motivo==='complicado') return {k:'ayuda',t:'Te lo dejamos andando nosotros',d:'Te escribimos por WhatsApp hoy y en 15 minutos configuramos la agenda, tu página de turnos y los avisos.',b:'Sí, quiero ayuda'};
     if(r.descuentoDisponible&&motivo!=='cierro') return {k:'descuento',t:'Antes de irte: 50% el próximo mes',d:'Seguís con todo a mitad de precio un mes más.',b:'Quiero el 50% de descuento'};
     return null};

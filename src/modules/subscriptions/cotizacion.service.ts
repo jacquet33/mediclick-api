@@ -3,7 +3,7 @@ import { DatabaseService } from '../../database/database.service';
 import { PLANES } from './planes.service';
 
 /**
- * Los planes tienen precio en dólares (US$ 10 / 20 / 35) y se cobran en pesos por Mercado Pago
+ * Los planes tienen precio en dólares (US$ 12 / 18 / 35) y se cobran en pesos por Mercado Pago
  * al dólar oficial del día (Banco Nación, venta). Una consulta por día a dolarapi.com:
  * actualiza el precio en pesos de los planes (mp_plans y PLANES) para las suscripciones nuevas.
  * Si la consulta falla, quedan los últimos valores.
@@ -17,6 +17,12 @@ export class CotizacionService implements OnModuleInit {
     if (process.env.ROL === 'api') return; // la tarea corre en el worker (o en "todo")
     setTimeout(() => this.actualizar().catch(() => {}), 45_000);
     setInterval(() => this.actualizar().catch(() => {}), 6 * 3600_000);
+  }
+
+  /** Dólar oficial (venta) más reciente guardado */
+  async venta(): Promise<number> {
+    const u = await this.db.queryOne<{ venta: string }>(`SELECT venta FROM cotizacion_dolar ORDER BY fecha DESC LIMIT 1`).catch(() => null);
+    return u ? Number(u.venta) : 0;
   }
 
   /** Redondeo a $100 para que el precio en pesos sea prolijo */

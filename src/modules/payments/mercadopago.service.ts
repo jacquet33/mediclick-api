@@ -219,6 +219,48 @@ export class MercadoPagoService {
    * Maneja notificación de pago (payment).
    * Consulta el estado del pago en la API de MP.
    */
+  /** Promo: 6 meses del plan Profesional en un solo pago (US$ 45 al dólar oficial del día) */
+  async crearPagoSemestral(doctorId: string): Promise<{ checkoutUrl: string; ars: number; usd: number; meses: number }> {
+    const { PROMO_SEMESTRAL } = await import('../subscriptions/planes.service');
+    const { CotizacionService } = await import('../subscriptions/cotizacion.service');
+    const u = await this.db.queryOne<{ venta: string }>(`SELECT venta FROM cotizacion_dolar ORDER BY fecha DESC LIMIT 1`).catch(() => null);
+    const venta = u ? Number(u.venta) : 0;
+    if (!venta) throw new Error('No hay cotización del dólar cargada');
+    const ars = CotizacionService.enPesos(PROMO_SEMESTRAL.usd, venta);
+    const base = this.config.get('BASE_URL') || this.config.get('API_BASE_URL') || 'https://tusrecetasmed.com';
+    const r = await fetch(`${this.apiBase}/checkout/preferences`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.getAccessToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: [{ title: `TusRecetasMed Profesional · ${PROMO_SEMESTRAL.meses} meses`, quantity: 1, currency_id: 'ARS', unit_price: ars }],
+        external_reference: `${doctorId}|semestral`,
+        notification_url: this.config.get('MP_NOTIFICATION_URL') || `${base}/api/v1/payments/webhooks/mercadopago`,
+        back_urls: { success: `${base}/portal?pago=ok`, pending: `${base}/portal?pago=pendiente`, failure: `${base}/portal?pago=error` },
+        auto_return: 'approved',
+        statement_descriptor: 'TUSRECETASMED',
+      }),
+    });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || !j.init_point) throw new Error(`Mercado Pago: ${j?.message || r.status}`);
+    return { checkoutUrl: j.init_point, ars, usd: PROMO_SEMESTRAL.usd, meses: PROMO_SEMESTRAL.meses };
+  }
+
+  /** Pago aprobado de la promo semestral: activa (o extiende) 6 meses del plan Profesional. Idempotente. */
+  private async acreditarSemestral(doctorId: string, paymentId: string, payment: Record<string, unknown>) {
+    if (payment.status !== 'approved') return;
+    const ref = `mp_pago:${paymentId}`; // se guarda como plan 'manual' (pago único, sin débito automático)
+    const ya = await this.db.queryOne(`SELECT 1 FROM subscriptions WHERE store = 'manual' AND store_transaction_id = $1`, [ref]);
+    if (ya) return;
+    const fin = await this.db.queryOne<{ hasta: Date }>(
+      `SELECT max(current_period_end) hasta FROM subscriptions WHERE doctor_id = $1 AND status IN ('active','grace_period') AND current_period_end > now()`, [doctorId]);
+    const desde = fin?.hasta ? new Date(fin.hasta) : new Date();
+    await this.db.query(
+      `INSERT INTO subscriptions (doctor_id, plan, status, store, store_product_id, store_transaction_id, current_period_start, current_period_end)
+       VALUES ($1, 'pro', 'active', 'manual', 'pro', $2, $3, $3::timestamptz + interval '6 months')`,
+      [doctorId, ref, desde.toISOString()]);
+    this.logger.log(`Promo semestral acreditada: doctor ${doctorId}, pago ${paymentId}`);
+  }
+
   private async handlePaymentNotification(paymentId: string): Promise<void> {
     const accessToken = this.getAccessToken();
 
@@ -245,7 +287,8 @@ export class MercadoPagoService {
       // Abono de la tienda online de una farmacia: lo gestiona TiendaService (consulta el preapproval)
       if (externalRef.startsWith('farmacia:')) return;
       // external_reference = "doctorId|planType"
-      const [doctorId] = externalRef.split('|');
+      const [doctorId, tipoRef] = externalRef.split('|');
+      if (tipoRef === 'semestral') { await this.acreditarSemestral(doctorId, paymentId, payment); return; }
 
       // Buscar suscripción del doctor
       const sub = await this.db.queryOne<{ id: string; status: string }>(
