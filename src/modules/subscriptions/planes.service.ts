@@ -10,7 +10,7 @@ export type PlanId = 'gratis' | 'profesional' | 'consultorio' | 'clinica';
  * (confirmación + recordatorio) por mes; -1 = sin límite. En Consultorio y Clínica el cupo es de todo el equipo.
  */
 /** Promo: 6 meses del plan Profesional pagando todo junto (un solo pago por Mercado Pago) */
-export const PROMO_SEMESTRAL = { usd: 69, meses: 6, plan: 'profesional' as const };
+export const PROMO_SEMESTRAL = { usd: 60, meses: 6, plan: 'profesional' as const };
 
 export const PLANES: Record<PlanId, { nombre: string; precio: number; usd?: number; waAutoMes: number; profesionales: number; mpPlan?: string }> = {
   // 'gratis' = prueba vencida sin plan pago: se consulta todo, pero no se emiten recetas ni avisos automáticos

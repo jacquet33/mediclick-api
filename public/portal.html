@@ -2538,8 +2538,8 @@ async function loadPlan(){
       ${w.sinAdicional?`<p style="font-size:13px;margin-top:8px;color:var(--warning)">Tu plan no incluye los avisos automáticos por WhatsApp: los recordatorios quedan en el Inicio para mandarlos con un toque. Sumalos abajo por US$ ${w.adicionalUsd||7} por mes.</p>`:''}
     </div>
     ${!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 69</b>
-      <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 11,50 por mes en vez de US$ 15). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 60</b>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 10 por mes en vez de US$ 15). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
       <button class="btn btn-sm btn-primary" onclick="pagoSemestral(this)">Aprovechar la promo</button></div></div>`:''}
     <label class="card" style="display:flex;gap:12px;align-items:flex-start;margin-top:14px;cursor:pointer;border:2px solid #25D366;background:#F0FBF3">
       <input type="checkbox" id="planWa" checked style="width:20px;height:20px;margin-top:2px">
