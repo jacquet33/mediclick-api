@@ -2498,9 +2498,9 @@ async function loadConfig(){
 // MI PLAN
 // ═══════════════════════════════════════════════════════════
 const PLAN_INCLUYE={
-  profesional:['1 médico con todo incluido + secretaria','<b>Recetas electrónicas ilimitadas</b>, con firma y QR','Turnos online, agenda e historia clínica','<b>1.000 avisos automáticos por WhatsApp al mes</b> (≈500 turnos)','Resumen del paciente, dictado e indicaciones listas para enviar','Estudios y documentos compartidos con el paciente','Sala de espera y lista de espera'],
-  consultorio:['<b>Hasta 3 médicos</b> + secretarías','<b>3.000 avisos automáticos por WhatsApp al mes</b> para todo el equipo','Todo lo de Profesional, para cada médico','Agenda de todo el equipo y permisos','Facturación y obras sociales','Soporte prioritario'],
-  clinica:['<b>Hasta 10 profesionales</b> + secretarías','<b>Avisos automáticos por WhatsApp ilimitados</b>','Todo lo de Consultorio','Reportes del equipo y de ausentismo','Alta y migración asistida de pacientes','Soporte prioritario por WhatsApp','¿Más de 10 profesionales? Escribinos'],
+  profesional:['1 médico con todo incluido + secretaria','<b>Recetas electrónicas ilimitadas</b>, con firma y QR','Turnos online, agenda e historia clínica','<b>Avisos automáticos por WhatsApp desde tu número</b>, con modo sin costo','Resumen del paciente, dictado e indicaciones listas para enviar','Estudios y documentos compartidos con el paciente','Sala de espera y lista de espera'],
+  consultorio:['<b>Hasta 3 médicos</b> + secretarías','<b>Avisos automáticos por WhatsApp</b> para todo el equipo, cada médico desde su número','Todo lo de Profesional, para cada médico','Agenda de todo el equipo y permisos','Facturación y obras sociales','Soporte prioritario'],
+  clinica:['<b>Hasta 10 profesionales</b> + secretarías','<b>Avisos automáticos por WhatsApp</b> para todo el equipo','Todo lo de Consultorio','Reportes del equipo y de ausentismo','Alta y migración asistida de pacientes','Soporte prioritario por WhatsApp','Profesional extra: US$ 8 por mes cada uno (escribinos)'],
 };
 const pesos=n=>'$'+Number(n).toLocaleString('es-AR');
 const fechaAr=d=>{try{return new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'})}catch{return d}};
@@ -2535,9 +2535,9 @@ async function loadPlan(){
       <p class="muted" style="font-size:12px;margin-top:6px">Cada turno usa hasta 2 avisos: la confirmación al reservar y el recordatorio del día anterior. Las respuestas a tus pacientes y los recordatorios que mandás con un toque no cuentan. Si llegás al tope, los recordatorios que faltan quedan en el Dashboard para enviarlos con un toque.</p>
       <p class="muted" style="font-size:12px">Meta cobra cada aviso en tu propia cuenta de WhatsApp Business (unos centavos de dólar por mensaje), aparte del plan.</p></div>
     </div>
-    ${!p.odontologia&&!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 45</b>
-      <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 7,50 por mes en vez de US$ 12). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
+    ${!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 69</b>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 11,50 por mes en vez de US$ 15). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
       <button class="btn btn-sm btn-primary" onclick="pagoSemestral(this)">Aprovechar la promo</button></div></div>`:''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">${['profesional','consultorio','clinica'].map(tarjeta).join('')}</div>
     <p id="planMsg" style="font-size:13px;margin-top:10px"></p>
@@ -2575,7 +2575,7 @@ async function abrirBaja(){
     sh.querySelector('#bNext').onclick=()=>{const x=sh.querySelector('input[name=bm]:checked');if(!x){alert('Elegí un motivo');return}motivo=x.value;detalle=sh.querySelector('#bDet').value;paso2()}};
   const oferta=()=>{
     if(motivo==='caro'&&r.descuentoDisponible) return {k:'descuento',t:'50% de descuento el próximo mes',d:'Te cobramos la mitad el próximo mes y seguís con todo. Después vuelve al precio normal; podés cancelar cuando quieras.',b:'Quiero el 50% de descuento'};
-    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo médico cuesta US$ 12 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
+    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo profesional cuesta US$ 15 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
     if(motivo==='no_uso'||motivo==='complicado') return {k:'ayuda',t:'Te lo dejamos andando nosotros',d:'Te escribimos por WhatsApp hoy y en 15 minutos configuramos la agenda, tu página de turnos y los avisos.',b:'Sí, quiero ayuda'};
     if(r.descuentoDisponible&&motivo!=='cierro') return {k:'descuento',t:'Antes de irte: 50% el próximo mes',d:'Seguís con todo a mitad de precio un mes más.',b:'Quiero el 50% de descuento'};
     return null};
