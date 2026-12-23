@@ -20,6 +20,9 @@ export interface CierreConsultaDto {
   indicaciones?: string;
   controlFecha?: string | null;   // YYYY-MM-DD
   controlEnDias?: number | null;  // alternativa: "control en 90 días"
+  controlConEstudios?: boolean;   // "cuando tenga los estudios realizados": sin fecha, se le recuerda a los N días
+  estudios?: string | null;       // qué estudios se pidieron (para el mensaje)
+  estudiosDias?: number | null;   // a los cuántos días se le recuerda (por defecto 15)
   recordarEnDias?: number | null; // avisarle al médico si en N días el paciente no volvió
   enviar?: boolean;               // mandar el resumen y programar seguimiento/control por WhatsApp
   consentimiento?: boolean;       // el paciente aceptó en el consultorio (si no lo aceptó al reservar)
@@ -115,7 +118,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
   async obtener(orgId: string, apptId: string) {
     const t = await this.turno(orgId, apptId);
     const cs = await this.db.queryOne<any>(
-      `SELECT id, lo_que_vimos, indicaciones, to_char(control_fecha,'YYYY-MM-DD') AS control_fecha, resumen_pendiente,
+      `SELECT id, lo_que_vimos, indicaciones, to_char(control_fecha,'YYYY-MM-DD') AS control_fecha, resumen_pendiente, control_con_estudios, control_estudios,
               resumen_enviado_at, resumen_error, visto_at, seguimiento_at, seguimiento_enviado_at, seguimiento_respuesta,
               control_aviso_at, control_avisado_at, control_reservado_at
          FROM consulta_seguimientos WHERE appointment_id = $1`, [apptId]);
@@ -145,7 +148,11 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       control = d.toISOString().slice(0, 10);
     }
     if (control && control <= new Date().toISOString().slice(0, 10)) throw new BadRequestException('El control tiene que ser una fecha futura');
-    if (!loQueVimos && !indicaciones && !control) throw new BadRequestException('Completá al menos un campo: lo que vimos, indicaciones o próximo control');
+    const conEstudios = !!dto.controlConEstudios;
+    if (conEstudios) control = null;
+    const estudios = String(dto.estudios || '').trim().slice(0, 500) || null;
+    const estudiosDias = Math.min(Math.max(Math.round(Number(dto.estudiosDias || 15)), 3), 120);
+    if (!loQueVimos && !indicaciones && !control && !conEstudios) throw new BadRequestException('Completá al menos un campo: lo que vimos, indicaciones o próximo control');
 
     const enviar = dto.enviar !== false;
     let telefono: string | null = null;
@@ -185,6 +192,12 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
        loQueVimos || null, indicaciones || null, control, enviar, userId,
        settings?.seguimiento_activo !== false, Number(settings?.seguimiento_dias || 7), Number(settings?.control_aviso_dias || 14)],
     );
+
+    // Control "con los estudios hechos": sin fecha, se le recuerda que saque turno a los N días
+    await this.db.query(
+      `UPDATE consulta_seguimientos SET control_con_estudios = $2, control_estudios = $3,
+              control_aviso_at = CASE WHEN $2 AND control_avisado_at IS NULL AND resumen_pendiente THEN now() + make_interval(days => $4) ELSE control_aviso_at END
+        WHERE id = $1`, [cs.id, conEstudios, conEstudios ? estudios : null, estudiosDias]);
 
     // El turno queda finalizado
     if (!['completed'].includes(t.status)) {
@@ -315,7 +328,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
         `UPDATE consulta_seguimientos SET control_avisado_at = now()
           WHERE id IN (SELECT id FROM consulta_seguimientos
                         WHERE control_aviso_at <= now() AND control_avisado_at IS NULL AND control_omitido IS NULL
-                          AND control_fecha >= (now() AT TIME ZONE '${TZ}')::date
+                          AND (control_fecha >= (now() AT TIME ZONE '${TZ}')::date OR control_con_estudios)
                         LIMIT 40 FOR UPDATE SKIP LOCKED)
           RETURNING id`);
       for (const { id } of ctl) {
@@ -331,7 +344,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
         try {
-          await this.plantilla(c, 'control_turno', [c.first_name || 'paciente', c.medico, this.cuandoControl(c.control_iso)], c.public_slug, 'control');
+          await this.plantilla(c, 'control_turno', [c.first_name || 'paciente', c.medico, c.control_con_estudios ? 'cuando tengas los resultados de los estudios' : this.cuandoControl(c.control_iso)], c.public_slug, 'control');
           await this.db.query(`UPDATE consulta_seguimientos SET control_error = NULL WHERE id = $1`, [id]);
           n++;
         } catch (e: any) {
@@ -586,7 +599,8 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       paciente: c.first_name, medico: c.medico, especialidad: c.specialty || null, consultorio: c.consultorio,
       fecha: this.fechaCorta(c.fecha_turno),
       loQueVimos: c.lo_que_vimos, indicaciones: c.indicaciones,
-      control: c.control_iso ? { fecha: c.control_iso, texto: this.cuandoControl(c.control_iso) } : null,
+      control: c.control_iso ? { fecha: c.control_iso, texto: this.cuandoControl(c.control_iso) }
+        : c.control_con_estudios ? { fecha: null, conEstudios: true, estudios: c.control_estudios || null, texto: 'cuando tengas los resultados de los estudios' + (c.control_estudios ? ` (${c.control_estudios})` : '') } : null,
       reservar: c.public_slug ? `${this.base}/reservar/${c.public_slug}` : null,
     };
   }

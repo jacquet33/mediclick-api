@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const masDias = (n) => { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); };
-  const CONTROLES = [['', 'Sin control'], [30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año']];
+  const CONTROLES = [['', 'Sin control'], ['estudios', '🧪 Con los estudios hechos'], [30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año']];
 
   /**
    * Hoja "Cerrar consulta". opts: { prefill: {loQueVimos}, onDone: fn, nombre }
@@ -25,7 +25,8 @@
     const yaEnviado = !!s.resumen_enviado_at;
     const puedeEnviar = d.config.whatsappConectado && d.config.activo !== false;
     let control = s.control_fecha || '';
-    const chipActivo = (v) => (v === '' ? !control : control === masDias(v));
+    let conEstudios = s.control_fecha ? false : (s.id ? !!s.control_con_estudios : !!opts.prefill?.estudios);
+    const chipActivo = (v) => (v === 'estudios' ? conEstudios : v === '' ? !control && !conEstudios : !conEstudios && control === masDias(v));
 
     sheet.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -34,10 +35,14 @@
       <h2>${e(d.paciente || opts.nombre || 'Paciente')}</h2>
       <p class="muted" style="margin-bottom:14px">El paciente recibe por WhatsApp un aviso con un link al resumen. Los datos de salud no van en el mensaje.</p>
       <div class="field"><label>Lo que vimos</label><textarea id="csVimos" rows="3" maxlength="2000" placeholder="Ej.: Control de presión. Valores en rango, buena evolución.">${e(s.lo_que_vimos || opts.prefill?.loQueVimos || '')}</textarea></div>
-      <div class="field"><label>Indicaciones</label><textarea id="csInd" rows="4" maxlength="3000" placeholder="Ej.: Seguir con enalapril 10 mg cada 12 h. Caminar 30 min por día. Volver antes si hay dolor de cabeza fuerte.">${e(s.indicaciones || '')}</textarea></div>
+      <div class="field"><label>Indicaciones <small class="muted">· es lo que le llega al paciente</small></label><textarea id="csInd" rows="4" maxlength="3000" placeholder="Ej.: Seguir con enalapril 10 mg cada 12 h. Caminar 30 min por día. Volver antes si hay dolor de cabeza fuerte.">${e(s.indicaciones || opts.prefill?.indicaciones || '')}</textarea></div>
       <div class="field"><label>Próximo control</label>
         <div class="chips" id="csChips" style="margin-bottom:8px">${CONTROLES.map(([v, t]) => `<button type="button" class="chip ${chipActivo(v) ? 'active' : ''}" data-v="${v}">${t}</button>`).join('')}</div>
-        <input type="date" id="csFecha" value="${e(control)}" min="${masDias(1)}"></div>
+        <input type="date" id="csFecha" value="${e(control)}" min="${masDias(1)}" style="${conEstudios ? 'display:none' : ''}">
+        <div id="csEst" style="${conEstudios ? '' : 'display:none'}">
+          <input id="csEstTxt" value="${e(s.control_estudios || opts.prefill?.estudios || '')}" placeholder="Qué estudios (ej.: laboratorio, ecografía abdominal)" maxlength="500" style="margin-bottom:6px">
+          <select id="csEstDias"><option value="7">Recordarle a los 7 días</option><option value="15" selected>Recordarle a los 15 días</option><option value="30">Recordarle a los 30 días</option></select>
+          <small class="muted" style="display:block;margin-top:4px">El paciente ve "Cuando tengas los resultados, reservá tu turno" con el botón para reservar.</small></div></div>
       <div class="field"><label>Avisarme si no vuelve</label><select id="csRec"><option value="">No</option><option value="30">Si en 1 mes no volvió ni escribió</option><option value="60">Si en 2 meses no volvió</option><option value="90">Si en 3 meses no volvió</option><option value="180">Si en 6 meses no volvió</option></select></div>
       <div id="csWa" style="border:1.5px solid #DCE6DA;border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:#FAFCF9"></div>
       <p id="csErr" class="error" style="min-height:0;margin-bottom:8px"></p>
@@ -67,22 +72,25 @@
 
     $('csChips').onclick = (ev) => {
       const b = ev.target.closest('.chip'); if (!b) return;
-      control = b.dataset.v ? masDias(+b.dataset.v) : '';
+      conEstudios = b.dataset.v === 'estudios';
+      control = !conEstudios && b.dataset.v ? masDias(+b.dataset.v) : '';
       $('csFecha').value = control;
+      $('csFecha').style.display = conEstudios ? 'none' : ''; $('csEst').style.display = conEstudios ? '' : 'none';
       $('csChips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === b));
     };
-    $('csFecha').onchange = () => { control = $('csFecha').value; $('csChips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', chipActivo(c.dataset.v ? +c.dataset.v : ''))); };
+    $('csFecha').onchange = () => { control = $('csFecha').value; conEstudios = false; $('csChips').querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', chipActivo(c.dataset.v ? +c.dataset.v : ''))); };
 
     const guardar = async (enviarResumen) => {
       const err = $('csErr'); err.textContent = '';
       const body = {
-        loQueVimos: $('csVimos').value, indicaciones: $('csInd').value, controlFecha: $('csFecha').value || null,
+        loQueVimos: $('csVimos').value, indicaciones: $('csInd').value, controlFecha: conEstudios ? null : ($('csFecha').value || null),
+        controlConEstudios: conEstudios, estudios: conEstudios ? $('csEstTxt').value : null, estudiosDias: conEstudios ? +$('csEstDias').value : null,
         enviar: !yaEnviado && enviarResumen && puedeEnviar && !!$('csEnviar')?.checked,
         consentimiento: !!$('csConsent')?.checked, telefono: $('csTel')?.value || undefined, recordarEnDias: +$('csRec').value || null,
       };
       if (yaEnviado) body.enviar = false;
       if (body.enviar && !d.consentimiento && !body.consentimiento) { err.textContent = 'Marcá que el paciente aceptó recibirlo por WhatsApp, o desmarcá “Enviar por WhatsApp”.'; return; }
-      const vacio = !body.loQueVimos.trim() && !body.indicaciones.trim() && !body.controlFecha;
+      const vacio = !body.loQueVimos.trim() && !body.indicaciones.trim() && !body.controlFecha && !body.controlConEstudios;
       const ok = $('csOk'), solo = $('csSolo');
       ok.disabled = solo.disabled = true;
       try {

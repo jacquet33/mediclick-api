@@ -166,7 +166,7 @@
           ${campo('referrals', 'Derivaciones (separar con coma)', { ph: 'Ej: Cardiología, Nutrición' })}</div>`;
       case 5: return `<div class="card"><div class="card-title">Indicaciones y seguimiento</div>
           ${campo('treatmentPlan', 'Plan de tratamiento', { rows: 3 })}
-          ${campo('instructions', 'Indicaciones al paciente', { rows: 3 })}
+          ${campo('instructions', 'Indicaciones al paciente <small class="muted">· es el mensaje que le llega por WhatsApp al cerrar la consulta</small>', { rows: 4, ph: 'Ej: Seguir con enalapril 10 mg cada 12 h. Dieta sin sal. Volver con los análisis.' })}
           ${campo('followUp', 'Seguimiento', { rows: 2, ph: 'Próximo control, derivaciones pendientes…' })}
           ${campo('prevention', 'Prevención evaluada', { rows: 2, ph: 'Vacunas, screening, consejos…' })}</div>`;
       default: return `<div class="card"><div class="card-title">🔒 Notas privadas</div>
@@ -399,10 +399,11 @@
         ? await apiFetch(`/api/v1/medical-records/${F.recordId}`, { method: 'PUT', body })
         : await apiFetch('/api/v1/medical-records', { method: 'POST', body });
       const id = F.patientId, recId = r?.id || F.recordId, dx = F.diagnosis, code = F.diagnosisCode, appt = F.appointmentId, nuevo = !F.recordId;
+      const ind = F.instructions || '', est = [F.labOrders, F.imagingOrders].map((x) => String(x || '').trim()).filter(Boolean).join(' · ');
       F = null;
       // Consulta de un turno: cierre con resumen e indicaciones para el paciente (seguimiento por WhatsApp)
       if (appt && nuevo && window.abrirCierreConsulta) {
-        await new Promise((ok) => abrirCierreConsulta(appt, { status: 'completed', prefill: { loQueVimos: dx || '' }, onDone: ok }));
+        await new Promise((ok) => abrirCierreConsulta(appt, { status: 'completed', prefill: { loQueVimos: dx || '', indicaciones: ind, estudios: est }, onDone: ok }));
       }
       // Ofrece hacer la receta con el diagnóstico de la consulta
       if (confirm('Consulta guardada. ¿Querés hacer una receta para este paciente?')) return abrirNuevaReceta({ patientId: id, medicalRecordId: recId, diagnosis: dx, diagnosisCode: code });

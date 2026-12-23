@@ -118,7 +118,7 @@ function mostrar(d){
   if(d.loQueVimos) h+=`<div class="card"><div class="label">🩺 Lo que vimos</div><div class="txt">${esc(d.loQueVimos)}</div></div>`;
   if(d.indicaciones) h+=`<div class="card"><div class="label">📋 Indicaciones</div><div class="txt">${esc(d.indicaciones)}</div></div>`;
   if(d.control) h+=`<div class="card"><div class="label">📅 Próximo control</div>
-    <div class="control"><div class="ico">🗓️</div><div><b>${esc(d.control.texto.charAt(0).toUpperCase()+d.control.texto.slice(1))}</b><p class="muted">Te avisamos por WhatsApp unas semanas antes.</p></div></div>
+    <div class="control"><div class="ico">🗓️</div><div><b>${esc(d.control.texto.charAt(0).toUpperCase()+d.control.texto.slice(1))}</b><p class="muted">${d.control.conEstudios?'Cuando tengas los resultados, reservá tu turno y llevalos a la consulta.':'Te avisamos por WhatsApp unas semanas antes.'}</p></div></div>
     ${d.reservar?`<a class="btn btn-ok" style="margin-top:16px" href="${esc(d.reservar)}">Reservar mi turno de control</a>`:''}</div>`;
   if(!h) h='<div class="card"><p class="txt">El consultorio todavía no cargó el detalle de esta consulta.</p></div>';
   h+=`<div class="card"><p class="muted">¿Dudas sobre las indicaciones? Respondé el WhatsApp del consultorio. ${esc(d.consultorio||'')}</p></div>`;
