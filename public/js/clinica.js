@@ -205,7 +205,8 @@
     main().innerHTML = `
       <div class="topbar"><button class="btn btn-sm btn-outline" onclick="hcCancelar()">Cancelar</button>
         <h1 style="font-size:18px;text-align:center">Historia clínica<br><small class="muted" style="font-weight:500">${e(F.patientName || '')}</small></h1>
-        <button class="btn btn-sm btn-primary" id="hcGuardar" onclick="hcGuardar()" ${puede && !F.saving ? '' : 'disabled style="opacity:.5"'}>${F.saving ? 'Guardando…' : 'Guardar'}</button></div>
+        <button class="btn btn-sm btn-primary" id="hcGuardar" onclick="hcGuardar()" ${!F.saving ? '' : 'disabled style="opacity:.5"'} title="${puede ? 'Guardar la consulta' : 'Para guardar: Motivo de consulta (Consulta) y Diagnóstico principal (Diagnóstico)'}">${F.saving ? 'Guardando…' : 'Guardar'}</button></div>
+      ${!puede ? `<p class="muted" style="font-size:12px;margin:-4px 0 8px;text-align:right">Para guardar hacen falta <b>Motivo de consulta</b> y <b>Diagnóstico principal</b>${(F.chiefComplaint || '').trim() ? ' (falta el diagnóstico)' : (F.diagnosis || '').trim() ? ' (falta el motivo)' : ''}.</p>` : ''}
       <div class="chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">${SECCIONES.map((s, i) => `<button type="button" class="chip ${F.section === i ? 'active' : ''}" data-sec="${i}">${s}</button>`).join('')}</div>
       ${F.error ? `<div class="card" style="color:var(--danger)">${e(F.error)}</div>` : ''}
       <div class="card dictado">
@@ -225,8 +226,7 @@
 
   function actualizarBoton() {
     const b = $('hcGuardar'); if (!b) return;
-    const puede = (F.chiefComplaint || '').trim() && (F.diagnosis || '').trim();
-    b.disabled = !puede || F.saving; b.style.opacity = b.disabled ? '.5' : '1';
+    b.disabled = !!F.saving; b.style.opacity = b.disabled ? '.5' : '1';
   }
 
   function enlazar() {
@@ -358,6 +358,14 @@
 
   window.hcGuardar = async function () {
     if (!F || F.saving) return;
+    if (!(F.chiefComplaint || '').trim() || !(F.diagnosis || '').trim()) {
+      const faltaMotivo = !(F.chiefComplaint || '').trim();
+      F.error = faltaMotivo ? 'Para guardar, completá el Motivo de consulta.' : 'Para guardar, completá el Diagnóstico principal.';
+      F.section = faltaMotivo ? 0 : SECCIONES.indexOf('Diagnóstico');
+      pintar();
+      setTimeout(() => { const el = document.querySelector(faltaMotivo ? '[data-k="chiefComplaint"],#hc_chiefComplaint' : '[data-k="diagnosis"],#hc_diagnosis'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 50);
+      return;
+    }
     F.saving = true; F.error = null; actualizarBoton();
     try {
       const body = payload();
