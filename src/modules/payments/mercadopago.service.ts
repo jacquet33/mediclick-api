@@ -59,7 +59,7 @@ export class MercadoPagoService {
    */
   async createSubscription(
     doctorId: string,
-    planType: 'pro' | 'centro' | 'clinica' | 'odonto_pro' | 'odonto_centro' | 'odonto_clinica',
+    planType: string,
   ): Promise<{ checkoutUrl: string; subscriptionId: string }> {
     const accessToken = this.getAccessToken();
 

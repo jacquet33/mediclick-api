@@ -60,7 +60,7 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
          LEFT JOIN doctor_datos_fiscales f ON f.doctor_id = mp.doctor_id
         WHERE mp.mp_payment_id = $1 AND mp.mp_status = 'approved'`, [mpPaymentId]);
     if (!p || !(p.amount > 0)) return;
-    const planId = PLAN_POR_PRODUCTO[String(p.store_product_id)] || 'profesional';
+    const planId = PLAN_POR_PRODUCTO[String(p.store_product_id || '').replace(/_wa$/, '')] || 'profesional';
     const plan = (PLANES as any)[planId]?.nombre || 'Profesional';
     const desde = p.fecha;
     const h = new Date(desde + 'T12:00:00Z'); h.setUTCMonth(h.getUTCMonth() + 1); h.setUTCDate(h.getUTCDate() - 1);

@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthUser, Public } from '../../common/guards/auth.guard';
 import { MercadoPagoService } from '../payments/mercadopago.service';
-import { PLANES, PLANES_ODONTO, PlanesService } from './planes.service';
+import { ADICIONAL_WA_USD, PLANES, PLANES_ODONTO, PROFESIONAL_EXTRA_USD, PlanesService } from './planes.service';
 
 /** Plan del médico: GET /planes/mio · POST /planes/mejorar · POST /planes/cancelar · GET /public/planes */
 @Controller('api/v1')
@@ -19,6 +19,7 @@ export class PlanesController {
   publicos() {
     return { planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
       odontologia: Object.entries(PLANES_ODONTO).map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: PLANES[id as 'profesional'].waAutoMes, profesionales: PLANES[id as 'profesional'].profesionales })),
+      adicionalWhatsappUsd: ADICIONAL_WA_USD, profesionalExtraUsd: PROFESIONAL_EXTRA_USD,
       diasPrueba: PlanesService.DIAS_PRUEBA };
   }
 
@@ -55,14 +56,15 @@ export class PlanesController {
 
   /** Inicia el pago mensual en Mercado Pago y devuelve el link de checkout */
   @Post('planes/mejorar')
-  async mejorar(@CurrentUser() u: AuthUser, @Body() b: { plan?: string }) {
+  async mejorar(@CurrentUser() u: AuthUser, @Body() b: { plan?: string; whatsapp?: boolean }) {
     const doctorId = this.medico(u);
     const plan = (['profesional', 'consultorio', 'clinica'] as const).find((x) => x === b?.plan) || null;
     if (!plan) throw new BadRequestException('Elegí un plan');
     if (!this.config.get('MP_ACCESS_TOKEN')) {
       throw new ServiceUnavailableException('El pago online se habilita en breve. Mientras tanto escribinos a support@tusrecetasmed.com y te activamos el plan.');
     }
-    const r = await this.mp.createSubscription(doctorId, ((await this.planes.esOdonto(doctorId)) ? PLANES_ODONTO[plan].mpPlan : PLANES[plan].mpPlan) as any);
+    const base = (await this.planes.esOdonto(doctorId)) ? PLANES_ODONTO[plan].mpPlan : PLANES[plan].mpPlan!;
+    const r = await this.mp.createSubscription(doctorId, (b?.whatsapp ? `${base}_wa` : base) as any);
     return { checkoutUrl: r.checkoutUrl };
   }
 

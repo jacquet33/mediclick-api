@@ -22,6 +22,10 @@ export const PLANES: Record<PlanId, { nombre: string; precio: number; usd?: numb
 /** Planes de odontología: mismos cupos que los de médicos, con nombre y precio propios (producto de Mercado Pago aparte) */
 /** Profesional extra (más de los incluidos en Clínica): se acuerda y se cobra aparte */
 export const PROFESIONAL_EXTRA_USD = 8;
+/** Adicional: avisos automáticos por WhatsApp (confirmación, recordatorio, resumen, seguimiento). Producto de MP con sufijo _wa */
+export const ADICIONAL_WA_USD = 7;
+export const conWa = (producto?: string | null) => /_wa$/.test(String(producto || ''));
+export const productoBase = (producto?: string | null) => String(producto || 'pro').replace(/_wa$/, '');
 export const PLANES_ODONTO: Record<'profesional' | 'consultorio' | 'clinica', { nombre: string; precio: number; usd: number; mpPlan: string }> = {
   profesional: { nombre: 'Odontólogo', precio: 24800, usd: 15, mpPlan: 'odonto_pro' },
   consultorio: { nombre: 'Consultorio odontológico', precio: 57900, usd: 35, mpPlan: 'odonto_centro' },
@@ -147,21 +151,24 @@ export class PlanesService {
       `SELECT id, doctor_id, status, store, store_product_id, current_period_end, cancelled_at, created_at
          FROM subscriptions
         WHERE plan = 'pro' AND status IN ('active','grace_period','pending','billing_retry')
-          AND (doctor_id = $1 OR (doctor_id = ANY($2::uuid[]) AND store_product_id = ANY($3)))
+          AND (doctor_id = $1 OR (doctor_id = ANY($2::uuid[]) AND regexp_replace(store_product_id, '_wa$', '') = ANY($3)))
         ORDER BY (status IN ('active','grace_period')) DESC, (doctor_id = $1) DESC, created_at DESC LIMIT 1`,
       [doctorId, equipo, COMPARTIDOS],
     );
     const vigente = !!sub && ['active', 'grace_period'].includes(sub.status) &&
       (!sub.current_period_end || new Date(sub.current_period_end).getTime() + 5 * 86400_000 > Date.now());
-    const pagado: PlanId | null = vigente ? (PLAN_POR_PRODUCTO[String(sub.store_product_id || 'pro')] || 'profesional') : null;
-    const compartido = !!pagado && COMPARTIDOS.includes(String(sub.store_product_id));
+    const pagado: PlanId | null = vigente ? (PLAN_POR_PRODUCTO[productoBase(sub.store_product_id)] || 'profesional') : null;
+    const compartido = !!pagado && COMPARTIDOS.includes(productoBase(sub.store_product_id));
 
     const hasta = await this.pruebaHasta(doctorId);
     const enPrueba = hasta.getTime() > Date.now();
     const plan: PlanId = pagado || (enPrueba ? 'profesional' : 'gratis');
     const origen = pagado ? 'pago' : enPrueba ? 'prueba' : 'vencido';
     const diasPrueba = enPrueba ? Math.ceil((hasta.getTime() - Date.now()) / 86400_000) : 0;
-    const limite = PLANES[plan].waAutoMes;
+    // Avisos automáticos: incluidos en la prueba y en los planes asignados a mano (pilotos);
+    // en los pagos por Mercado Pago, solo si se contrató el adicional de WhatsApp (+US$ 7)
+    const conAdicional = !pagado || sub.store !== 'mercadopago' || conWa(sub.store_product_id);
+    const limite = conAdicional ? PLANES[plan].waAutoMes : 0;
     const odonto = await this.esOdonto(doctorId);
     const nom = (id: string) => (odonto && (PLANES_ODONTO as any)[id]?.nombre) || (PLANES as any)[id].nombre;
     const usados = await this.usoWaMes(compartido ? await this.equipo(sub.doctor_id) : [doctorId]);
@@ -176,12 +183,13 @@ export class PlanesService {
       suscripcion: sub ? {
         estado: sub.status,                     // active | pending | billing_retry | grace_period
         medio: sub.store,
-        plan: PLAN_POR_PRODUCTO[String(sub.store_product_id || 'pro')] || 'profesional',
+        plan: PLAN_POR_PRODUCTO[productoBase(sub.store_product_id)] || 'profesional',
+        adicionalWhatsapp: conWa(sub.store_product_id),
         titular: sub.doctor_id === doctorId,
         vence: sub.current_period_end,
         cancelada: !!sub.cancelled_at,
       } : null,
-      whatsapp: { usados, limite, restantes: limite < 0 ? null : Math.max(0, limite - usados), compartido },
+      whatsapp: { usados, limite, restantes: limite < 0 ? null : Math.max(0, limite - usados), compartido, adicional: conAdicional, adicionalUsd: ADICIONAL_WA_USD },
       planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: nom(id), precio: odonto ? (PLANES_ODONTO as any)[id].precio : p.precio, usd: odonto ? (PLANES_ODONTO as any)[id].usd : p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
       pagosDisponibles: !!this.config.get('MP_ACCESS_TOKEN'),
     };

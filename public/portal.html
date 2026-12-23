@@ -2498,9 +2498,9 @@ async function loadConfig(){
 // MI PLAN
 // ═══════════════════════════════════════════════════════════
 const PLAN_INCLUYE={
-  profesional:['1 médico con todo incluido + secretaria','<b>Recetas electrónicas ilimitadas</b>, con firma y QR','Turnos online, agenda e historia clínica','<b>Avisos automáticos por WhatsApp desde tu número</b>, con modo sin costo','Resumen del paciente, dictado e indicaciones listas para enviar','Estudios y documentos compartidos con el paciente','Sala de espera y lista de espera'],
-  consultorio:['<b>Hasta 3 médicos</b> + secretarías','<b>Avisos automáticos por WhatsApp</b> para todo el equipo, cada médico desde su número','Todo lo de Profesional, para cada médico','Agenda de todo el equipo y permisos','Facturación y obras sociales','Soporte prioritario'],
-  clinica:['<b>Hasta 10 profesionales</b> + secretarías','<b>Avisos automáticos por WhatsApp</b> para todo el equipo','Todo lo de Consultorio','Reportes del equipo y de ausentismo','Alta y migración asistida de pacientes','Soporte prioritario por WhatsApp','Profesional extra: US$ 8 por mes cada uno (escribinos)'],
+  profesional:['1 médico con todo incluido + secretaria','<b>Recetas electrónicas ilimitadas</b>, con firma y QR','Turnos online, agenda e historia clínica','Resumen del paciente, dictado e indicaciones listas para enviar','Estudios y documentos compartidos con el paciente','Sala de espera y lista de espera'],
+  consultorio:['<b>Hasta 3 médicos</b> + secretarías','Todo lo de Profesional, para cada médico','Agenda de todo el equipo y permisos','Facturación y obras sociales','Soporte prioritario'],
+  clinica:['<b>Hasta 10 profesionales</b> + secretarías','Todo lo de Consultorio','Reportes del equipo y de ausentismo','Alta y migración asistida de pacientes','Soporte prioritario por WhatsApp','Profesional extra: US$ 8 por mes cada uno (escribinos)'],
 };
 const pesos=n=>'$'+Number(n).toLocaleString('es-AR');
 const fechaAr=d=>{try{return new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'})}catch{return d}};
@@ -2509,7 +2509,7 @@ async function loadPlan(){
   if(userType!=='doctor'){main.innerHTML='<div class="card"><p class="muted">El plan lo administra el médico titular.</p></div>';return}
   let p;try{p=await apiFetch('/api/v1/planes/mio')}catch(e){main.innerHTML=`<div class="card"><p class="error">${esc(e.message)}</p></div>`;return}
   if(window.esOdontologo&&esOdontologo()){const N={profesional:'Odontólogo',consultorio:'Consultorio odontológico',clinica:'Clínica odontológica'};(p.planes||[]).forEach(x=>{if(N[x.id])x.nombre=N[x.id]});if(N[p.plan])p.nombre=N[p.plan]}
-  const w=p.whatsapp, pct=w.limite>0?Math.min(100,Math.round(w.usados*100/w.limite)):0;
+  const w=p.whatsapp; if(p.origen==='pago'&&w.adicional===false) w.sinAdicional=true; const pct=w.limite>0?Math.min(100,Math.round(w.usados*100/w.limite)):0;
   const sub=p.suscripcion;
   const estadoSub=!sub?'':sub.estado==='pending'?'⏳ Esperando la confirmación del pago de Mercado Pago.'
     :sub.estado==='billing_retry'?'⚠️ Mercado Pago no pudo cobrar la última cuota. Revisá tu medio de pago en Mercado Pago.'
@@ -2521,11 +2521,12 @@ async function loadPlan(){
     :p.origen==='pago'?`<p style="margin:6px 0 0;font-size:13px">${estadoSub}</p>`:'';
   const tarjeta=(id)=>{const pl=p.planes.find(x=>x.id===id),actual=p.plan===id&&p.origen==='pago',pagando=sub&&sub.estado!=='pending'&&!sub.cancelada&&sub.plan===id;
     const hablemos=`<a class="btn btn-sm btn-outline" style="margin-top:6px" href="mailto:support@tusrecetasmed.com?subject=Plan%20Cl%C3%ADnica%20TusRecetasMed">Personalizar mi plan</a>`;
-    const boton=pagando?`<span class="badge" style="background:#DFF0D8;color:#1F5130">✓ Activo</span>`
+    const boton=pagando?(sub.adicionalWhatsapp||sub.medio!=='mercadopago'?`<span class="badge" style="background:#DFF0D8;color:#1F5130">✓ Activo</span>`:`<span class="badge" style="background:#DFF0D8;color:#1F5130">✓ Activo</span> <button class="btn btn-sm btn-soft" onclick="mejorarPlan('${id}',this,true)">+ Sumar WhatsApp automático</button>`)
       :`<button class="btn btn-sm btn-primary" onclick="mejorarPlan('${id}',this)">${p.origen==='pago'?'Pasarme a '+pl.nombre:'Suscribirme'}</button>${id==='clinica'?' '+hablemos:''}`;
     return `<div class="card" style="margin:0;${actual?'border:2px solid var(--primary)':''}">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${pl.nombre}</b>${actual?'<span class="badge">Tu plan</span>':''}</div>
       <div style="font-size:24px;font-weight:800;margin:6px 0">${pesos(pl.precio)}<small style="font-size:12px;font-weight:500"> /mes</small></div>
+      <p class="muted" style="font-size:12px;margin:-2px 0 8px">+ US$ ${w.adicionalUsd||7} /mes con avisos automáticos por WhatsApp</p>
       <ul style="font-size:13px;padding-left:18px;margin:0 0 12px">${PLAN_INCLUYE[id].map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>${boton}</div>`};
   main.innerHTML=`<div class="topbar"><h1>Mi plan</h1><div class="badge">${esc(p.nombre)}</div></div>
     <div class="card">
@@ -2534,11 +2535,16 @@ async function loadPlan(){
       ${w.limite>0?`<div style="height:8px;background:var(--border,#DCE6DA);border-radius:6px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=90?'var(--danger)':'var(--primary)'}"></div></div>`:''}
       <p class="muted" style="font-size:12px;margin-top:6px">Cada turno usa hasta 2 avisos: la confirmación al reservar y el recordatorio del día anterior. Las respuestas a tus pacientes y los recordatorios que mandás con un toque no cuentan. Si llegás al tope, los recordatorios que faltan quedan en el Dashboard para enviarlos con un toque.</p>
       <p class="muted" style="font-size:12px">Meta cobra cada aviso en tu propia cuenta de WhatsApp Business (unos centavos de dólar por mensaje), aparte del plan.</p></div>
+      ${w.sinAdicional?`<p style="font-size:13px;margin-top:8px;color:var(--warning)">Tu plan no incluye los avisos automáticos por WhatsApp: los recordatorios quedan en el Inicio para mandarlos con un toque. Sumalos abajo por US$ ${w.adicionalUsd||7} por mes.</p>`:''}
     </div>
     ${!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 69</b>
       <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 11,50 por mes en vez de US$ 15). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
       <button class="btn btn-sm btn-primary" onclick="pagoSemestral(this)">Aprovechar la promo</button></div></div>`:''}
+    <label class="card" style="display:flex;gap:12px;align-items:flex-start;margin-top:14px;cursor:pointer;border:2px solid #25D366;background:#F0FBF3">
+      <input type="checkbox" id="planWa" checked style="width:20px;height:20px;margin-top:2px">
+      <span><b>Sumar avisos automáticos por WhatsApp · + US$ ${w.adicionalUsd||7} por mes</b><br>
+      <small class="muted">Conectamos tu WhatsApp Business: confirmación al reservar, recordatorio con botones Confirmo / Cancelo, respuestas automáticas y resumen de la consulta, desde tu propio número. Con el modo sin costo no pagás mensajes a Meta; si usás plantillas, Meta cobra unos US$ 0,03 por aviso a tu tarjeta.</small></span></label>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">${['profesional','consultorio','clinica'].map(tarjeta).join('')}</div>
     <p id="planMsg" style="font-size:13px;margin-top:10px"></p>
     <p class="muted" style="font-size:12px;margin-top:6px">Los pagos se hacen con Mercado Pago (tarjeta de crédito, débito o dinero en cuenta) y se renuevan cada mes. Te enviamos la factura C por mail. Podés cancelar cuando quieras. ¿Dudas? support@tusrecetasmed.com</p>
@@ -2552,9 +2558,10 @@ async function pagoSemestral(btn){
   try{const r=await apiFetch('/api/v1/payments/semestral',{method:'POST'});location.href=r.checkoutUrl}
   catch(e){m.textContent=e.message;m.style.color='var(--danger)';btn.disabled=false}
 }
-async function mejorarPlan(plan,btn){
+async function mejorarPlan(plan,btn,soloWa){
+  const wa=soloWa?true:!!document.getElementById('planWa')?.checked;
   const m=document.getElementById('planMsg');btn.disabled=true;m.style.color='';m.textContent='Abriendo Mercado Pago…';
-  try{const r=await apiFetch('/api/v1/planes/mejorar',{method:'POST',body:{plan}});location.href=r.checkoutUrl}
+  try{const r=await apiFetch('/api/v1/planes/mejorar',{method:'POST',body:{plan,whatsapp:wa}});location.href=r.checkoutUrl}
   catch(e){m.textContent=e.message;m.style.color='var(--danger)';btn.disabled=false}
 }
 // Baja de la suscripción: motivo → oferta según el motivo → lo que pierde → confirmación (botón de baja, Res. 316/2018)
