@@ -3,7 +3,7 @@ const { Pool } = require('pg');
 const mask = (e) => { const [u, d] = String(e || '').split('@'); const [n, ...t] = String(d || '').split('.'); return `${u.slice(0, 3)}***@${n.slice(0, 2)}***.${t.join('.')}`; };
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-  const r = await db.query(`SELECT d.email, d.last_name ILIKE '%bechelli%' AS bechelli, d.is_platform_admin AS admin, d.specialty, d.verification_status AS estado,
+  const r = await db.query(`SELECT d.email, d.last_name ILIKE '%bechelli%' AS bechelli, d.is_platform_admin AS admin, d.specialty, d.license_status AS estado,
       to_char(d.created_at,'YYYY-MM-DD') AS alta, to_char(d.last_login_at,'YYYY-MM-DD') AS ingreso,
       (SELECT count(*) FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id WHERE od.doctor_id = d.id)::int AS turnos,
       (SELECT count(*) FROM medical_records m WHERE m.doctor_id = d.id)::int AS historias
