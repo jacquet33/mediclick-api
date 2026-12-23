@@ -236,6 +236,12 @@ ${!cancelado ? `<div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap"
 export class BookingController {
   constructor(private bookingService: BookingService) {}
 
+  /** GET /booking/tema — colores y logo del consultorio para el portal (médicos y secretaría) */
+  @Get('tema')
+  tema(@OrgId() orgId: string, @DoctorId() userId: string) {
+    return this.bookingService.temaConsultorio(orgId, userId);
+  }
+
   /** GET /booking/settings — configuración de reservas */
   @Get('settings')
   getSettings(

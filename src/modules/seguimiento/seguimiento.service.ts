@@ -557,7 +557,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     const c = await this.db.queryOne<any>(
       `SELECT cs.*, to_char(a.date,'YYYY-MM-DD') AS fecha_turno, to_char(cs.control_fecha,'YYYY-MM-DD') AS control_iso,
               p.first_name, p.dni, d.first_name || ' ' || d.last_name AS medico, d.specialty, o.name AS consultorio,
-              bs.public_slug
+              bs.public_slug, bs.tema, d.avatar_url
          FROM consulta_seguimientos cs
          JOIN appointments a ON a.id = cs.appointment_id
          JOIN patients p ON p.id = cs.patient_id
@@ -580,7 +580,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     const c = await this.porToken(token);
     const v = this.verificacion(c);
     return {
-      medico: c.medico, consultorio: c.consultorio, fecha: this.fechaCorta(c.fecha_turno),
+      medico: c.medico, consultorio: c.consultorio, fecha: this.fechaCorta(c.fecha_turno), tema: c.tema || null, foto: c.avatar_url || null,
       verificacion: { tipo: v.tipo, digitos: v.digitos }, bloqueado: c.accesos_fallidos >= MAX_FALLIDOS,
     };
   }

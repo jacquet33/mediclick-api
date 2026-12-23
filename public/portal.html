@@ -27,14 +27,14 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 .app{display:flex;min-height:100vh}
 .sidebar{width:240px;background:#fff;color:var(--text);padding:20px 0;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:50;transition:transform .3s;border-right:1px solid #E3E9E5;overflow-y:auto}
 .sidebar .brand{padding:0 20px 22px;font-size:15px;font-weight:800;letter-spacing:.1px;display:flex;align-items:center;gap:8px;color:var(--text)}
-.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#1F5130,#7FB685);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(31,81,48,.3)}
+.brand-mark{width:30px;height:30px;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,var(--primary),var(--cyan));display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(31,81,48,.3)}
 .brand-mark svg{width:16px;height:16px}
 .sidebar .user-info{padding:12px 14px;margin:0 12px 10px;background:var(--bg);border-radius:12px}
 .sidebar .user-name{font-size:14px;font-weight:700;color:var(--text)}
 .sidebar .user-role{font-size:12px;color:var(--text-soft);margin-top:2px}
 .nav-item{--c:#4D5E51;display:flex;align-items:center;gap:12px;padding:6px 12px;margin:1px 10px;font-size:14px;cursor:pointer;transition:.15s;color:#4A5852;border-radius:10px;font-weight:500}
 .nav-item:hover{background:#F1F5F2;color:var(--text)}
-.nav-item.active{background:#E4EFEA;color:var(--deep);font-weight:650}
+.nav-item.active{background:var(--nav-on,#E4EFEA);color:var(--deep);font-weight:650}
 .nav-item .icon{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#5E6E64;background:transparent;transition:.15s}
 .nav-item:hover .icon{color:var(--deep,#1F5130)}
 .nav-item.active .icon{color:var(--deep,#1F5130);background:#fff;box-shadow:0 0 0 1px #D5E3DA}
@@ -99,7 +99,7 @@ tr:hover td{background:var(--bg-soft)}
 .btn-soft{background:#DFF0D8;color:var(--deep);border:1px solid #DCE6DA}
 .week-grid{display:grid;gap:8px}
 .ficha-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.ficha-foto{width:96px;height:96px;border-radius:24px;object-fit:cover;background:linear-gradient(135deg,#2E7240,var(--deep));color:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;flex-shrink:0;position:relative;overflow:hidden;cursor:pointer;box-shadow:0 6px 18px rgba(22,61,36,.25)}
+.ficha-foto{width:96px;height:96px;border-radius:24px;object-fit:cover;background:linear-gradient(135deg,var(--primary2,#2E7240),var(--deep));color:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;flex-shrink:0;position:relative;overflow:hidden;cursor:pointer;box-shadow:0 6px 18px rgba(22,61,36,.25)}
 .ficha-foto img{width:100%;height:100%;object-fit:cover}
 .ficha-foto .cam{position:absolute;bottom:0;left:0;right:0;background:rgba(27,42,32,.55);font-size:10px;font-weight:600;text-align:center;padding:3px 0;opacity:0;transition:.15s}
 .ficha-foto:hover .cam{opacity:1}
@@ -121,14 +121,14 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .week-row.off{opacity:.55}
 .bar14{display:flex;gap:4px;align-items:flex-end;height:70px}
 .bar14 div{flex:1;background:#EDF4EA;border-radius:4px 4px 0 0;position:relative;min-height:3px}
-.bar14 div i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#2E7240,var(--deep));border-radius:4px 4px 0 0}
+.bar14 div i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--primary2,#2E7240),var(--deep));border-radius:4px 4px 0 0}
 @media(max-width:640px){.appt-row{flex-wrap:wrap}.appt-row .side{width:100%;max-width:none;align-items:flex-start}.appt-row .acts{justify-content:flex-start}.week-row{grid-template-columns:24px 1fr 1fr;}.week-row strong{grid-column:2/4}}
 
 /* Login */
 .login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
 .login-box{width:100%;max-width:380px}
 .login-header{text-align:center;margin-bottom:28px}
-.login-header h1{font-size:28px;font-weight:700;background:linear-gradient(135deg,#2E7240,var(--deep));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.login-header h1{font-size:28px;font-weight:700;background:linear-gradient(135deg,var(--primary2,#2E7240),var(--deep));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .login-header p{color:var(--text-soft);font-size:14px;margin-top:6px}
 .field{margin-bottom:14px}
 .field label{display:block;font-size:12px;font-weight:600;color:var(--text-soft);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
@@ -136,7 +136,7 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .field textarea{width:100%;padding:12px 13px;font-size:14px;font-family:inherit;border:1.5px solid #DCE6DA;border-radius:12px;background:#FAFCF9;color:var(--text);outline:none;resize:vertical;line-height:1.45}
 .field textarea:focus,.field input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(127,182,133,.15)}
 .btn{width:100%;padding:14px;font-size:14px;font-weight:700;font-family:inherit;border:none;border-radius:12px;cursor:pointer;transition:.2s}
-.btn-primary{background:linear-gradient(135deg,#2E7240,var(--deep));color:#fff;box-shadow:0 6px 20px rgba(31,81,48,.25)}
+.btn-primary{background:linear-gradient(135deg,var(--primary2,#2E7240),var(--deep));color:#fff;box-shadow:0 6px 20px rgba(31,81,48,.25)}
 .btn-primary:hover{transform:translateY(-1px)}
 .btn-outline{background:none;border:1.5px solid var(--primary);color:var(--primary)}
 .btn-sm{padding:8px 16px;font-size:12px;width:auto;border-radius:8px}
@@ -148,7 +148,7 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .error{color:var(--danger);font-size:13px;margin-top:8px}
 .flex{display:flex;gap:12px;align-items:center}
 .flex-between{display:flex;justify-content:space-between;align-items:center}
-.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2E7240,var(--deep));color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--primary2,#2E7240),var(--deep));color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
 .spinner{width:28px;height:28px;border:3px solid var(--bg-soft);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;margin:30px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
 .queue-item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;transition:.15s}
@@ -552,7 +552,7 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span>
-      <span>TusRecetas<span style="color:#7FB685">Med</span></span>
+      <span id="brandTxt">TusRecetas<span style="color:#7FB685">Med</span></span>
     </div>
     <div class="user-info">
       <div class="user-name" id="userName"></div>
@@ -732,6 +732,7 @@ function initApp(){
   const roleLabels={doctor:'Médico',patient:'Paciente',staff:'Secretaría'};
   document.getElementById('userRole').textContent=roleLabels[userType]||userType;
 
+  if(userType!=='patient') aplicarTemaPortal();
   buildNav();
   // Enlaces directos desde emails (ej. /portal#matricula)
   let _h=(location.hash||'').slice(1);
@@ -2340,12 +2341,31 @@ async function subirFotoPerfil(file){
     else if(!confirm('¿Quitar la foto o logo?')) return;
     await apiFetch('/api/v1/profile',{method:'PUT',body:{avatarUrl:url||''}});
     userData={...(userData||{}),avatar_url:url||null};localStorage.setItem('mediclick_user',JSON.stringify(userData));
-    loadConfig();
+    aplicarTemaPortal();loadConfig();
   }catch(e){alert(e.message)}
 }
 async function fotoMedicoAdmin(id,input){
   const f=input.files[0];if(!f)return;
   try{await apiFetch(`/api/v1/admin/activity/medicos/${id}/foto`,{method:'PUT',body:{avatarUrl:await imagenPerfil(f)}});alert('✅ Foto cargada. Ya se ve en el buscador y en su página de turnos.');navigateTo(currentSection)}catch(e){alert(e.message)}
+}
+// ─── Identidad del consultorio en el portal: colores y logo elegidos por el profesional ───
+const _temaBase=document.querySelector('.brand')?.innerHTML;
+async function aplicarTemaPortal(){
+  try{
+    const r=await apiFetch('/api/v1/booking/tema');const t=r&&r.tema;const st=document.documentElement.style;
+    ['--primary','--primary2','--deep','--cyan','--sky','--bg','--bg-soft','--nav-on'].forEach(v=>st.removeProperty(v));
+    const b=document.querySelector('.sidebar .brand');
+    if(r&&r.logo&&r.nombre&&b) b.innerHTML=`<span class="brand-mark" style="background:#fff;box-shadow:0 0 0 1px #0001"><img src="${r.logo}" alt="" style="width:100%;height:100%;object-fit:cover"></span><span style="line-height:1.15">${esc(r.nombre)}<br><small style="font-weight:600;color:var(--text-muted);font-size:10.5px">con TusRecetasMed</small></span>`;
+    else if(b&&_temaBase) b.innerHTML=_temaBase;
+    if(!t||!/^#[0-9a-f]{6}$/i.test(t.primario||'')) return;
+    const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),hex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+    const mz=(a,c,k)=>a.map((v,i)=>v+(c[i]-v)*k),lum=a=>{const c=a.map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+    let p=rgb(t.primario);let g=0;while(lum(p)>.2&&g<14){p=mz(p,[0,0,0],.08);g++}
+    const f=/^#[0-9a-f]{6}$/i.test(t.fondo||'')?rgb(t.fondo):mz(rgb(t.primario),[255,255,255],.94);
+    st.setProperty('--primary',hex(p));st.setProperty('--primary2',hex(mz(rgb(t.primario),[0,0,0],.12)));st.setProperty('--deep',hex(mz(p,[10,14,30],.35)));
+    st.setProperty('--cyan',hex(rgb(t.primario)));st.setProperty('--sky',hex(mz(rgb(t.primario),[255,255,255],.4)));
+    st.setProperty('--bg',hex(f));st.setProperty('--bg-soft',hex(mz(f,p,.07)));st.setProperty('--nav-on',hex(mz([255,255,255],rgb(t.primario),.16)));
+  }catch(e){}
 }
 // ─── Colores de la página de turnos (identidad del consultorio) ───
 const TEMAS=[['TusRecetasMed',null,null],['Celeste','#7B93E6','#FBF6F3'],['Azul','#2F6FB5','#F3F7FC'],['Lavanda','#8B78C9','#F8F6FC'],['Turquesa','#1F9C9A','#F2FAF9'],['Rosa','#D46A8C','#FDF5F7'],['Terracota','#C46A45','#FBF5F1'],['Grafito','#3F4A56','#F5F6F8']];
@@ -2381,7 +2401,7 @@ async function temaDeFoto(){
 async function guardarTema(reset){
   const m=document.getElementById('temaMsg');
   const tema=reset||window._temaDefault?null:{primario:document.getElementById('temaP').value,fondo:document.getElementById('temaF').value};
-  try{await apiFetch('/api/v1/booking/settings',{method:'PUT',body:{tema}});m.textContent='✅ Guardado. Ya se ve en tu página de turnos.';if(reset)loadConfig()}catch(e){m.textContent=e.message}
+  try{await apiFetch('/api/v1/booking/settings',{method:'PUT',body:{tema}});m.textContent='✅ Guardado. Ya se ve en tu página de turnos y en tu portal.';aplicarTemaPortal();if(reset)loadConfig()}catch(e){m.textContent=e.message}
 }
 async function loadConfig(){
   const main=document.getElementById('mainContent');

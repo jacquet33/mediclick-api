@@ -97,6 +97,25 @@ export class BookingService {
     return settings;
   }
 
+  /** Tema del consultorio: el del profesional logueado; si no tiene, el del titular u otro del equipo que lo haya elegido */
+  async temaConsultorio(orgId: string, userId: string) {
+    if (!orgId) return { tema: null };
+    const r = await this.db.queryOne<any>(
+      `SELECT bs.tema, d.avatar_url, o.logo_url, o.name AS org_name, od.doctor_id = $2 AS propio
+         FROM organization_doctors od JOIN organizations o ON o.id = od.organization_id
+         JOIN doctors d ON d.id = od.doctor_id
+         LEFT JOIN booking_settings bs ON bs.org_doctor_id = od.id
+        WHERE od.organization_id = $1 AND od.is_active = true
+        ORDER BY (od.doctor_id = $2) DESC, (bs.tema IS NOT NULL) DESC, od.is_owner DESC NULLS LAST LIMIT 1`, [orgId, userId]).catch(() => null);
+    if (!r) return { tema: null };
+    // Si el propio no eligió colores, toma los del equipo
+    let tema = r.tema;
+    if (!tema) tema = (await this.db.queryOne<any>(
+      `SELECT bs.tema FROM organization_doctors od JOIN booking_settings bs ON bs.org_doctor_id = od.id
+        WHERE od.organization_id = $1 AND od.is_active = true AND bs.tema IS NOT NULL ORDER BY od.is_owner DESC NULLS LAST LIMIT 1`, [orgId]).catch(() => null))?.tema || null;
+    return { tema, logo: r.logo_url || r.avatar_url || null, nombre: r.org_name || null };
+  }
+
   async updateSettings(orgId: string, doctorId: string, dto: BookingSettingsDto) {
     const orgDoctorId = await this.getOrgDoctorId(orgId, doctorId);
     await this.getSettings(orgId, doctorId); // asegura que exista
