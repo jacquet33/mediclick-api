@@ -6,6 +6,8 @@ export interface RefepsResultado {
   consultado: boolean;          // false si no hay credenciales SISA configuradas
   encontrado: boolean;
   esMedico: boolean;
+  esOdontologo?: boolean;
+  odontologoVigente?: boolean;
   matriculaVigente: boolean;
   coincideMatricula: boolean;
   nombre?: string;
@@ -91,7 +93,8 @@ export class RefepsService {
         estado,
       };
     });
-    const medicas = matriculas.filter((m: any) => /m[eé]dic/i.test(m.profesion));
+    // Profesionales que pueden prescribir: médicos y odontólogos
+    const medicas = matriculas.filter((m: any) => /m[eé]dic|odont/i.test(m.profesion));
     const limpia = (x: string) => x.replace(/\D/g, '');
     const coincide = !!matricula && medicas.some((m: any) => m.matricula.split(' / ').some((v: string) => limpia(v) === limpia(matricula)));
     const nom = (p.name || [])[0] || {};
@@ -99,6 +102,8 @@ export class RefepsService {
     this.logger.log(`REFEPS bus: ${matriculas.length} matrícula(s), ${medicas.length} médica(s), coincide=${coincide}`);
     return {
       consultado: true, encontrado: true, esMedico: medicas.length > 0,
+      esOdontologo: matriculas.some((m: any) => /odont/i.test(m.profesion)),
+      odontologoVigente: matriculas.some((m: any) => /odont/i.test(m.profesion) && m.vigente),
       matriculaVigente: medicas.some((m: any) => m.vigente), coincideMatricula: coincide,
       nombre, matriculas, raw: { fuente: 'bus-fhir', nombre, matriculas },
     };

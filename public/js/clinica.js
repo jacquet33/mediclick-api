@@ -175,6 +175,33 @@
     }
   }
 
+  // ─── Historia rápida: todo en una sola pantalla, solo lo esencial ───
+  const modoHC = () => { try { return localStorage.getItem('trm_hc_modo') || 'rapida'; } catch { return 'rapida'; } };
+  function seccionRapida() {
+    const d = H();
+    const sel = d.cie10.find(([c]) => c === F.diagnosisCode);
+    const g = (x) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${x}px,1fr));gap:0 12px">`;
+    return `<div class="card">
+        <div class="tags" style="margin-bottom:8px">${TIPOS.map(([id, l]) => `<button type="button" class="chip ${F.recordType === id ? 'active' : ''}" data-tipo="${id}">${l}</button>`).join('')}</div>
+        ${campo('chiefComplaint', 'Motivo de consulta *', { ph: 'Ej: Dolor abdominal, control anual…' })}
+        ${campo('presentIllness', 'Qué le pasa', { rows: 2, ph: 'Desde cuándo, cómo, qué tomó…' })}</div>
+      <div class="card"><div class="card-title">Antecedentes <small class="muted" style="font-weight:500">· vienen de la última consulta</small></div>
+        ${g(200)}${campo('allergies', 'Alergias', { rows: 1 })}${campo('currentMedications', 'Medicación habitual', { rows: 1 })}${campo('personalHistory', 'Antecedentes', { rows: 1 })}</div>
+        <button type="button" class="btn btn-sm btn-outline" data-completa="1">Antecedentes familiares y hábitos →</button></div>
+      <div class="card"><div class="card-title">Examen</div>
+        ${g(110)}${campo('bloodPressure', 'TA', { ph: '120/80' })}${campo('heartRate', 'FC', { ph: '72', type: 'text' })}${campo('temperature', 'Temp °C', { ph: '36.5', type: 'text' })}${campo('weight', 'Peso kg', { ph: '70', type: 'text' })}${campo('spO2', 'SpO₂ %', { ph: '98', type: 'text' })}</div>
+        ${campo('findings', 'Hallazgos del examen', { rows: 2, ph: 'Lo relevante del examen físico' })}</div>
+      <div class="card"><div class="card-title">Diagnóstico</div>
+        ${campo('diagnosis', 'Diagnóstico principal *', { ph: 'Ej: Gastritis aguda' })}
+        <div class="field"><label>Código CIE-10 <small class="muted">(opcional)</small></label><input id="cieQ" placeholder="Buscar código o diagnóstico…" autocomplete="off"></div>
+        <div id="cieRes"></div>
+        ${F.diagnosisCode ? `<div class="appt-row" style="margin-top:6px"><div class="who"><strong>${e(sel ? sel[0] + ' - ' + sel[1] : F.diagnosisCode)}</strong></div><button type="button" class="btn btn-sm btn-no" data-quitarcie="1">Quitar</button></div>` : ''}</div>
+      <div class="card"><div class="card-title">Estudios y plan</div>
+        ${g(200)}${campo('labOrders', 'Laboratorio (separar con coma)', { ph: 'Hemograma, Glucemia' })}${campo('imagingOrders', 'Imágenes (separar con coma)', { ph: 'Rx tórax, Eco abdominal' })}</div>
+        ${campo('instructions', 'Indicaciones al paciente <small class="muted">· es el mensaje que le llega por WhatsApp al cerrar la consulta</small>', { rows: 4, ph: 'Ej: Seguir con enalapril 10 mg cada 12 h. Dieta sin sal. Volver con los análisis.' })}
+        <details ${F.privateNotes ? 'open' : ''}><summary class="muted" style="cursor:pointer">🔒 Notas privadas (solo las ves vos)</summary>${campo('privateNotes', '', { rows: 3 })}</details></div>`;
+  }
+
   const hayVoz = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   let _rec = null;
   function enlazarDictado() {
@@ -227,7 +254,8 @@
         <h1 style="font-size:18px;text-align:center">Historia clínica<br><small class="muted" style="font-weight:500">${e(F.patientName || '')}</small></h1>
         <button class="btn btn-sm btn-primary" id="hcGuardar" onclick="hcGuardar()" ${!F.saving ? '' : 'disabled style="opacity:.5"'} title="${puede ? 'Guardar la consulta' : 'Para guardar: Motivo de consulta (Consulta) y Diagnóstico principal (Diagnóstico)'}">${F.saving ? 'Guardando…' : 'Guardar'}</button></div>
       ${!puede ? `<p class="muted" style="font-size:12px;margin:-4px 0 8px;text-align:right">Para guardar hacen falta <b>Motivo de consulta</b> y <b>Diagnóstico principal</b>${(F.chiefComplaint || '').trim() ? ' (falta el diagnóstico)' : (F.diagnosis || '').trim() ? ' (falta el motivo)' : ''}.</p>` : ''}
-      <div class="chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">${SECCIONES.map((s, i) => `<button type="button" class="chip ${F.section === i ? 'active' : ''}" data-sec="${i}">${s}</button>`).join('')}</div>
+      <div class="tags" style="margin-bottom:8px"><button type="button" class="chip ${F.modo === 'rapida' ? 'active' : ''}" data-modo="rapida">⚡ Rápida</button><button type="button" class="chip ${F.modo !== 'rapida' ? 'active' : ''}" data-modo="completa">📋 Completa</button></div>
+      ${F.modo === 'rapida' ? '' : `<div class="chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">${SECCIONES.map((s, i) => `<button type="button" class="chip ${F.section === i ? 'active' : ''}" data-sec="${i}">${s}</button>`).join('')}</div>`}
       ${F.error ? `<div class="card" style="color:var(--danger)">${e(F.error)}</div>` : ''}
       <div class="card dictado">
         <div class="flex-between" style="flex-wrap:wrap;gap:8px"><b>🎙️ Dictado de la consulta</b>
@@ -235,11 +263,11 @@
         <textarea id="dicTxt" rows="${F.dictado ? 4 : 2}" placeholder="${hayVoz() ? 'Tocá Dictar y hablá: «Motivo de consulta… Enfermedad actual… Examen físico… Diagnóstico… Plan… Indicaciones…». También podés pegar o escribir el texto.' : 'Pegá o escribí la nota libre: «Motivo de consulta… Examen físico… Diagnóstico… Plan…»'}">${e(F.dictado || '')}</textarea>
         ${F.dicMsg ? `<p class="muted" style="font-size:12px;margin-top:6px">${e(F.dicMsg)}</p>` : ''}
       </div>
-      <div id="hcBody">${seccion()}</div>
-      <div class="flex-between" style="margin:8px 0 30px">
+      <div id="hcBody">${F.modo === 'rapida' ? seccionRapida() : seccion()}</div>
+      ${F.modo === 'rapida' ? `<div style="margin:8px 0 30px;text-align:right"><button class="btn btn-primary" onclick="hcGuardar()" ${F.saving ? 'disabled' : ''}>${F.saving ? 'Guardando…' : 'Guardar consulta'}</button></div>` : `<div class="flex-between" style="margin:8px 0 30px">
         <button class="btn btn-sm btn-outline" ${F.section === 0 ? 'disabled style="opacity:.4"' : ''} data-sec="${F.section - 1}">← ${SECCIONES[F.section - 1] || ''}</button>
         ${F.section < SECCIONES.length - 1 ? `<button class="btn btn-sm btn-primary" data-sec="${F.section + 1}">${SECCIONES[F.section + 1]} →</button>` : ''}
-      </div>`;
+      </div>`}`;
     enlazar();
     enlazarDictado();
   }
@@ -263,6 +291,8 @@
       const ta = m.querySelector(`.hc-in[data-k="${k}"]`); if (ta) ta.value = F[k];
       m.querySelectorAll(`[data-chip][data-k="${k}"]`).forEach((x) => x.classList.toggle('active', AT.contiene(x.dataset.chip, F[k])));
     });
+    m.querySelectorAll('[data-modo]').forEach((b) => b.onclick = () => { F.modo = b.dataset.modo; try { localStorage.setItem('trm_hc_modo', F.modo); } catch {} pintar(); });
+    m.querySelectorAll('[data-completa]').forEach((b) => b.onclick = () => { F.modo = 'completa'; F.section = 1; pintar(); window.scrollTo(0, 0); });
     m.querySelectorAll('[data-tipo]').forEach((c) => c.onclick = () => { F.recordType = c.dataset.tipo; pintar(); });
     m.querySelectorAll('[data-sel]').forEach((c) => c.onchange = () => {
       const s = F[c.dataset.sel], id = c.dataset.id;
@@ -323,7 +353,7 @@
   window.abrirFormularioHC = async function (patientId, opts = {}) {
     F = {
       patientId, recordId: opts.recordId || null, appointmentId: opts.appointmentId || null, patientName: opts.nombre || '', volver: opts.volver,
-      section: 0, recordType: 'primera_consulta', revSel: {}, revNotes: {}, exSel: {}, exNotes: {},
+      section: 0, recordType: 'primera_consulta', revSel: {}, revNotes: {}, exSel: {}, exNotes: {}, modo: modoHC(),
     };
     main().innerHTML = '<div class="spinner"></div>';
     try {
@@ -382,7 +412,7 @@
     if (!(F.chiefComplaint || '').trim() || !(F.diagnosis || '').trim()) {
       const faltaMotivo = !(F.chiefComplaint || '').trim();
       F.error = faltaMotivo ? 'Para guardar, completá el Motivo de consulta.' : 'Para guardar, completá el Diagnóstico principal.';
-      F.section = faltaMotivo ? 0 : SECCIONES.indexOf('Diagnóstico');
+      if (F.modo !== 'rapida') F.section = faltaMotivo ? 0 : SECCIONES.indexOf('Diagnóstico');
       pintar();
       setTimeout(() => { const el = document.querySelector(faltaMotivo ? '[data-k="chiefComplaint"],#hc_chiefComplaint' : '[data-k="diagnosis"],#hc_diagnosis'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 50);
       return;

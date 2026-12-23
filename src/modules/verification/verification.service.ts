@@ -131,7 +131,7 @@ export class VerificationService implements OnModuleInit {
          refepsOk ? `✓ REFEPS: médico/a con matrícula vigente que coincide. Nombre ${coincideNombre ? 'coincide' : 'NO coincide'} con el registrado. Falta validar identidad con las fotos del DNI y la credencial.` :
            r.error ? `REFEPS no respondió (${r.error}); queda para revisión manual` :
            !r.encontrado ? 'DNI no encontrado en REFEPS; queda para revisión manual' :
-           !r.esMedico ? 'En REFEPS no figura como médico/a' :
+           !r.esMedico ? 'En REFEPS no figura como médico/a ni odontólogo/a' :
            !r.coincideMatricula ? 'La matrícula no coincide con las registradas en REFEPS' : 'Matrícula no vigente en REFEPS'],
       );
       this.logger.log(`Verificación REFEPS ${doctorId}: ${ok ? 'OK' : 'revisión manual'}`);
@@ -203,7 +203,7 @@ export class VerificationService implements OnModuleInit {
     const d = String(dni || '').replace(/\D/g, '');
     if (d.length < 7 || d.length > 9) throw new BadRequestException('DNI inválido');
     const r = await this.refeps.consultar(d);
-    return { consultado: r.consultado, encontrado: r.encontrado, esMedico: r.esMedico, matriculaVigente: r.matriculaVigente };
+    return { consultado: r.consultado, encontrado: r.encontrado, esMedico: r.esMedico, matriculaVigente: r.matriculaVigente, esOdontologo: !!r.esOdontologo, odontologoVigente: !!r.odontologoVigente };
   }
 
   /** Para recetas: el médico tiene que estar verificado */

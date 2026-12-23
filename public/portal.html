@@ -35,10 +35,9 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 .nav-item{--c:#4D5E51;display:flex;align-items:center;gap:12px;padding:6px 12px;margin:1px 10px;font-size:14px;cursor:pointer;transition:.15s;color:#4A5852;border-radius:10px;font-weight:500}
 .nav-item:hover{background:#F1F5F2;color:var(--text)}
 .nav-item.active{background:#E4EFEA;color:var(--deep);font-weight:650}
-.nav-item .icon{width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);transition:.15s}
-.nav-item .icon{color:var(--c)}
-.nav-item:hover .icon{background:color-mix(in srgb,var(--c) 18%,#fff)}
-.nav-item.active .icon{background:var(--c);color:#fff;box-shadow:0 3px 8px color-mix(in srgb,var(--c) 35%,transparent)}
+.nav-item .icon{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#5E6E64;background:transparent;transition:.15s}
+.nav-item:hover .icon{color:var(--deep,#1F5130)}
+.nav-item.active .icon{color:var(--deep,#1F5130);background:#fff;box-shadow:0 0 0 1px #D5E3DA}
 .nav-section{font-size:11px;text-transform:uppercase;letter-spacing:.9px;padding:16px 24px 6px;color:#A0ABA6;font-weight:700}
 .nav-bottom{margin-top:auto;border-top:1px solid #E3E9E5;padding-top:8px}
 .main{margin-left:240px;flex:1;padding:24px 32px;max-width:1200px}
@@ -826,15 +825,17 @@ function buildNav(){
     ];
   }
 
+  if(window.navOdonto) items=navOdonto(items);
   nav.innerHTML=items.map(g=>
     `<div class="nav-section">${g.section}</div>`+
-    g.items.map(i=>`<div class="nav-item" data-id="${i.id}" onclick="navigateTo('${i.id}')" style="--c:${NAV_COLORES[i.id]||'#4D5E51'}"><span class="icon">${navIcon(i.id,i.icon)}</span>${i.label}</div>`).join('')
+    g.items.map(i=>`<div class="nav-item" data-id="${i.id}" onclick="navigateTo('${i.id}')" ><span class="icon">${navIcon(i.id,i.icon)}</span>${i.label}</div>`).join('')
   ).join('');
 }
 
 const NAV_COLORES={'dashboard':'#1F5130','turnos':'#2E7BC4','sala-espera':'#7A5BC7','agenda':'#E0723A','config-agenda':'#C98A12','pacientes':'#178F86','historial':'#4C67D6','recetas':'#D64F6E','waitlist':'#8A63D2','obras-sociales':'#3C763D','equipo':'#4F63C9','facturacion':'#C27C0E','matricula':'#2E7BC4','plan':'#D99A0B','config':'#4D5E51','mis-turnos':'#2E7BC4','reservar-turno':'#178F86','mi-historial':'#4C67D6','mis-recetas':'#D64F6E','mis-documentos':'#7A5BC7','mensajes':'#3C763D','mi-perfil':'#1F5130'};
 const NAV_ICONS={'dashboard':'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>','turnos':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="m9 13 2 2 4-4"/>','sala-espera':'<path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M6 19v2M18 19v2"/>','agenda':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>','config-agenda':'<path d="M21 11V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6"/><path d="M16 3v4M8 3v4M3 10h18"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.8v1.9l1.2 1"/>','pacientes':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>','historial':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/>','recetas':'<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>','waitlist':'<path d="M10 6h11M10 12h11M10 18h11"/><path d="M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>','obras-sociales':'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v6M9 11h6"/>','equipo':'<circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6"/><circle cx="18" cy="18" r="3"/><path d="M18 13.5v1.5M18 21v1.5M22.5 18H21M15 18h-1.5M21.2 14.8l-1 1M15.8 20.2l-1 1M21.2 21.2l-1-1M15.8 15.8l-1-1"/>','facturacion':'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>','matricula':'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 10h4M14 14h4M5 16.5c.6-1.2 1.7-2 3-2s2.4.8 3 2"/>','plan':'<circle cx="12" cy="8" r="6"/><path d="M15.5 13.5 17 22l-5-3-5 3 1.5-8.5"/>','config':'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.2a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.2a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.2a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.2a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>','mis-turnos':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>','reservar-turno':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/>','mi-historial':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>','mis-recetas':'<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>','mis-documentos':'<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>','mensajes':'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>','mi-perfil':'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'};
-const navIcon=(id,fb)=>NAV_ICONS[id]?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[id]}</svg>`:fb;
+Object.assign(NAV_ICONS,{'seguridad': '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/>', 'recepcion': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', 'presupuestos': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', 'odonto': '<path d="M7 3c-2.5 0-4 2-4 4.5 0 2 .8 3.4 1.5 5 .7 1.7.8 4 1.3 6 .3 1.4.9 2.5 1.9 2.5 1.6 0 1.5-3.5 2.3-5.4.4-.9 1.2-1.1 2-1.1s1.6.2 2 1.1c.8 1.9.7 5.4 2.3 5.4 1 0 1.6-1.1 1.9-2.5.5-2 .6-4.3 1.3-6 .7-1.6 1.5-3 1.5-5C21 5 19.5 3 17 3c-1.8 0-2.8 1-5 1S8.8 3 7 3z"/>', '_': '<circle cx="12" cy="12" r="3"/>'});
+const navIcon=(id,fb)=>(NAV_ICONS[id]||NAV_ICONS[fb==='🦷'?'odonto':'_'])?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[id]&&!(fb==='🦷')?NAV_ICONS[id]:NAV_ICONS[fb==='🦷'?'odonto':'_']}</svg>`:fb;
 
 
 // ─── Modo recepción: agenda del día a pantalla completa para una tablet ──────────
@@ -927,6 +928,7 @@ function navigateTo(id){
     'config':loadConfig,
     'plan':loadPlan,
     'historial':loadHistorial,
+    'presupuestos':()=>window.loadPresupuestos&&loadPresupuestos(),
     'obras-sociales':loadObrasSociales,
     'mis-turnos':loadMisTurnos,
     'reservar-turno':loadReservarTurno,
@@ -1470,6 +1472,7 @@ async function abrirPaciente(id){
           <div class="card"><div class="card-title">🏥 Cobertura</div><div class="kv">
             ${kv('Obra social / prepaga',p.insurance_provider||'Particular')}${kv('Plan',p.insurance_plan)}${kv('N° de afiliado',p.insurance_number)}
           </div></div>
+          ${window.esOdontologo&&esOdontologo()?'<div id="odontoFicha"></div>':''}
           ${c?`<div class="card" id="resumenClinico">${htmlResumenClinico(p,ult,vit)}</div>
           <div class="card"><div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span>🗂️ Historia clínica</span>
             <span class="tl-filtros">${[['todo','Todo'],['consulta','Consultas'],['receta','Recetas'],['documento','Estudios'],['turno','Turnos']].map(([k,l])=>`<button class="tl-f ${k==='todo'?'on':''}" data-tl="${k}" onclick="filtrarTimeline('${k}')">${l}</button>`).join('')}</span></div>
@@ -1489,6 +1492,7 @@ async function abrirPaciente(id){
         </div>
       </div>`;
     window._fichaPaciente=p; window._ficha=f;
+    if(window.pintarOdontoFicha&&document.getElementById('odontoFicha')) pintarOdontoFicha(p.id,nombre,tel);
   }catch(e){main.innerHTML=`<div class="card"><p class="error">${esc(e.message)}</p><button class="btn btn-sm btn-outline" onclick="navigateTo(_fichaVolver||'pacientes')">← Volver</button></div>`}
 }
 // ─── Asistente IA (borradores para revisar) ─────────────
@@ -2417,6 +2421,7 @@ async function loadPlan(){
   const main=document.getElementById('mainContent');
   if(userType!=='doctor'){main.innerHTML='<div class="card"><p class="muted">El plan lo administra el médico titular.</p></div>';return}
   let p;try{p=await apiFetch('/api/v1/planes/mio')}catch(e){main.innerHTML=`<div class="card"><p class="error">${esc(e.message)}</p></div>`;return}
+  if(window.esOdontologo&&esOdontologo()){const N={profesional:'Odontólogo',consultorio:'Consultorio odontológico',clinica:'Clínica odontológica'};(p.planes||[]).forEach(x=>{if(N[x.id])x.nombre=N[x.id]});if(N[p.plan])p.nombre=N[p.plan]}
   const w=p.whatsapp, pct=w.limite>0?Math.min(100,Math.round(w.usados*100/w.limite)):0;
   const sub=p.suscripcion;
   const estadoSub=!sub?'':sub.estado==='pending'?'⏳ Esperando la confirmación del pago de Mercado Pago.'
@@ -2437,7 +2442,7 @@ async function loadPlan(){
       <ul style="font-size:13px;padding-left:18px;margin:0 0 12px">${PLAN_INCLUYE[id].map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>${boton}</div>`};
   main.innerHTML=`<div class="topbar"><h1>Mi plan</h1><div class="badge">${esc(p.nombre)}</div></div>
     <div class="card">
-      <div class="card-title">Tu plan actual: ${esc(prueba?"Prueba gratis (Profesional)":p.nombre)}</div>${origen}
+      <div class="card-title">Tu plan actual: ${esc(prueba?(window.esOdontologo&&esOdontologo()?"Prueba gratis (Odontólogo)":"Prueba gratis (Profesional)"):p.nombre)}</div>${origen}
       <div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>💬 Avisos automáticos por WhatsApp este mes${w.compartido?' (todo el equipo)':''}</span><b>${w.limite<0?w.usados+' · ilimitados':w.usados+' de '+w.limite}</b></div>
       ${w.limite>0?`<div style="height:8px;background:var(--border,#DCE6DA);border-radius:6px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=90?'var(--danger)':'var(--primary)'}"></div></div>`:''}
       <p class="muted" style="font-size:12px;margin-top:6px">Cada turno usa hasta 2 avisos: la confirmación al reservar y el recordatorio del día anterior. Las respuestas a tus pacientes y los recordatorios que mandás con un toque no cuentan. Si llegás al tope, los recordatorios que faltan quedan en el Dashboard para enviarlos con un toque.</p>
@@ -3219,7 +3224,8 @@ function waSlotReleasedBtn(phone,contactName,date,time,doctorName){
 // ─── Boot ────────────────────────────────────────────────
 if(token&&userData) initApp();
 </script>
-<script src="/js/clinica.js?v=20261223"></script>
+<script src="/js/clinica.js?v=20261223b"></script>
+<script src="/js/odontologia.js?v=20261223"></script>
 <script src="/js/seguimiento.js?v=20261223"></script>
 <script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>

@@ -886,6 +886,7 @@ export class MedicalRecordPdfService {
       case 'cirugia': return 'CIRUGIA';
       case 'primera_consulta': return 'PRIMERA CONSULTA';
       case 'seguimiento': return 'SEGUIMIENTO';
+      case 'odontologia': return 'CONSULTA ODONTOLÓGICA';
       default: return (type || 'CONSULTA').toUpperCase();
     }
   }

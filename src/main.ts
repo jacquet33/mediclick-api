@@ -126,6 +126,7 @@ import { PatientDocumentsController, MyDocumentsController } from './modules/doc
 import { WhatsappReminderController } from './modules/reminders/whatsapp-reminder.controller';
 import { DashboardController } from './modules/dashboard/dashboard.controller';
 import { WidgetController } from './modules/widget/widget.controller';
+import { OdontologiaController, OdontologiaService } from './modules/odontologia/odontologia.controller';
 import { DashboardService } from './modules/dashboard/dashboard.service';
 import { PaymentController } from './modules/payments/payment.controller';
 import { MercadoPagoService } from './modules/payments/mercadopago.service';
@@ -253,6 +254,7 @@ class HealthController {
     PatientDocumentsController, MyDocumentsController, AiController, GrowthController, AdminActivityController, OnboardingPublicController, WhatsappReminderController, ReminderCronController,
     DashboardController,
     WidgetController,
+    OdontologiaController,
     PaymentController,
   ],
   providers: [
@@ -325,6 +327,7 @@ class HealthController {
     WhatsappRespuestasService,
     EmailService,
     TurnoEmailService,
+    OdontologiaService,
     { provide: APP_GUARD, useClass: ProGuard },
   ],
 })
@@ -352,7 +355,7 @@ function snakeToCamel(obj: any): any {
 // Primeras partes de URL que no pueden ser el link corto de un médico
 const RUTAS_RESERVADAS = new Set([
   'api', 'js', 'css', 'img', 'shots', 'assets', 'public', 'app', 'admin', 'www', 'static',
-  'portal', 'medicos', 'para-medicos', 'reservar', 'registro', 'turno', 'cobertura', 'farmacia', 'farmacias',
+  'portal', 'medicos', 'para-medicos', 'odontologos', 'odontologia', 'para-odontologos', 'reservar', 'registro', 'turno', 'cobertura', 'farmacia', 'farmacias',
   'privacidad', 'terminos', 'pedido', 'pedidos', 'pedido-tienda', 'farmacia-tienda', 'tienda', 'f', 'verificar-receta', 'receta', 'recetas', 'payment-result', 'index', 'health', 'estado', 'api-docs', 'fiscalizacion', 'seguridad', 'retirar',
   'login', 'ingresar', 'registrarse', 'precios', 'planes', 'ayuda', 'soporte', 'contacto', 'blog', 'favicon',
   'robots', 'sitemap', 'manifest', 'hospital', 'clinica', 'consultorio', 'tuconsultorio', 'tuconsultorioonline', 'tusrecetasmed', 'tusrecetas', 'rispy',
