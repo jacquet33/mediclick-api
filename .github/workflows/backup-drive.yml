@@ -1,0 +1,82 @@
+# Backup diario de la base de TusRecetasMed, fuera del servidor (Google Drive).
+# - Se hace un volcado nuevo (pg_dump, formato comprimido), se verifica en el servidor y se cifra (GPG AES-256)
+#   antes de salir: a Drive solo llega el archivo cifrado. Sin la clave BACKUP_PASSPHRASE no se puede leer.
+# - El backup local de las 03:15 en el servidor (90 días) sigue igual.
+# - Repo PÚBLICO: el log muestra solo tamaños y cantidades, nunca datos.
+# Secrets necesarios: VPS_SSH_KEY, VPS_HOST, VPS_USER, BACKUP_PASSPHRASE, RCLONE_CONF (remoto "drive")
+name: Backup diario a Drive
+on:
+  schedule:
+    - cron: '47 6 * * *'   # 03:47 hora de Argentina
+  workflow_dispatch:
+concurrency: { group: backup-drive, cancel-in-progress: false }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Revisar configuración
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+          RC: ${{ secrets.RCLONE_CONF }}
+        run: |
+          [ -n "$PASS" ] || { echo "Falta el secret BACKUP_PASSPHRASE (clave para cifrar el backup)"; exit 1; }
+          [ ${#PASS} -ge 20 ] || { echo "BACKUP_PASSPHRASE tiene que tener al menos 20 caracteres"; exit 1; }
+          [ -n "$RC" ] || { echo "Falta el secret RCLONE_CONF (conexión con Google Drive)"; exit 1; }
+
+      - name: Volcado y verificación en el servidor
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+        run: |
+          install -m 600 /dev/null k && printf '%s\n' "$KEY" > k
+          S="ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=30 $USER@$HOST"
+          $S 'set -e
+            U=$(docker exec mediclick-db printenv POSTGRES_USER); D=$(docker exec mediclick-db printenv POSTGRES_DB)
+            umask 077; mkdir -p /opt/mediclick/backups
+            F=/opt/mediclick/backups/drive_tmp.dump
+            docker exec mediclick-db pg_dump -U "$U" -d "$D" -Fc -Z 6 > "$F.tmp" && mv "$F.tmp" "$F"
+            N=$(docker exec -i mediclick-db pg_restore -l < "$F" | grep -c "TABLE DATA")
+            [ "$N" -gt 20 ] || { echo "BKP verificacion FALLO (tablas=$N)"; exit 1; }
+            HC=$(docker exec mediclick-db psql -U "$U" -d "$D" -tAc "SELECT count(*) FROM medical_records")
+            echo "BKP ok tamano=$(du -h "$F" | cut -f1) tablas=$N historias=$HC"'
+          f=tusrecetasmed_$(TZ=America/Argentina/Buenos_Aires date +%Y-%m-%d_%H%M).dump.gpg
+          echo "ARCHIVO=$f" >> $GITHUB_ENV
+
+      - name: Cifrar y descargar
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          umask 077
+          ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=30 "$USER@$HOST" 'cat /opt/mediclick/backups/drive_tmp.dump' \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --compress-algo none -o "$ARCHIVO" 3<<<"$PASS"
+          # Comprobación: se puede descifrar y es un volcado de Postgres
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -d "$ARCHIVO" 3<<<"$PASS" | head -c 5 | grep -q PGDMP
+          echo "BKP cifrado ok $(du -h "$ARCHIVO" | cut -f1)"
+
+      - name: Subir a Google Drive
+        env:
+          RC: ${{ secrets.RCLONE_CONF }}
+        run: |
+          curl -fsSL https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 || sudo apt-get install -y rclone >/dev/null
+          umask 077; mkdir -p ~/.config/rclone; printf '%s\n' "$RC" > ~/.config/rclone/rclone.conf
+          DEST="drive:Backups TusRecetasMed"
+          rclone copy "$ARCHIVO" "$DEST" --retries 5 --low-level-retries 10 -q
+          rclone lsf "$DEST" --include "$ARCHIVO" | grep -q . && echo "BKP subido a Drive"
+          # Se guardan 120 días en Drive (los más viejos se borran)
+          rclone delete "$DEST" --min-age 120d --include "tusrecetasmed_*.dump.gpg" -q || true
+          echo "BKP en Drive: $(rclone lsf "$DEST" --include 'tusrecetasmed_*.dump.gpg' | wc -l) archivos"
+
+      - name: Limpiar
+        if: always()
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+        run: |
+          [ -f k ] && ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=20 "$USER@$HOST" 'rm -f /opt/mediclick/backups/drive_tmp.dump /opt/mediclick/backups/drive_tmp.dump.tmp' || true
+          rm -f k *.gpg ~/.config/rclone/rclone.conf

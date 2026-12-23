@@ -86,6 +86,8 @@ jobs:
             docker logs --since 6h traefik 2>&1 | grep -iE "level=(error|warn)|ERR|WRN" | sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g" | tail -8 | cut -c1-220 | sed "s/^/TUR traefik /"
             journalctl --since "6 hours ago" -p warning --no-pager 2>/dev/null | grep -viE "UFW BLOCK|sshd|pam_unix|Invalid user|Disconnected|authentication" | tail -6 | cut -c1-200 | sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g" | sed "s/^/TUR sys /"
             dmesg 2>/dev/null | grep -iE "oom|link is down|reset" | grep -v "UFW" | tail -4 | cut -c1-160 | sed "s/^/TUR dmesg /"
+            echo "BKP locales=$(ls /opt/mediclick/backups/tuconsultorio_*.sql.gz 2>/dev/null | wc -l) ultimo=$(ls -t /opt/mediclick/backups/tuconsultorio_*.sql.gz 2>/dev/null | head -1 | xargs -r basename) tam=$(ls -t /opt/mediclick/backups/tuconsultorio_*.sql.gz 2>/dev/null | head -1 | xargs -r du -h | cut -f1) disco_libre=$(df -h /opt | tail -1 | tr -s " " | cut -d" " -f4)"
+            tail -3 /opt/mediclick/logs/backup.log 2>/dev/null | sed "s/^/BKP log /"
           ' > out.txt 2>&1 || true
           echo "PUBKEY $(ssh-keygen -y -f k 2>/dev/null)" >> out.txt
           for d in tusrecetasmed.com www.tusrecetasmed.com; do echo "DOMINIO $d dns=$(dig +short $d A | tr "\n" , ) https=$(curl -s -m 10 -o /dev/null -w %{http_code} https://$d/api/v1/health || true) cert=$(echo | timeout 8 openssl s_client -connect $d:443 -servername $d 2>/dev/null | openssl x509 -noout -issuer -enddate 2>/dev/null | tr "\n" " " | head -c 160)" >> out.txt; done
@@ -96,5 +98,5 @@ jobs:
           echo "FIS cloudflare tusrecetasmed=$(curl -sI -m 10 https://tusrecetasmed.com | grep -iE '^(server|cf-ray):' | tr -d '\r' | tr '\n' ' ') tuconsultorio=$(curl -sI -m 10 https://tuconsultorio.rispy.io | grep -iE '^(server|cf-ray):' | tr -d '\r' | tr '\n' ' ')" >> out.txt
           echo "FIS dns=$(dig +short fiscalizacion.tusrecetasmed.com A | tr "\n" ,) vps=$(dig +short tusrecetasmed.com A | tail -1) https=$(curl -s -m 15 -o /dev/null -w %{http_code} https://fiscalizacion.tusrecetasmed.com/api/v1/health || true) cfg=$(curl -s -m 10 https://fiscalizacion.tusrecetasmed.com/api/v1/public/config | head -c 120)" >> out.txt
           echo "FIS prod estado=$(curl -s -m 10 https://tusrecetasmed.com/api/v1/public/estado | head -c 260) docs=$(curl -s -m 10 -o /dev/null -w %{http_code} https://tusrecetasmed.com/api-docs) casos=$(curl -s -m 10 -o /dev/null -w %{http_code} https://tusrecetasmed.com/fiscalizacion) pag_estado=$(curl -s -m 10 -o /dev/null -w %{http_code} https://tusrecetasmed.com/estado) cuir404=$(curl -s -m 10 -o /dev/null -w %{http_code} https://tusrecetasmed.com/api/v1/prescriptions/verify-cuir/12345678901234567890) sf=$(curl -s -m 10 -o /dev/null -w %{http_code} https://tusrecetasmed.com/api/v1/segundo-factor)" >> out.txt
-          { grep -E '^(SEG|FIS|TUR|WRK|VEN|WA)' out.txt; } | while IFS= read -r l; do echo "::notice::$l"; done
+          { grep -E '^(SEG|FIS|TUR|WRK|VEN|WA|BKP)' out.txt; } | while IFS= read -r l; do echo "::notice::$l"; done
           rm -f k
