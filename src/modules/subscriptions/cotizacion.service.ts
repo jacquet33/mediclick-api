@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
-import { PLANES } from './planes.service';
+import { PLANES, PLANES_ODONTO } from './planes.service';
 
 /**
  * Los planes tienen precio en dólares (US$ 12 / 18 / 35) y se cobran en pesos por Mercado Pago
@@ -48,7 +48,7 @@ export class CotizacionService implements OnModuleInit {
         }
       }
       const cambios: string[] = [];
-      for (const p of Object.values(PLANES)) {
+      for (const p of [...Object.values(PLANES), ...Object.values(PLANES_ODONTO)] as any[]) {
         if (!p.usd || !p.mpPlan) continue;
         const ars = CotizacionService.enPesos(p.usd, venta);
         p.precio = ars;

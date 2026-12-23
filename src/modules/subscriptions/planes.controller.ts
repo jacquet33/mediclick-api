@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthUser, Public } from '../../common/guards/auth.guard';
 import { MercadoPagoService } from '../payments/mercadopago.service';
-import { PLANES, PlanesService } from './planes.service';
+import { PLANES, PLANES_ODONTO, PlanesService } from './planes.service';
 
 /** Plan del médico: GET /planes/mio · POST /planes/mejorar · POST /planes/cancelar · GET /public/planes */
 @Controller('api/v1')
@@ -17,7 +17,9 @@ export class PlanesController {
   @Public()
   @Get('public/planes')
   publicos() {
-    return { planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })), diasPrueba: PlanesService.DIAS_PRUEBA };
+    return { planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
+      odontologia: Object.entries(PLANES_ODONTO).map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: PLANES[id as 'profesional'].waAutoMes, profesionales: PLANES[id as 'profesional'].profesionales })),
+      diasPrueba: PlanesService.DIAS_PRUEBA };
   }
 
   @Get('planes/mio')
@@ -60,7 +62,7 @@ export class PlanesController {
     if (!this.config.get('MP_ACCESS_TOKEN')) {
       throw new ServiceUnavailableException('El pago online se habilita en breve. Mientras tanto escribinos a support@tusrecetasmed.com y te activamos el plan.');
     }
-    const r = await this.mp.createSubscription(doctorId, PLANES[plan].mpPlan as 'pro' | 'centro' | 'clinica');
+    const r = await this.mp.createSubscription(doctorId, ((await this.planes.esOdonto(doctorId)) ? PLANES_ODONTO[plan].mpPlan : PLANES[plan].mpPlan) as any);
     return { checkoutUrl: r.checkoutUrl };
   }
 

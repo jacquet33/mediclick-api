@@ -19,8 +19,16 @@ export const PLANES: Record<PlanId, { nombre: string; precio: number; usd?: numb
   consultorio: { nombre: 'Consultorio', precio: 21000, usd: 18, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
   clinica: { nombre: 'Clínica', precio: 60000, usd: 35, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
 };
-const PLAN_POR_PRODUCTO: Record<string, PlanId> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica' };
-const COMPARTIDOS = ['centro', 'centro10', 'clinica'];
+/** Planes de odontología: mismos cupos que los de médicos, con nombre y precio propios (producto de Mercado Pago aparte) */
+export const PLANES_ODONTO: Record<'profesional' | 'consultorio' | 'clinica', { nombre: string; precio: number; usd: number; mpPlan: string }> = {
+  profesional: { nombre: 'Odontólogo', precio: 24800, usd: 15, mpPlan: 'odonto_pro' },
+  consultorio: { nombre: 'Consultorio odontológico', precio: 41400, usd: 25, mpPlan: 'odonto_centro' },
+  clinica: { nombre: 'Clínica odontológica', precio: 57900, usd: 35, mpPlan: 'odonto_clinica' },
+};
+export const esOdontologia = (especialidad?: string | null) => /odont|dentist|ortodon|endodon|periodon|implantolog/i.test(String(especialidad || ''));
+const PLAN_POR_PRODUCTO: Record<string, PlanId> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica',
+  odonto_pro: 'profesional', odonto_centro: 'consultorio', odonto_clinica: 'clinica' };
+const COMPARTIDOS = ['centro', 'centro10', 'clinica', 'odonto_centro', 'odonto_clinica'];
 
 /** Tipos de envío que cuentan para el cupo mensual (las respuestas a mensajes del paciente no cuentan) */
 const TIPOS_CUPO = ['confirmacion', 'recordatorio', 'resumen', 'seguimiento', 'control'];
@@ -115,6 +123,10 @@ export class PlanesService {
   }
 
   /** Médicos de las organizaciones de este médico (para los planes de equipo) */
+  async esOdonto(doctorId: string) {
+    return esOdontologia((await this.db.queryOne<any>(`SELECT specialty FROM doctors WHERE id = $1`, [doctorId]).catch(() => null))?.specialty);
+  }
+
   private async equipo(doctorId: string): Promise<string[]> {
     const rows = await this.db.query<{ doctor_id: string }>(
       `SELECT DISTINCT od2.doctor_id FROM organization_doctors od1
@@ -148,10 +160,13 @@ export class PlanesService {
     const origen = pagado ? 'pago' : enPrueba ? 'prueba' : 'vencido';
     const diasPrueba = enPrueba ? Math.ceil((hasta.getTime() - Date.now()) / 86400_000) : 0;
     const limite = PLANES[plan].waAutoMes;
+    const odonto = await this.esOdonto(doctorId);
+    const nom = (id: string) => (odonto && (PLANES_ODONTO as any)[id]?.nombre) || (PLANES as any)[id].nombre;
     const usados = await this.usoWaMes(compartido ? await this.equipo(sub.doctor_id) : [doctorId]);
     return {
       plan,
-      nombre: PLANES[plan].nombre,
+      nombre: nom(plan),
+      odontologia: odonto,
       origen,                                   // pago | prueba | vencido
       promoHasta: hasta.toISOString(),          // fin de la prueba gratis
       diasPrueba,
@@ -165,7 +180,7 @@ export class PlanesService {
         cancelada: !!sub.cancelled_at,
       } : null,
       whatsapp: { usados, limite, restantes: limite < 0 ? null : Math.max(0, limite - usados), compartido },
-      planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
+      planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: nom(id), precio: odonto ? (PLANES_ODONTO as any)[id].precio : p.precio, usd: odonto ? (PLANES_ODONTO as any)[id].usd : p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
       pagosDisponibles: !!this.config.get('MP_ACCESS_TOKEN'),
     };
   }

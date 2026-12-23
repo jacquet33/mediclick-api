@@ -59,7 +59,7 @@ export class MercadoPagoService {
    */
   async createSubscription(
     doctorId: string,
-    planType: 'pro' | 'centro' | 'clinica',
+    planType: 'pro' | 'centro' | 'clinica' | 'odonto_pro' | 'odonto_centro' | 'odonto_clinica',
   ): Promise<{ checkoutUrl: string; subscriptionId: string }> {
     const accessToken = this.getAccessToken();
 
@@ -221,7 +221,9 @@ export class MercadoPagoService {
    */
   /** Promo: 6 meses del plan Profesional en un solo pago (US$ 45 al dólar oficial del día) */
   async crearPagoSemestral(doctorId: string): Promise<{ checkoutUrl: string; ars: number; usd: number; meses: number }> {
-    const { PROMO_SEMESTRAL } = await import('../subscriptions/planes.service');
+    const { PROMO_SEMESTRAL, esOdontologia } = await import('../subscriptions/planes.service');
+    const esp = await this.db.queryOne<{ specialty: string }>(`SELECT specialty FROM doctors WHERE id = $1`, [doctorId]).catch(() => null);
+    if (esOdontologia(esp?.specialty)) throw new BadRequestException('La promo de 6 meses es del plan Profesional para médicos');
     const { CotizacionService } = await import('../subscriptions/cotizacion.service');
     const u = await this.db.queryOne<{ venta: string }>(`SELECT venta FROM cotizacion_dolar ORDER BY fecha DESC LIMIT 1`).catch(() => null);
     const venta = u ? Number(u.venta) : 0;

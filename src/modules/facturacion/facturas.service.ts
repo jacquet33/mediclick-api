@@ -14,7 +14,7 @@ const PDFDocument = require('pdfkit');
 const TZ = 'America/Argentina/Buenos_Aires';
 const COND_IVA: Record<number, string> = { 1: 'IVA Responsable Inscripto', 4: 'IVA Sujeto Exento', 5: 'Consumidor Final', 6: 'Responsable Monotributo' };
 const DOC: Record<number, string> = { 80: 'CUIT', 96: 'DNI', 99: 'Sin identificar' };
-const PLAN_POR_PRODUCTO: Record<string, string> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica' };
+const PLAN_POR_PRODUCTO: Record<string, string> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica', odonto_pro: 'profesional', odonto_centro: 'consultorio', odonto_clinica: 'clinica' };
 
 const ymd = (d: string) => d.replace(/-/g, '');
 const ddmmyyyy = (d: string) => { const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${y}`; };

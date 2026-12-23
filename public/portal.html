@@ -2448,7 +2448,7 @@ async function loadPlan(){
       <p class="muted" style="font-size:12px;margin-top:6px">Cada turno usa hasta 2 avisos: la confirmación al reservar y el recordatorio del día anterior. Las respuestas a tus pacientes y los recordatorios que mandás con un toque no cuentan. Si llegás al tope, los recordatorios que faltan quedan en el Dashboard para enviarlos con un toque.</p>
       <p class="muted" style="font-size:12px">Meta cobra cada aviso en tu propia cuenta de WhatsApp Business (unos centavos de dólar por mensaje), aparte del plan.</p></div>
     </div>
-    ${!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
+    ${!p.odontologia&&!(sub&&sub.estado!=='pending'&&!sub.cancelada)?`<div class="card" style="margin-top:14px;border:2px solid #25D366;background:#F0FBF3">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">🔥 Promo: 6 meses del plan Profesional por US$ 45</b>
       <p class="muted" style="margin:4px 0 0;font-size:13px">Pagando todo junto en un solo pago (US$ 7,50 por mes en vez de US$ 12). En pesos al dólar oficial del día, con Mercado Pago. No se renueva sola.</p></div>
       <button class="btn btn-sm btn-primary" onclick="pagoSemestral(this)">Aprovechar la promo</button></div></div>`:''}
