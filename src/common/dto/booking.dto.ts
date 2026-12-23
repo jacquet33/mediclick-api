@@ -1,6 +1,6 @@
 import {
   IsString, IsNotEmpty, IsOptional, IsEmail, IsBoolean,
-  IsNumber, IsIn, MaxLength, Min, Max, Matches,
+  IsNumber, IsIn, MaxLength, Min, Max, Matches, IsObject,
 } from 'class-validator';
 
 // ─── Public booking (paciente sin auth) ─────────────────
@@ -83,6 +83,11 @@ export class CreateBookingDto {
 // ─── Booking settings (lado médico) ─────────────────────
 
 export class BookingSettingsDto {
+  /** Colores de la página de turnos: { primario, fondo } en #RRGGBB; null = colores de TusRecetasMed */
+  @IsOptional()
+  @IsObject()
+  tema?: { primario?: string; fondo?: string } | null;
+
   @IsOptional()
   @IsBoolean()
   isEnabled?: boolean;

@@ -2347,6 +2347,42 @@ async function fotoMedicoAdmin(id,input){
   const f=input.files[0];if(!f)return;
   try{await apiFetch(`/api/v1/admin/activity/medicos/${id}/foto`,{method:'PUT',body:{avatarUrl:await imagenPerfil(f)}});alert('✅ Foto cargada. Ya se ve en el buscador y en su página de turnos.');navigateTo(currentSection)}catch(e){alert(e.message)}
 }
+// ─── Colores de la página de turnos (identidad del consultorio) ───
+const TEMAS=[['TusRecetasMed',null,null],['Celeste','#7B93E6','#FBF6F3'],['Azul','#2F6FB5','#F3F7FC'],['Lavanda','#8B78C9','#F8F6FC'],['Turquesa','#1F9C9A','#F2FAF9'],['Rosa','#D46A8C','#FDF5F7'],['Terracota','#C46A45','#FBF5F1'],['Grafito','#3F4A56','#F5F6F8']];
+function htmlTema(t){
+  const p=t?.primario||'#1F5130',f=t?.fondo||'#F5F8F4';
+  return `<div class="card"><div class="card-title">Colores de tu página de turnos</div>
+    <p class="muted" style="font-size:13px;margin-bottom:10px">Los ven tus pacientes al reservar. Elegí una paleta o los colores de tu marca.</p>
+    <div class="tags" style="margin-bottom:10px">${TEMAS.map(([n,a,b])=>`<button type="button" class="chip ${(a||null)===(t?.primario||null)?'active':''}" onclick="elegirTema('${a||''}','${b||''}')" style="display:inline-flex;gap:6px;align-items:center"><span style="width:14px;height:14px;border-radius:4px;background:${a||'#1F5130'};border:1px solid #0001"></span>${n}</button>`).join('')}
+      ${userData?.avatar_url?`<button type="button" class="chip" onclick="temaDeFoto()">Tomar de mi foto o logo</button>`:''}</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
+      <label style="font-size:13px">Principal<br><input type="color" id="temaP" value="${p}" oninput="verTema()" style="width:64px;height:38px;border:none;background:none;padding:0"></label>
+      <label style="font-size:13px">Fondo<br><input type="color" id="temaF" value="${f}" oninput="verTema()" style="width:64px;height:38px;border:none;background:none;padding:0"></label>
+      <div id="temaVista" style="flex:1;min-width:220px"></div></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="guardarTema()">Guardar colores</button>
+      ${t?`<button class="btn btn-sm btn-outline" onclick="guardarTema(true)">Volver a los colores de TusRecetasMed</button>`:''}<span id="temaMsg" class="muted" style="font-size:13px;align-self:center"></span></div></div>`;
+}
+function elegirTema(a,b){document.getElementById('temaP').value=a||'#1F5130';document.getElementById('temaF').value=b||'#F5F8F4';window._temaDefault=!a;verTema()}
+function verTema(){
+  const el=document.getElementById('temaVista');if(!el)return;
+  const p=document.getElementById('temaP').value,f=document.getElementById('temaF').value;
+  el.innerHTML=`<div style="border-radius:14px;overflow:hidden;border:1px solid #0001;font-size:12px"><div style="background:color-mix(in srgb,${p} 58%,#0A0E1E);color:#fff;padding:10px 12px;font-weight:700">Dr/a. ${esc(userData?.full_name||[userData?.first_name,userData?.last_name].filter(Boolean).join(' '))}</div>
+    <div style="background:${f};padding:10px 12px;display:flex;gap:6px;align-items:center"><span style="padding:5px 10px;border-radius:999px;border:1.5px solid ${p}">10:30</span><span style="padding:5px 12px;border-radius:999px;background:${p};color:#fff;font-weight:700">Reservar turno</span></div></div>`;
+}
+async function temaDeFoto(){
+  try{const i=new Image();i.src=userData.avatar_url;await i.decode();const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.drawImage(i,0,0,64,64);
+    const d=x.getImageData(0,0,64,64).data,cub={};
+    for(let k=0;k<d.length;k+=4){const [r,g,b]=[d[k],d[k+1],d[k+2]],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;if(sat<.28||mx<60||mx>250)continue;const q=`${r>>4},${g>>4},${b>>4}`;cub[q]=(cub[q]||0)+sat}
+    const top=Object.entries(cub).sort((a,b)=>b[1]-a[1])[0];if(!top)return alert('No encontramos un color marcado en la imagen. Elegilo a mano.');
+    const [r,g,b]=top[0].split(',').map(v=>v*16+8),h='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+    const f='#'+[r,g,b].map(v=>Math.round(v+(255-v)*.94).toString(16).padStart(2,'0')).join('');
+    elegirTema(h,f)}catch(e){alert('No se pudo leer la imagen')}
+}
+async function guardarTema(reset){
+  const m=document.getElementById('temaMsg');
+  const tema=reset||window._temaDefault?null:{primario:document.getElementById('temaP').value,fondo:document.getElementById('temaF').value};
+  try{await apiFetch('/api/v1/booking/settings',{method:'PUT',body:{tema}});m.textContent='✅ Guardado. Ya se ve en tu página de turnos.';if(reset)loadConfig()}catch(e){m.textContent=e.message}
+}
 async function loadConfig(){
   const main=document.getElementById('mainContent');
   try{
@@ -2369,6 +2405,7 @@ async function loadConfig(){
           <div><p class="muted" style="margin-bottom:8px;font-size:13px">Tu foto o el logo del consultorio. Es lo que ven los pacientes al buscarte en tusrecetasmed.com y en tu página de turnos.</p>
             <label class="btn btn-sm btn-primary" style="cursor:pointer">${userData?.avatar_url?'Cambiar':'Subir foto o logo'}<input type="file" accept="image/*" hidden onchange="subirFotoPerfil(this.files[0])"></label>
             ${userData?.avatar_url?`<button class="btn btn-sm btn-outline" onclick="subirFotoPerfil(null)">Quitar</button>`:''}</div></div></div>`:''}
+      ${userType==='doctor'&&bkSettings?htmlTema(bkSettings.tema):''}
 
       <div class="card">
         <div class="card-title" style="justify-content:space-between">📅 Horarios de atención <button class="btn btn-sm btn-primary" onclick="navigateTo('config-agenda')">Configurar agenda</button></div>
@@ -2420,6 +2457,7 @@ async function loadConfig(){
         <p class="muted" style="font-size:13px">El chatbot está disponible en tu página de reservas. Responde preguntas frecuentes de tus pacientes automáticamente.</p>
         <a href="/reservar/${bkSettings?.public_slug||bkSettings?.slug||''}" target="_blank" class="btn btn-sm btn-outline" style="display:inline-flex;width:auto;padding:8px 16px;margin-top:8px;text-decoration:none">Ver chatbot en acción</a>
       </div>`;
+    try{verTema()}catch{}
     const guardarRec=async()=>{const modo=document.querySelector('input[name=recModo]:checked')?.value,todos=document.getElementById('recTodos').checked,m=document.getElementById('recMsg'),gEl=document.getElementById('recGratis');
       try{await apiFetch('/api/v1/reminders/whatsapp/config',{method:'PUT',body:{modo,todos,...(gEl?{soloGratis:gEl.checked}:{})}});m.textContent='✅ Guardado';m.style.color='var(--success)'}catch(e){m.textContent=e.message;m.style.color='var(--danger)'}};
     document.querySelectorAll('#cfgRec input').forEach(i=>i.onchange=guardarRec);

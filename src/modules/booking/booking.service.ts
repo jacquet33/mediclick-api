@@ -7,6 +7,7 @@ import { PushNotificationService } from '../push/push.service';
 // ─── DTOs ───────────────────────────────────────────────────
 
 export interface BookingSettingsDto {
+  tema?: { primario?: string; fondo?: string } | null;
   isEnabled?: boolean;
   publicSlug?: string;
   bookingMode?: 'open' | 'approval' | 'deposit' | 'deposit_approval';
@@ -142,6 +143,13 @@ export class BookingService {
     const fields: string[] = [];
     const values: any[] = [];
     let idx = 1;
+
+    if (dto.tema !== undefined) {
+      const hex = (x: any) => (typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x) ? x.toUpperCase() : null);
+      const t = dto.tema ? { primario: hex(dto.tema.primario), fondo: hex(dto.tema.fondo) } : null;
+      if (dto.tema && !t!.primario) throw new BadRequestException('Elegí un color principal válido');
+      fields.push(`tema = $${idx++}`); values.push(t ? JSON.stringify(t) : null);
+    }
 
     for (const [key, col] of Object.entries(mapping)) {
       if (dto[key] !== undefined) {
@@ -285,9 +293,10 @@ export class BookingService {
       [slug],
     );
     if (!profile) throw new NotFoundException('Página de reservas no encontrada');
-    const extra = await this.db.queryOne<{ campos_obligatorios: string[] }>(
-      `SELECT campos_obligatorios FROM booking_settings WHERE public_slug = $1`, [slug]).catch(() => null);
+    const extra = await this.db.queryOne<{ campos_obligatorios: string[]; tema: any }>(
+      `SELECT campos_obligatorios, tema FROM booking_settings WHERE public_slug = $1`, [slug]).catch(() => null);
     profile.campos_obligatorios = extra?.campos_obligatorios || [];
+    profile.tema = extra?.tema || null;
     return profile;
   }
 

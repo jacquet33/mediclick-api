@@ -32,13 +32,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .toast{position:fixed;top:0;left:0;right:0;z-index:200;transform:translateY(-100%);transition:transform .3s ease}
 .toast.show{transform:translateY(0)}
 .toast-inner{max-width:440px;margin:0 auto;padding:14px 20px;
-  background:var(--tinta);color:#fff;font-size:14px;font-weight:600;
+  background:var(--marca-osc,var(--tinta));color:#fff;font-size:14px;font-weight:600;
   text-align:center;box-shadow:0 4px 20px rgba(20,40,26,.35);
   padding-top:calc(14px + env(safe-area-inset-top,0))}
 
 /* ─── Header ──────────────────── */
 .header{
-  background:var(--tinta);
+  background:linear-gradient(135deg,var(--lavanda-h,var(--tinta)),var(--marca-osc,var(--tinta)));
   border-radius:0 0 28px 28px;padding:20px 20px 24px;color:var(--crema);margin:-16px -16px 20px;
   position:relative;overflow:hidden;
 }
@@ -61,7 +61,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .steps{display:flex;gap:6px;margin-bottom:20px}
 .step-dot{flex:1;height:4px;border-radius:4px;background:var(--text-muted);opacity:.25;transition:.3s}
 .step-dot.active{opacity:1;background:var(--lavanda)}
-.step-dot.done{opacity:.5;background:var(--tinta)}
+.step-dot.done{opacity:.5;background:var(--marca-osc,var(--tinta))}
 
 /* ─── Cards ───────────────────── */
 .card{background:var(--surface);border-radius:var(--radius);padding:20px;margin-bottom:14px;
@@ -77,7 +77,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
   transition:border .2s,box-shadow .2s;outline:none;-webkit-appearance:none;appearance:none}
 .field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235A5D6D' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--lavanda);box-shadow:0 0 0 3px rgba(31,81,48,.18)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--lavanda);box-shadow:0 0 0 3px color-mix(in srgb,var(--lavanda) 22%,transparent)}
 .field input::placeholder{color:var(--text-muted)}
 .field .hint{font-size:11px;color:var(--text-muted);margin-top:4px}
 /* Validación en vivo: ✓ verde cuando el dato está bien, borde rojo si quedó mal al salir del campo */
@@ -140,7 +140,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .cal-day{font-size:13px;padding:12px 0;border:none;background:none;border-radius:10px;cursor:pointer;
   color:var(--text);font-weight:500;transition:.15s;min-height:44px;display:flex;align-items:center;justify-content:center}
 .cal-day:hover:not(:disabled):not(.active){background:var(--bg-soft)}
-.cal-day.active{background:linear-gradient(135deg,var(--lavanda),var(--tinta));color:#fff;font-weight:700;
+.cal-day.active{background:linear-gradient(135deg,var(--lavanda),var(--marca-osc,var(--tinta)));color:#fff;font-weight:700;
   box-shadow:0 3px 10px rgba(31,81,48,.35)}
 .cal-day:disabled{color:var(--text-muted);opacity:.32;cursor:not-allowed}
 .cal-hint{font-size:12px;color:var(--text-soft);margin-top:10px;display:flex;align-items:center;gap:6px}
@@ -152,8 +152,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .slot{padding:12px 0;font-size:14px;font-weight:600;border:1.5px solid var(--arena);border-radius:10px;
   background:#fff;color:var(--text);cursor:pointer;transition:.15s;text-align:center}
-.slot:hover{border-color:var(--lavanda);background:rgba(31,81,48,.05)}
-.slot.active{border-color:var(--lavanda);background:linear-gradient(135deg,var(--lavanda),var(--tinta));
+.slot:hover{border-color:var(--lavanda);background:color-mix(in srgb,var(--lavanda) 6%,transparent)}
+.slot.active{border-color:var(--lavanda);background:linear-gradient(135deg,var(--lavanda),var(--marca-osc,var(--tinta)));
   color:#fff;box-shadow:0 3px 10px rgba(31,81,48,.3)}
 
 /* ─── Waitlist banner ─────────── */
@@ -162,13 +162,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .waitlist-banner .ico{font-size:32px;margin-bottom:8px}
 .waitlist-banner p{font-size:13px;color:var(--text-soft);margin-bottom:14px}
 .waitlist-banner .btn-waitlist{display:inline-flex;align-items:center;gap:6px;padding:12px 20px;
-  background:linear-gradient(135deg,var(--lavanda),var(--tinta));color:#fff;border:none;border-radius:999px;
+  background:linear-gradient(135deg,var(--lavanda),var(--marca-osc,var(--tinta)));color:#fff;border:none;border-radius:999px;
   font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px rgba(31,81,48,.3)}
 
 /* ─── Buttons ─────────────────── */
 .btn{width:100%;padding:16px;font-size:15px;font-weight:700;font-family:inherit;border:none;
   border-radius:999px;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:8px}
-.btn-primary{background:linear-gradient(135deg,var(--lavanda),var(--tinta));color:#fff;
+.btn-primary{background:linear-gradient(135deg,var(--lavanda),var(--marca-osc,var(--tinta)));color:#fff;
   box-shadow:0 6px 20px rgba(20,40,26,.3)}
 .btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(20,40,26,.35)}
 .btn-primary:active{transform:translateY(0)}
@@ -476,7 +476,7 @@ body{padding-bottom:96px}
 </div>
 
 <div id="chatWidget" class="hidden" style="position:fixed;bottom:80px;right:16px;width:340px;max-height:480px;background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.15);border:0.5px solid #DCE6DA;z-index:100;display:flex;flex-direction:column;overflow:hidden">
-  <div style="background:var(--tinta);padding:14px 16px;color:var(--crema);display:flex;justify-content:space-between;align-items:center">
+  <div style="background:var(--marca-osc,var(--tinta));padding:14px 16px;color:#fff;display:flex;justify-content:space-between;align-items:center">
     <div><strong style="font-size:14px" id="chatTitle">Asistente</strong><br><span style="font-size:11px;opacity:.8">Respondemos al instante</span></div>
     <button onclick="toggleChat()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer">×</button>
   </div>
@@ -760,7 +760,27 @@ function showError(){
     '<p class="muted">Este enlace de reservas no existe o fue desactivado.</p></div>';
 }
 
+// Colores propios del consultorio (Configuración → Colores de tu página de turnos)
+function aplicarTema(t){
+  if(!t||!/^#[0-9a-f]{6}$/i.test(t.primario||'')) return;
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const hex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+  const mezcla=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+  const lum=a=>{const c=a.map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+  let p=rgb(t.primario);
+  // Que el texto blanco se lea sobre los botones: si el color es muy claro, se oscurece
+  let g=0;while(lum(p)>.32&&g<12){p=mezcla(p,[0,0,0],.08);g++}
+  const osc=mezcla(p,[10,14,30],.32);
+  const fondo=/^#[0-9a-f]{6}$/i.test(t.fondo||'')?rgb(t.fondo):mezcla(rgb(t.primario),[255,255,255],.93);
+  const r=document.documentElement.style;
+  r.setProperty('--lavanda',hex(p));r.setProperty('--lavanda-h',hex(p));r.setProperty('--cyan',hex(p));r.setProperty('--marca-osc',hex(osc));
+  r.setProperty('--primary',hex(mezcla(p,[0,0,0],.25)));r.setProperty('--sky',hex(mezcla(rgb(t.primario),[255,255,255],.35)));
+  r.setProperty('--crema',hex(fondo));r.setProperty('--bg',hex(fondo));
+  r.setProperty('--bg-soft',hex(mezcla(fondo,p,.08)));r.setProperty('--arena',hex(mezcla(fondo,p,.22)));
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=hex(osc);
+}
 function renderProfile(){
+  try{aplicarTema(profile.tema)}catch(e){console.warn(e)}
   try{aplicarObligatorios()}catch(e){console.warn(e)}
   document.getElementById('docName').textContent = 'Dr/a. ' + profile.doctor_name;
   document.getElementById('docSpec').textContent = profile.specialty || 'Medicina General';
