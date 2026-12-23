@@ -785,7 +785,7 @@ function renderProfile(){
   document.getElementById('docName').textContent = 'Dr/a. ' + profile.doctor_name;
   document.getElementById('docSpec').textContent = profile.specialty || 'Medicina General';
   if(profile.medical_license)
-    document.getElementById('docLic').textContent = 'MP ' + profile.medical_license;
+    document.getElementById('docLic').textContent = 'MP ' + profile.medical_license + (profile.matricula_verificada ? ' · ✓ Verificada en REFEPS' : '');
   const initials = profile.doctor_name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
   const av = document.getElementById('avatar');
   if(profile.avatar_url) av.innerHTML=`<img src="${profile.avatar_url}" alt="">`;

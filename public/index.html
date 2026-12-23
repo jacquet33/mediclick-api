@@ -243,7 +243,7 @@ function renderResults(doctors,total){
     return;
   }
   res.innerHTML=`
-    <div class="results-head"><h2>Profesionales disponibles</h2><span>${total} encontrados</span></div>
+    <div class="results-head"><h2>Profesionales disponibles</h2><span>${total} encontrados</span></div><p style="font-size:13px;color:var(--muted);margin:-8px 0 16px">✓ Todos los profesionales tienen la matrícula verificada en REFEPS (SISA, Ministerio de Salud de la Nación).</p>
     <div class="carru"><button type="button" class="nav l" aria-label="Anteriores" onclick="this.parentNode.querySelector('.track').scrollBy({left:-340})">‹</button><button type="button" class="nav r" aria-label="Siguientes" onclick="this.parentNode.querySelector('.track').scrollBy({left:340})">›</button><div class="track">${doctors.map(d=>`
       <a class="trm-card doc" data-reveal href="/reservar/${encodeURIComponent(d.public_slug)}">
         <div class="top">

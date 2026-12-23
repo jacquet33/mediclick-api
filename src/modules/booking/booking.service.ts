@@ -312,8 +312,11 @@ export class BookingService {
       [slug],
     );
     if (!profile) throw new NotFoundException('Página de reservas no encontrada');
-    const extra = await this.db.queryOne<{ campos_obligatorios: string[]; tema: any }>(
-      `SELECT campos_obligatorios, tema FROM booking_settings WHERE public_slug = $1`, [slug]).catch(() => null);
+    const extra = await this.db.queryOne<{ campos_obligatorios: string[]; tema: any; verificada: boolean }>(
+      `SELECT bs.campos_obligatorios, bs.tema, d.license_status = 'verified' AS verificada
+         FROM booking_settings bs LEFT JOIN organization_doctors od ON od.id = bs.org_doctor_id LEFT JOIN doctors d ON d.id = od.doctor_id
+        WHERE bs.public_slug = $1`, [slug]).catch(() => null);
+    profile.matricula_verificada = !!extra?.verificada;
     profile.campos_obligatorios = extra?.campos_obligatorios || [];
     profile.tema = extra?.tema || null;
     return profile;
