@@ -83,6 +83,24 @@
     if (opts.rows) return `<div class="field"><label>${label}</label><textarea data-k="${k}" rows="${opts.rows}"${ph} class="hc-in">${e(v)}</textarea></div>`;
     return `<div class="field"><label>${label}</label><input data-k="${k}" class="hc-in" value="${e(v)}"${ph}${opts.type ? ` type="${opts.type}" inputmode="decimal"` : ''}></div>`;
   }
+  // Antecedentes familiares por parentesco: se guardan en un solo texto "Padre: …\nMadre: …\nHermanos: …\nOtros: …"
+  const FAM = [['famPadre', 'Padre'], ['famMadre', 'Madre'], ['famHermanos', 'Hermanos'], ['famOtros', 'Otros familiares']];
+  function famSplit() {
+    if (F._famFrom === (F.familyHistory || '')) return;
+    const t = String(F.familyHistory || ''); FAM.forEach(([k]) => { F[k] = ''; });
+    let algo = false;
+    t.split(/\n+/).forEach((l) => {
+      const m = l.match(/^\s*(padre|madre|hermanos?|hermanas?|otros(?: familiares)?)\s*:\s*(.*)$/i);
+      if (m) { const r = m[1].toLowerCase(); const k = r.startsWith('padre') ? 'famPadre' : r.startsWith('madre') ? 'famMadre' : r.startsWith('herman') ? 'famHermanos' : 'famOtros'; F[k] = [F[k], m[2].trim()].filter(Boolean).join(', '); algo = true; }
+      else if (l.trim()) { F.famOtros = [F.famOtros, l.trim()].filter(Boolean).join(', '); }
+    });
+    if (!algo && t.trim()) F.famOtros = t.trim();
+    F._famFrom = F.familyHistory || '';
+  }
+  function famJoin() {
+    F.familyHistory = FAM.map(([k, l]) => (F[k] || '').trim() ? `${l === 'Otros familiares' ? 'Otros' : l}: ${F[k].trim()}` : '').filter(Boolean).join('\n');
+    F._famFrom = F.familyHistory;
+  }
   function chips(lista, k) {
     return `<div class="tags hc-chips">${lista.map((c) => `<button type="button" class="chip ${AT.contiene(c, F[k]) ? 'active' : ''}" data-chip="${e(c)}" data-k="${k}">${e(c)}</button>`).join('')}</div>`;
   }
@@ -110,8 +128,10 @@
       case 1: return `<div class="card"><div class="card-title">Antecedentes</div>
           <p class="muted" style="margin-bottom:6px">Antecedentes personales · tocá para agregarlos al texto</p>${chips(d.personales, 'personalHistory')}
           ${campo('personalHistory', 'Detalle de antecedentes personales', { rows: 3, ph: 'Tocá un antecedente o escribilo acá…' })}
-          <p class="muted" style="margin:10px 0 6px">Antecedentes familiares · tocá para agregarlos al texto</p>${chips(d.familiares, 'familyHistory')}
-          ${campo('familyHistory', 'Detalle de antecedentes familiares', { rows: 3, ph: 'Tocá un antecedente o escribilo acá (ej: madre, diabetes)…' })}
+          <p class="muted" style="margin:14px 0 6px"><b>Antecedentes familiares</b> · por parentesco: tocá para agregarlos o escribilos</p>
+          ${(famSplit(), FAM.map(([k, l]) => `<div class="hc-fam" style="border:1px solid var(--border,#e3eae4);border-radius:12px;padding:10px 12px;margin-bottom:8px">
+            <div style="font-weight:700;margin-bottom:6px">${l === 'Padre' ? '👨' : l === 'Madre' ? '👩' : l === 'Hermanos' ? '👫' : '👪'} ${l}</div>
+            ${chips(d.familiares, k)}${campo(k, '', { rows: 1, ph: l === 'Otros familiares' ? 'Ej: abuela materna, cáncer de mama' : 'Escribí otro antecedente…' })}</div>`).join(''))}
           ${campo('currentMedications', 'Medicación habitual', { rows: 2 })}
           ${campo('allergies', 'Alergias', { rows: 2 })}
           ${campo('habits', 'Hábitos evaluados', { rows: 2, ph: 'Tabaco, alcohol, ejercicio, dieta…' })}</div>`;
@@ -233,13 +253,13 @@
     const m = main();
     m.querySelectorAll('[data-sec]').forEach((b) => b.onclick = () => { const n = +b.dataset.sec; if (n >= 0 && n < SECCIONES.length) { F.section = n; pintar(); window.scrollTo(0, 0); } });
     m.querySelectorAll('.hc-in').forEach((i) => i.oninput = () => {
-      F[i.dataset.k] = i.value; actualizarBoton();
-      if (i.dataset.k === 'personalHistory' || i.dataset.k === 'familyHistory') {
+      F[i.dataset.k] = i.value; if (i.dataset.k.startsWith('fam')) famJoin(); actualizarBoton();
+      if (i.dataset.k === 'personalHistory' || i.dataset.k.startsWith('fam')) {
         m.querySelectorAll(`[data-chip][data-k="${i.dataset.k}"]`).forEach((c) => c.classList.toggle('active', AT.contiene(c.dataset.chip, F[i.dataset.k])));
       }
     });
     m.querySelectorAll('[data-chip]').forEach((c) => c.onclick = () => {
-      const k = c.dataset.k; F[k] = AT.alternar(c.dataset.chip, F[k]);
+      const k = c.dataset.k; F[k] = AT.alternar(c.dataset.chip, F[k]); if (k.startsWith('fam')) famJoin();
       const ta = m.querySelector(`.hc-in[data-k="${k}"]`); if (ta) ta.value = F[k];
       m.querySelectorAll(`[data-chip][data-k="${k}"]`).forEach((x) => x.classList.toggle('active', AT.contiene(x.dataset.chip, F[k])));
     });
@@ -273,6 +293,7 @@
 
   function payload() {
     const d = H();
+    if (F._famFrom !== undefined && F._famFrom === (F.familyHistory || '')) famJoin();
     const vit = {
       bloodPressure: nn(F.bloodPressure), heartRate: ent(F.heartRate), temperature: num(F.temperature),
       respiratoryRate: ent(F.respiratoryRate), spO2: ent(F.spO2), weight: num(F.weight), height: num(F.height),
