@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Query, Res } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Put, Query, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { ActivityService } from './activity.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -13,6 +13,13 @@ export class AdminActivityController {
   panel(@CurrentUser() u: AuthUser) {
     if (u.userType !== 'doctor') throw new ForbiddenException();
     return this.act.panel(u.doctorId);
+  }
+
+  /** PUT /admin/activity/medicos/:id/foto — foto o logo del médico */
+  @Put('medicos/:id/foto')
+  foto(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() b: { avatarUrl?: string }) {
+    if (u.userType !== 'doctor') throw new ForbiddenException();
+    return this.act.fotoMedico(u.doctorId, id, b?.avatarUrl || null);
   }
 }
 

@@ -81,7 +81,7 @@ export class ProfileService {
     if (dto.refepsCode !== undefined) { sets.push(`refeps_code = $${idx++}`); vals.push(dto.refepsCode); }
     if (dto.bio !== undefined) { sets.push(`bio = $${idx++}`); vals.push(dto.bio); }
     if (dto.titlePrefix !== undefined) {
-      if (!['Dr.', 'Dra.', ''].includes(dto.titlePrefix)) throw new BadRequestException('Prefijo inválido');
+      if (!['Dr.', 'Dra.', 'Od.', ''].includes(dto.titlePrefix)) throw new BadRequestException('Prefijo inválido');
       sets.push(`title_prefix = $${idx++}`); vals.push(dto.titlePrefix || null);
     }
     if (dto.avatarUrl !== undefined) {

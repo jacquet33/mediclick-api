@@ -1256,7 +1256,7 @@ async function abrirActividad(){
           <td style="font-size:12px">${m.estado==='verified'?'—':(f.join(', ')||'revisión')}${m.recordatorios?`<br><small class="muted">📧 ${m.recordatorios} recordatorio${m.recordatorios>1?'s':''}</small>`:''}${m.desuscripto?'<br><small class="muted">no quiere emails</small>':''}</td>
           <td style="font-size:12px">${hace(m.created_at)}</td><td style="font-size:12px">${hace(m.last_login_at)}</td>
           <td style="font-size:12px">${m.turnos} turnos · ${m.recetas} recetas</td>
-          <td>${m.estado!=='verified'&&m.phone?`<a class="btn btn-sm wa-btn" style="text-decoration:none" target="_blank" href="${waLink(m.phone,msgWa(m))}">WhatsApp</a>`:''}${m.estado!=='verified'&&m.email?`<a class="btn btn-sm btn-soft" style="text-decoration:none" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Tu alta en TusRecetasMed')}&body=${encodeURIComponent(msgWa(m))}">Email</a>`:''}</td></tr>`}).join('')}</table></div></div>
+          <td><label class="btn btn-sm btn-outline" style="cursor:pointer" title="Foto o logo que ven los pacientes">${m.tiene_foto?'Cambiar foto':'Foto'}<input type="file" accept="image/*" hidden onchange="fotoMedicoAdmin('${m.id}',this)"></label> ${m.estado!=='verified'&&m.phone?`<a class="btn btn-sm wa-btn" style="text-decoration:none" target="_blank" href="${waLink(m.phone,msgWa(m))}">WhatsApp</a>`:''}${m.estado!=='verified'&&m.email?`<a class="btn btn-sm btn-soft" style="text-decoration:none" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Tu alta en TusRecetasMed')}&body=${encodeURIComponent(msgWa(m))}">Email</a>`:''}</td></tr>`}).join('')}</table></div></div>
       <div class="card"><div class="card-title">🔐 Accesos recientes</div>
         ${d.eventos.length?`<div class="table-wrap"><table><tr><th>Cuándo</th><th>Qué</th><th>Cuenta</th><th>Detalle</th></tr>${d.eventos.map(x=>{const t=EV_TXT[x.kind]||[x.kind,''];return `<tr><td style="font-size:12px;white-space:nowrap">${new Date(x.created_at).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td><span class="badge-sm ${t[1]}">${t[0]}</span></td><td style="font-size:12px">${esc(x.email||'—')}${x.user_type?` <small class="muted">(${esc(x.user_type)})</small>`:''}</td><td style="font-size:12px" class="muted">${esc(x.detail||'')}</td></tr>`}).join('')}</table></div>`:'<p class="muted">Todavía no hay accesos registrados: se empiezan a guardar desde ahora.</p>'}</div>
       <div class="card"><div class="card-title">👤 Últimos pacientes con cuenta</div>
@@ -2324,6 +2324,29 @@ async function auditBatch(id){
 // CONFIGURACIÓN
 // ═══════════════════════════════════════════════════════════
 
+// Foto o logo del profesional: 512 px. Casi cuadrada → se recorta al centro; si no (logos) → entra entera sobre fondo blanco
+function imagenPerfil(file){
+  return new Promise((ok,mal)=>{const fr=new FileReader();fr.onerror=()=>mal(new Error('No se pudo leer la imagen'));fr.onload=()=>{const i=new Image();i.onerror=()=>mal(new Error('No pudimos abrir esa imagen. Probá con JPG o PNG.'));i.onload=()=>{
+    const T=512,c=document.createElement('canvas');c.width=c.height=T;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,T,T);
+    const r=i.width/i.height;
+    if(r>0.87&&r<1.15){const l=Math.min(i.width,i.height);x.drawImage(i,(i.width-l)/2,(i.height-l)/2,l,l,0,0,T,T)}
+    else{const m=T*0.08,k=Math.min((T-2*m)/i.width,(T-2*m)/i.height),w=i.width*k,h=i.height*k;x.drawImage(i,(T-w)/2,(T-h)/2,w,h)}
+    ok(c.toDataURL('image/jpeg',.88))};i.src=fr.result};fr.readAsDataURL(file)});
+}
+async function subirFotoPerfil(file){
+  try{
+    let url=null;
+    if(file) url=await imagenPerfil(file);
+    else if(!confirm('¿Quitar la foto o logo?')) return;
+    await apiFetch('/api/v1/profile',{method:'PUT',body:{avatarUrl:url||''}});
+    userData={...(userData||{}),avatar_url:url||null};localStorage.setItem('mediclick_user',JSON.stringify(userData));
+    loadConfig();
+  }catch(e){alert(e.message)}
+}
+async function fotoMedicoAdmin(id,input){
+  const f=input.files[0];if(!f)return;
+  try{await apiFetch(`/api/v1/admin/activity/medicos/${id}/foto`,{method:'PUT',body:{avatarUrl:await imagenPerfil(f)}});alert('✅ Foto cargada. Ya se ve en el buscador y en su página de turnos.');navigateTo(currentSection)}catch(e){alert(e.message)}
+}
 async function loadConfig(){
   const main=document.getElementById('mainContent');
   try{
@@ -2340,6 +2363,12 @@ async function loadConfig(){
 
     main.innerHTML=`
       <div class="topbar"><h1>Configuración</h1></div>
+      ${userType==='doctor'?`<div class="card"><div class="card-title">Foto o logo</div>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div id="fotoPerfil" style="width:84px;height:84px;border-radius:22px;overflow:hidden;background:linear-gradient(135deg,#7FB685,#4E8A57);color:#fff;display:grid;place-items:center;font-weight:800;font-size:26px">${userData?.avatar_url?`<img src="${userData.avatar_url}" alt="" style="width:100%;height:100%;object-fit:cover">`:esc(((userData?.first_name||'')[0]||'')+((userData?.last_name||'')[0]||''))}</div>
+          <div><p class="muted" style="margin-bottom:8px;font-size:13px">Tu foto o el logo del consultorio. Es lo que ven los pacientes al buscarte en tusrecetasmed.com y en tu página de turnos.</p>
+            <label class="btn btn-sm btn-primary" style="cursor:pointer">${userData?.avatar_url?'Cambiar':'Subir foto o logo'}<input type="file" accept="image/*" hidden onchange="subirFotoPerfil(this.files[0])"></label>
+            ${userData?.avatar_url?`<button class="btn btn-sm btn-outline" onclick="subirFotoPerfil(null)">Quitar</button>`:''}</div></div></div>`:''}
 
       <div class="card">
         <div class="card-title" style="justify-content:space-between">📅 Horarios de atención <button class="btn btn-sm btn-primary" onclick="navigateTo('config-agenda')">Configurar agenda</button></div>

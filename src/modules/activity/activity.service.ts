@@ -1,5 +1,5 @@
 import { correTareas } from '../../common/rol';
-import { ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
@@ -42,6 +42,15 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Panel del administrador: altas, médicos con alta incompleta y accesos recientes */
+  /** Un administrador carga la foto o el logo de un médico (se ve en el buscador y en su página de turnos) */
+  async fotoMedico(adminId: string, doctorId: string, url: string | null) {
+    await this.admin(adminId);
+    if (url && (!/^data:image\/(jpeg|png|webp);base64,/.test(url) || url.length > 400_000)) throw new BadRequestException('La imagen no es válida o es muy grande');
+    const r = await this.db.queryOne(`UPDATE doctors SET avatar_url = $2, updated_at = now() WHERE id = $1 RETURNING id`, [doctorId, url || null]);
+    if (!r) throw new BadRequestException('Médico no encontrado');
+    return { ok: true };
+  }
+
   async panel(adminId: string) {
     await this.admin(adminId);
     const [resumen, medicos, eventos, porDia, pacientes] = await Promise.all([
@@ -57,7 +66,7 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
                 (SELECT count(*) FROM auth_events WHERE kind IN ('login_fail','google_fail') AND created_at > now() - interval '24 hours')::int AS fallidos_24h,
                 (SELECT count(*) FROM doctor_onboarding_emails WHERE ok)::int AS recordatorios_enviados`),
       this.db.queryMany(
-        `SELECT d.id, d.first_name, d.last_name, d.email, d.phone, d.specialty, d.created_at, d.last_login_at,
+        `SELECT d.id, d.first_name, d.last_name, d.email, d.phone, d.specialty, d.created_at, d.last_login_at, (d.avatar_url IS NOT NULL) AS tiene_foto,
                 COALESCE(d.license_status,'unverified') AS estado, d.license_verification_note AS nota,
                 (d.dni IS NOT NULL AND d.dni <> '') AS tiene_dni, (d.dni_document IS NOT NULL) AS tiene_foto_dni,
                 (d.medical_license IS NOT NULL AND d.medical_license <> '') AS tiene_matricula, (d.license_document IS NOT NULL) AS tiene_credencial,
