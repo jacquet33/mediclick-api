@@ -74,7 +74,7 @@
     if (min >= INACTIVIDAD_MIN) { window.cerrarSesionSegura(true); return; }
     if (min >= INACTIVIDAD_MIN - 2 && !aviso) {
       aviso = document.createElement('div');
-      aviso.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1B2A20;color:#fff;padding:12px 18px;border-radius:12px;z-index:9999;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
+      aviso.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16233A;color:#fff;padding:12px 18px;border-radius:12px;z-index:9999;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
       aviso.textContent = 'Por seguridad, tu sesión se cierra en 2 minutos sin actividad. Mové el mouse para seguir.';
       document.body.appendChild(aviso);
     }
@@ -180,7 +180,7 @@
         const r = await apiFetch('/api/v1/segundo-factor/totp/iniciar', { method: 'POST' });
         document.getElementById('totpBox').innerHTML = `
           <ol style="font-size:14px;padding-left:18px;line-height:1.6"><li>Abrí la app de autenticación y escaneá este código.</li><li>Escribí el número de 6 dígitos que te muestra.</li></ol>
-          ${r.qr ? `<img src="${r.qr}" alt="Código QR para la app de autenticación" width="200" height="200" style="display:block;margin:10px 0;border-radius:12px;border:1px solid #DCE6DA">` : ''}
+          ${r.qr ? `<img src="${r.qr}" alt="Código QR para la app de autenticación" width="200" height="200" style="display:block;margin:10px 0;border-radius:12px;border:1px solid #E3E8F1">` : ''}
           <p class="muted" style="font-size:12px">¿No podés escanear? Cargá esta clave a mano: <code style="font-size:13px">${e(r.secreto)}</code></p>
           <div class="field" style="max-width:220px;margin-top:8px"><label>Código de la app</label><input id="totpCod" inputmode="numeric" maxlength="6" placeholder="000000" style="letter-spacing:6px;font-size:20px"></div>
           <p id="totpErr" class="error hidden"></p><button class="btn btn-sm btn-primary" id="totpAct">Activar</button>`;
@@ -203,7 +203,7 @@
       if (c.entorno !== 'fiscalizacion') return;
       const b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'position:sticky;top:0;z-index:9998;background:#D9A93B;color:#1B2A20;text-align:center;font:600 13px system-ui,sans-serif;padding:7px 10px';
+      b.style.cssText = 'position:sticky;top:0;z-index:9998;background:#D9A93B;color:#16233A;text-align:center;font:600 13px system-ui,sans-serif;padding:7px 10px';
       b.textContent = 'ENTORNO DE FISCALIZACIÓN — datos ficticios. Las recetas emitidas acá no son válidas para dispensar.';
       document.body.prepend(b);
     }).catch(() => {});

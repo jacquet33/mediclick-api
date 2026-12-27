@@ -7,7 +7,7 @@ const QRCode = require('qrcode');
 parentPort?.on('message', async (m: { id: number; rx: any; url: string; opts: any }) => {
   try {
     let qr: string | null = null;
-    try { qr = await QRCode.toDataURL(m.url, { width: 120, margin: 1, color: { dark: '#1B2A20', light: '#FFFFFF' } }); } catch { qr = null; }
+    try { qr = await QRCode.toDataURL(m.url, { width: 120, margin: 1, color: { dark: '#16233A', light: '#FFFFFF' } }); } catch { qr = null; }
     const pdf = await renderRecetaPdf(m.rx, qr, m.opts || {});
     const copia = new Uint8Array(pdf);  // copia propia para transferirla sin copiar otra vez
     parentPort!.postMessage({ id: m.id, ok: true, pdf: copia }, [copia.buffer]);

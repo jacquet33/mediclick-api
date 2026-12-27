@@ -167,21 +167,21 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
     const asunto = step === 1 ? '¡Estás a un paso de usar TusRecetasMed!' : step === 2 ? 'Te falta muy poco para emitir recetas' : 'Tu consultorio te espera — completá tu alta';
     const lista = this.faltantes(d).map((x) => `<li style="margin:6px 0">${esc(x)}</li>`).join('');
     const baja = `${base}/api/v1/public/onboarding/baja?d=${d.id}&t=${this.firma(d.id)}`;
-    const html = `<!doctype html><html><body style="margin:0;background:#F5F8F4;font-family:Helvetica,Arial,sans-serif;color:#1B2A20">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F8F4;padding:24px 0"><tr><td align="center">
+    const html = `<!doctype html><html><body style="margin:0;background:#F5F7FB;font-family:Helvetica,Arial,sans-serif;color:#16233A">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F7FB;padding:24px 0"><tr><td align="center">
 <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fff;border-radius:16px;overflow:hidden">
-<tr><td style="background:linear-gradient(135deg,#1F5130,#275D2B);background-color:#163D24;padding:28px 24px;text-align:center;color:#fff">
+<tr><td style="background:linear-gradient(135deg,#1E3A5F,#1E3A5F);background-color:#14294A;padding:28px 24px;text-align:center;color:#fff">
 <div style="font-size:24px;font-weight:800">TusRecetas<span style="font-weight:500;color:#E7D9BE">Med</span></div></td></tr>
 <tr><td style="padding:26px 28px">
-<h1 style="font-size:21px;margin:0 0 6px;color:#275D2B">¡Estás a un paso de usar TusRecetasMed!</h1>
+<h1 style="font-size:21px;margin:0 0 6px;color:#1E3A5F">¡Estás a un paso de usar TusRecetasMed!</h1>
 <p style="font-size:15px;margin:0 0 14px">Hola, ${esc(nombre)}:</p>
 <p style="font-size:15px;line-height:1.55;margin:0 0 12px">Para validar tu perfil profesional en <b>REFEPS</b> (Ministerio de Salud) y habilitarte a <b>emitir recetas electrónicas</b>, nos falta:</p>
 <ul style="font-size:15px;line-height:1.45;padding-left:20px;margin:0 0 14px">${lista}</ul>
-<p style="font-size:13px;line-height:1.5;background:#FFF6E5;border:1px solid #DFF0D8;border-radius:10px;padding:10px 12px;margin:0 0 18px"><b>Importante:</b> subí una foto <b>clara y legible</b> del frente de tu DNI y de tu credencial de matrícula. No envíes selfies ni fotos borrosas. Solo la usa el equipo de verificación.</p>
-<p style="text-align:center;margin:0 0 18px"><a href="${base}/portal#matricula" style="display:inline-block;background:#1F5130;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:12px">Completar mi alta</a></p>
-<p style="font-size:13px;color:#4D5E51;line-height:1.5;margin:0">Mientras tanto ya podés configurar tu agenda y recibir turnos online. ¿Dudas? Respondé este correo o escribinos a support@tusrecetasmed.com.</p>
+<p style="font-size:13px;line-height:1.5;background:#FFF6E5;border:1px solid #E3EDFA;border-radius:10px;padding:10px 12px;margin:0 0 18px"><b>Importante:</b> subí una foto <b>clara y legible</b> del frente de tu DNI y de tu credencial de matrícula. No envíes selfies ni fotos borrosas. Solo la usa el equipo de verificación.</p>
+<p style="text-align:center;margin:0 0 18px"><a href="${base}/portal#matricula" style="display:inline-block;background:#1E3A5F;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:12px">Completar mi alta</a></p>
+<p style="font-size:13px;color:#4E5A6E;line-height:1.5;margin:0">Mientras tanto ya podés configurar tu agenda y recibir turnos online. ¿Dudas? Respondé este correo o escribinos a support@tusrecetasmed.com.</p>
 </td></tr>
-<tr><td style="padding:14px 28px;border-top:1px solid #F0E8DC;font-size:11px;color:#8A988C;text-align:center">Recibís este correo porque iniciaste el alta en TusRecetasMed con este email.<br><a href="${baja}" style="color:#8A988C">No quiero recibir más estos avisos</a></td></tr>
+<tr><td style="padding:14px 28px;border-top:1px solid #F0E8DC;font-size:11px;color:#7A8599;text-align:center">Recibís este correo porque iniciaste el alta en TusRecetasMed con este email.<br><a href="${baja}" style="color:#7A8599">No quiero recibir más estos avisos</a></td></tr>
 </table></td></tr></table></body></html>`;
     const ok = await this.email.send({ to: d.email, subject: asunto, html } as any);
     this.logger.log(`Recordatorio de alta ${step} a médico ${d.id}: ${ok ? 'enviado' : 'no enviado'}`);

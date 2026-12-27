@@ -174,13 +174,13 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
     const out: Buffer[] = []; doc.on('data', (b: Buffer) => out.push(b));
     const fin = new Promise<Buffer>((ok) => doc.on('end', () => ok(Buffer.concat(out))));
     const L = 40, W = doc.page.width - 80, mid = L + W / 2;
-    doc.rect(L, 40, W, 150).lineWidth(1).strokeColor('#1B2A20').stroke();
+    doc.rect(L, 40, W, 150).lineWidth(1).strokeColor('#16233A').stroke();
     doc.moveTo(mid, 90).lineTo(mid, 190).stroke();
-    doc.rect(mid - 26, 40, 52, 50).fillAndStroke('#FFFFFF', '#1B2A20');
-    doc.fillColor('#1B2A20').font('Helvetica-Bold').fontSize(30).text('C', mid - 26, 48, { width: 52, align: 'center' });
+    doc.rect(mid - 26, 40, 52, 50).fillAndStroke('#FFFFFF', '#16233A');
+    doc.fillColor('#16233A').font('Helvetica-Bold').fontSize(30).text('C', mid - 26, 48, { width: 52, align: 'center' });
     doc.font('Helvetica').fontSize(7).text('COD. 11', mid - 26, 80, { width: 52, align: 'center' });
-    doc.font('Helvetica-Bold').fontSize(16).fillColor('#1F5130').text(e.fantasia, L + 12, 54, { width: W / 2 - 50 });
-    doc.font('Helvetica').fontSize(9).fillColor('#1B2A20')
+    doc.font('Helvetica-Bold').fontSize(16).fillColor('#1E3A5F').text(e.fantasia, L + 12, 54, { width: W / 2 - 50 });
+    doc.font('Helvetica').fontSize(9).fillColor('#16233A')
       .text(`Razón social: ${e.razonSocial}`, L + 12, 100, { width: W / 2 - 24 })
       .text(`Domicilio comercial: ${e.domicilio}`, { width: W / 2 - 24 })
       .text('Condición frente al IVA: Responsable Monotributo', { width: W / 2 - 24 });
@@ -201,8 +201,8 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
       .text(`Condición frente al IVA: ${COND_IVA[f.receptor_cond_iva] || '-'}`, L + 10, y + 24)
       .text('Condición de venta: Otra (Mercado Pago)', L + 10, y + 38);
     y += 64;
-    doc.rect(L, y, W, 20).fill('#DFF0D8');
-    doc.fillColor('#1B2A20').font('Helvetica-Bold').fontSize(9)
+    doc.rect(L, y, W, 20).fill('#E3EDFA');
+    doc.fillColor('#16233A').font('Helvetica-Bold').fontSize(9)
       .text('Producto / Servicio', L + 10, y + 6).text('Cant.', L + W - 230, y + 6).text('Precio unit.', L + W - 180, y + 6).text('Subtotal', L + W - 80, y + 6);
     y += 26;
     const pesos = (n: number) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -215,9 +215,9 @@ export class FacturasService implements OnModuleInit, OnModuleDestroy {
     doc.font('Helvetica-Bold').text('Importe total: $', L + W - 220, y + 40, { width: 120, align: 'right' }).text(pesos(f.importe), L + W - 90, y + 40, { width: 80, align: 'right' });
     y += 80;
     doc.image(qrPng, L, y, { width: 90 });
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#1B2A20').text('Comprobante autorizado', L + 105, y + 10);
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#16233A').text('Comprobante autorizado', L + 105, y + 10);
     doc.font('Helvetica').fontSize(9).text(`CAE N°: ${f.cae}`, L + 105, y + 28).text(`Fecha de vto. de CAE: ${ddmmyyyy(f.cv || f.fc)}`, L + 105, y + 42);
-    doc.fontSize(7.5).fillColor('#4D5E51').text('Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación.', L + 105, y + 62, { width: W - 105 });
+    doc.fontSize(7.5).fillColor('#4E5A6E').text('Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación.', L + 105, y + 62, { width: W - 105 });
     doc.end();
     return { buffer: await fin, filename: `Factura-C-${pv}-${nro}.pdf` };
   }

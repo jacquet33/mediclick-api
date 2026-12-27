@@ -87,14 +87,14 @@ export class PrescriptionController {
       to,
       subject: `Receta — Dr/a. ${rx.doctor_name}`,
       html: this.emailService.wrapTemplate(`
-        <h2 style="color:#1B2A20;margin-bottom:12px;">Tu receta electrónica</h2>
+        <h2 style="color:#16233A;margin-bottom:12px;">Tu receta electrónica</h2>
         <p>Hola ${rx.patient_name}, te enviamos la receta indicada por Dr/a. ${rx.doctor_name}.</p>
         <p>Podés presentarla en la farmacia desde el celular o impresa. Código de verificación: <b>${rx.verification_code}</b></p>
         <p><a href="${base}/verificar-receta?code=${rx.verification_code}">Verificar la receta</a></p>
-        ${retiroUrl ? `<div style="margin-top:16px;padding:14px;border-radius:12px;background:#F5F8F4;border:1px solid #DCE6DA">
+        ${retiroUrl ? `<div style="margin-top:16px;padding:14px;border-radius:12px;background:#F5F7FB;border:1px solid #E3E8F1">
           <p style="margin:0 0 6px"><b>🔑 Tu token para retirar los medicamentos</b></p>
           <p style="margin:0 0 10px;font-size:14px">En la farmacia te van a pedir un código de 6 números. Lo ves en este enlace personal (cambia cada minuto). Desde ahí también podés autorizar a otra persona para que retire por vos. No lo compartas con nadie más.</p>
-          <a href="${retiroUrl}" style="display:inline-block;background:#1F5130;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Ver mi token de retiro</a></div>` : ''}
+          <a href="${retiroUrl}" style="display:inline-block;background:#1E3A5F;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Ver mi token de retiro</a></div>` : ''}
       `),
       attachments: [{ filename: `receta-${rx.verification_code}.pdf`, content: buffer, contentType: 'application/pdf' }],
     });

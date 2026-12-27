@@ -7,13 +7,13 @@
 <meta name="description" content="Disponibilidad de la plataforma TusRecetasMed: portal, base de datos, verificación de recetas y envío al repositorio nacional.">
 <link rel="icon" href="/img/logo.svg">
 <style>
-  :root{--verde:#1F5130;--oscuro:#1B2A20;--claro:#F5F8F4;--borde:#DCE6DA;--ok:#3C763D;--mal:#C2414B;--gris:#C9D3CC}
+  :root{--verde:#1E3A5F;--oscuro:#16233A;--claro:#F5F7FB;--borde:#E3E8F1;--ok:#2D6CB5;--mal:#C2414B;--gris:#C9D3CC}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--claro);color:var(--oscuro)}
   header{background:var(--oscuro);color:#fff;padding:28px 20px}
   header .w,main{max-width:860px;margin:0 auto}
   header a{color:#fff;text-decoration:none;font-weight:700;font-size:18px}
-  header a span{color:#7FB685}
+  header a span{color:#F2785C}
   h1{font-size:26px;margin:16px 0 4px}
   .sub{opacity:.8;font-size:14px}
   main{padding:20px}
@@ -64,7 +64,7 @@
       }).join('');
       const ok = s.estado === 'operativo';
       return `<section class="srv" aria-label="${s.nombre}">
-        <div class="srv-h"><b>${s.nombre}</b><span class="chip" style="background:${ok ? '#E5F1E6' : s.estado === 'falla' ? '#F8E3E5' : '#EEF1EF'};color:${ok ? 'var(--ok)' : s.estado === 'falla' ? 'var(--mal)' : '#667'}">${ok ? 'Operativo' : s.estado === 'falla' ? 'Con problemas' : 'Sin datos'}</span></div>
+        <div class="srv-h"><b>${s.nombre}</b><span class="chip" style="background:${ok ? '#E6EEF9' : s.estado === 'falla' ? '#F8E3E5' : '#EEF1EF'};color:${ok ? 'var(--ok)' : s.estado === 'falla' ? 'var(--mal)' : '#667'}">${ok ? 'Operativo' : s.estado === 'falla' ? 'Con problemas' : 'Sin datos'}</span></div>
         <div class="barras" role="img" aria-label="Disponibilidad diaria de los últimos 90 días">${barras}</div>
         <div class="pie"><span>Hace 90 días</span><span>Este mes: <b>${fmt(s.mes)}</b> · 90 días: <b>${fmt(s.dias90)}</b></span><span>Hoy</span></div>
       </section>`;

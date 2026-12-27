@@ -74,9 +74,9 @@ export class SegundoFactorService {
       to: d.email,
       subject: `${codigo} es tu código para recetar en TusRecetasMed`,
       html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto">
-        <h2 style="color:#1F5130">Código de verificación</h2>
+        <h2 style="color:#1E3A5F">Código de verificación</h2>
         <p>Hola ${String(d.first_name || '').replace(/</g, '')}, usá este código para confirmar que sos vos antes de emitir recetas:</p>
-        <p style="font-size:34px;letter-spacing:8px;font-weight:700;color:#1B2A20;background:#F5F8F4;padding:16px;text-align:center;border-radius:12px">${codigo}</p>
+        <p style="font-size:34px;letter-spacing:8px;font-weight:700;color:#16233A;background:#F5F7FB;padding:16px;text-align:center;border-radius:12px">${codigo}</p>
         <p style="color:#555">Vale 10 minutos. Si no lo pediste vos, cambiá tu contraseña y escribinos a support@tusrecetasmed.com.</p></div>`,
     });
     this.registro.registrar({ actorTipo: 'doctor', actorId: doctorId, accion: 'segundo_factor_codigo', recurso: 'doctor', recursoId: doctorId, ip });
@@ -166,7 +166,7 @@ export class SegundoFactorService {
     const s = descifrar(t.totp_secreto);
     const uri = `otpauth://totp/${encodeURIComponent('TusRecetasMed:' + d.email)}?secret=${s}&issuer=TusRecetasMed&algorithm=SHA1&digits=6&period=30`;
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const qr = await require('qrcode').toDataURL(uri, { width: 220, margin: 1, color: { dark: '#1B2A20', light: '#FFFFFF' } }).catch(() => null);
+    const qr = await require('qrcode').toDataURL(uri, { width: 220, margin: 1, color: { dark: '#16233A', light: '#FFFFFF' } }).catch(() => null);
     return { secreto: s.replace(/(.{4})/g, '$1 ').trim(), uri, qr };
   }
 

@@ -103,16 +103,16 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     // ═══════════════════════════════════════════════════════
 
     // Línea superior decorativa
-    doc.rect(LEFT, y, W, 4).fill('#1B2A20');
+    doc.rect(LEFT, y, W, 4).fill('#16233A');
     y += 4;
-    doc.rect(LEFT, y, W * 0.4, 2).fill('#1F5130');
+    doc.rect(LEFT, y, W * 0.4, 2).fill('#1E3A5F');
     y += 10;
 
     // Marca TusRecetasMed
-    doc.fontSize(18).font('Helvetica-Bold').fillColor('#1B2A20')
+    doc.fontSize(18).font('Helvetica-Bold').fillColor('#16233A')
       .text('TusRecetasMed', LEFT, y, { width: W / 2 });
 
-    doc.fontSize(8).font('Helvetica').fillColor('#1F5130')
+    doc.fontSize(8).font('Helvetica').fillColor('#1E3A5F')
       .text('RECETARIO DIGITAL', LEFT, y + 20, { width: W / 2 });
 
     // Organización (derecha)
@@ -158,7 +158,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     y += 18;
 
     // Línea separadora
-    doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(1.5).strokeColor('#DCE6DA').stroke();
+    doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(1.5).strokeColor('#E3E8F1').stroke();
     y += 10;
 
     // ═══════════════════════════════════════════════════════
@@ -166,7 +166,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     // ═══════════════════════════════════════════════════════
 
     // Fondo crema
-    doc.rect(LEFT, y, W, 52).fill('#F5F8F4');
+    doc.rect(LEFT, y, W, 52).fill('#F5F7FB');
     y += 8;
 
     // Nombre
@@ -213,7 +213,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     // ═══════════════════════════════════════════════════════
 
     const practica = r.tipo === 'practica';
-    doc.fontSize(14).font('Helvetica-Bold').fillColor('#1F5130')
+    doc.fontSize(14).font('Helvetica-Bold').fillColor('#1E3A5F')
       .text(practica ? 'Orden de estudios / prácticas' : 'Rp./', LEFT, y);
     if (!practica && r.condicion_expendio) {
       doc.fontSize(8).font('Helvetica-Bold').fillColor('#555555')
@@ -225,7 +225,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     for (const item of rx.items) {
       const it: any = item;
       const ifa = it.generic_name || item.medication_name;
-      doc.fontSize(11).font('Helvetica-Bold').fillColor('#1B2A20')
+      doc.fontSize(11).font('Helvetica-Bold').fillColor('#16233A')
         .text('•', LEFT + 5, y, { continued: true })
         .text(` ${ifa}${practica && it.codigo ? '  (código ' + it.codigo + ')' : ''}`, { continued: false });
       y += 15;
@@ -343,7 +343,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     // Leyenda de firma digital con certificado (Ley 25.506)
     if (opts.firmaDigital) {
       const f = opts.firmaDigital;
-      doc.fontSize(7).font('Helvetica-Bold').fillColor('#3C763D')
+      doc.fontSize(7).font('Helvetica-Bold').fillColor('#2D6CB5')
         .text(`FIRMADO DIGITALMENTE por ${f.titular || ''}${f.cuil ? ' · ' + f.cuil : ''}`, LEFT, signatureY + 62, { width: W, align: 'center' });
       doc.fontSize(6.5).font('Helvetica').fillColor('#555555')
         .text(`Certificado emitido por ${f.emisor || '—'} · Ley 25.506 de Firma Digital`, LEFT, signatureY + 72, { width: W, align: 'center' });
@@ -356,7 +356,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     const footerY = doc.page.height - 120;
 
     // Línea decorativa
-    doc.rect(LEFT, footerY, W, 1).fill('#1B2A20');
+    doc.rect(LEFT, footerY, W, 1).fill('#16233A');
 
     // QR Code (izquierda)
     const qrSize = 80;
@@ -376,7 +376,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     const textStartX = LEFT + qrSize + 12;
     const textW = W - qrSize - 12;
 
-    doc.fontSize(7).font('Helvetica-Bold').fillColor('#1B2A20')
+    doc.fontSize(7).font('Helvetica-Bold').fillColor('#16233A')
       .text('RECETA ELECTRÓNICA — Ley 27.553', textStartX, footerY + 8, { width: textW });
 
     doc.fontSize(7).font('Helvetica').fillColor('#555555')
@@ -390,7 +390,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
       .text(`${tipoMat} ${rx.doctor_medical_license || 'S/N'}${rx.doctor_license_type === 'MP' && rx.doctor_license_province ? ' (' + rx.doctor_license_province + ')' : ''}`, textStartX, footerY + 44, { width: textW });
 
     // CUIR y firma electrónica
-    doc.fontSize(8).font('Helvetica-Bold').fillColor('#1F5130')
+    doc.fontSize(8).font('Helvetica-Bold').fillColor('#1E3A5F')
       .text(`CUIR: ${rx.cuir || rx.verification_code}   ·   Código: ${rx.verification_code}`, textStartX, footerY + 56, { width: textW });
     if (rx.content_hash) {
       doc.fontSize(6).font('Helvetica').fillColor('#777777')
@@ -399,7 +399,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
 
     // Buscador Nacional de Medicamentos (Disp. 1/2025 DNSISA, art. 5)
     if (!practica) {
-      doc.fontSize(6.5).font('Helvetica').fillColor('#1F5130')
+      doc.fontSize(6.5).font('Helvetica').fillColor('#1E3A5F')
         .text(`Consultá precios y alternativas en el Buscador Nacional de Medicamentos: ${BUSCADOR_MEDICAMENTOS.replace('https://', '')}`,
           LEFT, footerY + 84, { width: W, align: 'center', link: BUSCADOR_MEDICAMENTOS, underline: false });
     }
@@ -411,7 +411,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
       );
 
     // Línea inferior decorativa
-    doc.rect(LEFT, footerY + 105, W, 3).fill('#1F5130');
+    doc.rect(LEFT, footerY + 105, W, 3).fill('#1E3A5F');
 
     doc.end();
   });

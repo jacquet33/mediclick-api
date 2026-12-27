@@ -49,7 +49,7 @@ export class PublicBookingController {
   async getQr(@Param('slug') slug: string, @Res() res: Response) {
     const p: any = await this.bookingService.getPublicProfile(slug);
     const base = (process.env.BASE_URL || 'https://tusrecetasmed.com').replace(/\/$/, '');
-    const png: Buffer = await QRCode.toBuffer(`${base}/${p.public_slug}`, { width: 720, margin: 2, color: { dark: '#1B2A20', light: '#FFFFFF' } });
+    const png: Buffer = await QRCode.toBuffer(`${base}/${p.public_slug}`, { width: 720, margin: 2, color: { dark: '#16233A', light: '#FFFFFF' } });
     res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'Content-Disposition': `inline; filename="turnos-${p.public_slug}.png"` });
     res.end(png);
   }
@@ -60,17 +60,17 @@ export class PublicBookingController {
     const p: any = await this.bookingService.getPublicProfile(slug);
     const base = (process.env.BASE_URL || 'https://tusrecetasmed.com').replace(/\/$/, '');
     const link = `${base}/${p.public_slug}`;
-    const qr: Buffer = await QRCode.toBuffer(link, { width: 900, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B2A20', light: '#FFFFFF' } });
+    const qr: Buffer = await QRCode.toBuffer(link, { width: 900, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#16233A', light: '#FFFFFF' } });
     const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: `Turnos online — Dr/a. ${p.doctor_name}`, Author: 'TusRecetasMed' } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     const fin = new Promise<Buffer>((ok) => doc.on('end', () => ok(Buffer.concat(chunks))));
     const W = 595.28, H = 841.89, cx = W / 2;
-    const tinta = '#1B2A20', cara = '#1F5130', salvia = '#3C763D', suave = '#6B5F55';
+    const tinta = '#16233A', cara = '#1E3A5F', salvia = '#2D6CB5', suave = '#6B5F55';
 
     // Fondo crema y franja superior
-    doc.rect(0, 0, W, H).fill('#FAFCF9');
-    doc.rect(0, 0, W, 150).fill('#1B2A20');
+    doc.rect(0, 0, W, H).fill('#FAFBFD');
+    doc.rect(0, 0, W, 150).fill('#16233A');
     try { doc.image(join(__dirname, '..', '..', '..', 'public', 'img', 'logo-256.png'), cx - 26, 30, { width: 52 }); } catch { /* sin logo */ }
     doc.font('Helvetica-Bold').fontSize(20).fillColor('#FFFFFF');
     const marca1 = 'TusRecetas', marca2 = 'Med';
@@ -89,7 +89,7 @@ export class PublicBookingController {
 
     // QR en tarjeta blanca
     const q = 300, qx = cx - q / 2, qy = 345;
-    doc.roundedRect(qx - 22, qy - 22, q + 44, q + 44, 26).lineWidth(1.2).fillAndStroke('#FFFFFF', '#DCE6DA');
+    doc.roundedRect(qx - 22, qy - 22, q + 44, q + 44, 26).lineWidth(1.2).fillAndStroke('#FFFFFF', '#E3E8F1');
     doc.image(qr, qx, qy, { width: q });
 
     // Link
@@ -106,7 +106,7 @@ export class PublicBookingController {
       doc.font('Helvetica').fontSize(11).fillColor(tinta).text(t, x + 10, py + 36, { width: colW - 20, align: 'center' });
     });
 
-    doc.font('Helvetica').fontSize(9).fillColor('#8A988C').text('tusrecetasmed.com · Turnos, recetas e historia clínica', 0, H - 34, { width: W, align: 'center' });
+    doc.font('Helvetica').fontSize(9).fillColor('#7A8599').text('tusrecetasmed.com · Turnos, recetas e historia clínica', 0, H - 34, { width: W, align: 'center' });
     doc.end();
     const pdf = await fin;
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="cartel-turnos-${p.public_slug}.pdf"`, 'Cache-Control': 'no-store' });
@@ -188,7 +188,7 @@ export class PublicBookingController {
     const cancelado = t?.status === 'cancelled';
     const form = (accion: string, txt: string, estilo: string) =>
       `<form method="post" style="margin:0"><input type="hidden" name="accion" value="${accion}"><button style="${estilo}">${txt}</button></form>`;
-    const bVerde = 'width:100%;padding:16px;border:0;border-radius:14px;background:#1F6B36;color:#fff;font-size:18px;font-weight:800;cursor:pointer';
+    const bVerde = 'width:100%;padding:16px;border:0;border-radius:14px;background:#24507E;color:#fff;font-size:18px;font-weight:800;cursor:pointer';
     const bRojo = 'width:100%;padding:14px;border:2px solid #E5B4B4;border-radius:14px;background:#fff;color:#A32F2F;font-size:16px;font-weight:700;cursor:pointer';
     return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tu turno</title></head>
 <body style="margin:0;background:#F3F7F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#16301F">

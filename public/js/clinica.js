@@ -112,7 +112,7 @@
           <input type="checkbox" data-sel="${selK}" data-id="${it.id}" ${on ? 'checked' : ''} style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)">
           <span><b style="font-size:14px">${e(it.label)}</b>${conSintomas && it.symptoms ? `<br><small class="muted">${e(it.symptoms)}</small>` : ''}</span>
         </label>
-        ${on ? `<input class="hc-note" data-notes="${notesK}" data-id="${it.id}" value="${e(F[notesK][it.id] || '')}" placeholder="${conSintomas ? 'Detalle de síntomas…' : 'Hallazgos…'}" style="margin:0 0 8px 28px;width:calc(100% - 28px);padding:9px 12px;border:1.5px solid #DCE6DA;border-radius:10px;font:inherit;font-size:13px;background:#FAFCF9">` : ''}
+        ${on ? `<input class="hc-note" data-notes="${notesK}" data-id="${it.id}" value="${e(F[notesK][it.id] || '')}" placeholder="${conSintomas ? 'Detalle de síntomas…' : 'Hallazgos…'}" style="margin:0 0 8px 28px;width:calc(100% - 28px);padding:9px 12px;border:1.5px solid #E3E8F1;border-radius:10px;font:inherit;font-size:13px;background:#FAFBFD">` : ''}
       </div>`;
     }).join('');
   }
@@ -507,7 +507,7 @@
     return `<div class="appt-row">
       <div class="when"><b>${fmtDate(r.issued_at)}</b><span>${e(r.verification_code || '')}</span></div>
       <div class="who link" onclick="abrirPaciente('${r.patient_id}')"><strong>${e(r.patient_name || '')}</strong><small>${e(r.diagnosis || '')}${r.diagnosis_code ? ' · ' + e(r.diagnosis_code) : ''}</small>
-        ${r.digital_signed_at ? '<small style="color:#3C763D">🔐 Firma digital con certificado</small>' : r.content_hash ? '<small style="color:#3C763D">🔏 Firmada electrónicamente</small>' : ''}</div>
+        ${r.digital_signed_at ? '<small style="color:#2D6CB5">🔐 Firma digital con certificado</small>' : r.content_hash ? '<small style="color:#2D6CB5">🔏 Firmada electrónicamente</small>' : ''}</div>
       <div class="side"><span class="badge-sm ${cls}">${lbl}</span>
         <div class="acts">
           <button class="btn btn-sm btn-soft" onclick="recetaPdf('${r.id}')">🖨️ Imprimir / PDF</button>
@@ -763,7 +763,7 @@
       </div>
       ${R.tipo === 'practica' ? `<div class="card"><div class="card-title">🔬 Estudios, prácticas o procedimientos</div>
         ${!R.practicas.length ? '<p class="muted center" style="padding:14px 0 6px">Agregá los estudios o prácticas que indicás.</p>' : ''}
-        ${R.practicas.map((x, i) => `<div class="card" style="background:#FAFCF9;border:1px solid #DCE6DA;box-shadow:none">
+        ${R.practicas.map((x, i) => `<div class="card" style="background:#FAFBFD;border:1px solid #E3E8F1;box-shadow:none">
           <div class="flex-between"><b style="font-size:13px">Estudio ${i + 1}</b><button class="btn btn-sm btn-no" data-qpr="${i}" type="button">Quitar</button></div>
           <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr);gap:0 12px;margin-top:8px">
             <div class="field"><label>Estudio o práctica *</label><input data-pr="${i}" data-f="nombre" value="${e(x.nombre)}" placeholder="Ej: Hemograma completo" list="rxPrList"></div>
@@ -775,9 +775,9 @@
         <button class="btn btn-primary rx-agregar" id="rxMasPr" type="button">＋ Agregar estudio o práctica</button>
       </div>` : ''}
       <div class="card" ${R.tipo === 'practica' ? 'style="display:none"' : ''}><div class="card-title" style="justify-content:space-between"><span>💊 Medicamentos</span>
-        ${R.templates.length ? `<select id="rxTpl" style="padding:8px;border:1.5px solid #DCE6DA;border-radius:10px;font:inherit;font-size:13px"><option value="">Usar plantilla…</option>${R.templates.map((t) => `<option value="${t.id}">${e(t.name)}</option>`).join('')}</select>` : ''}</div>
+        ${R.templates.length ? `<select id="rxTpl" style="padding:8px;border:1.5px solid #E3E8F1;border-radius:10px;font:inherit;font-size:13px"><option value="">Usar plantilla…</option>${R.templates.map((t) => `<option value="${t.id}">${e(t.name)}</option>`).join('')}</select>` : ''}</div>
         ${!R.items.length ? `<p class="muted center" style="padding:14px 0 6px">Todavía no agregaste medicamentos a esta receta.</p>` : ''}
-        ${R.items.map((it, i) => `<div class="card" style="background:#FAFCF9;border:1px solid #DCE6DA;box-shadow:none">
+        ${R.items.map((it, i) => `<div class="card" style="background:#FAFBFD;border:1px solid #E3E8F1;box-shadow:none">
           <div class="flex-between"><div>${it.medicationName || it.presentation ? `<b class="rx-it-t">${e(it.medicationName || it.genericName)}</b><small class="rx-it-s">${e([it.medicationName ? it.genericName : '', it.presentation].filter(Boolean).join(' · '))}${it.coberturaPami && esPami(p) ? ` · <span class="cob-chip">PAMI ${e(it.coberturaPami)}</span>` : ''}</small>` : `<b style="font-size:13px">Medicamento ${i + 1}</b>`}</div><button class="btn btn-sm btn-no" data-quitar="${i}">Quitar</button></div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px;margin-top:8px">
             <div class="field" style="position:relative"><label>Nombre genérico (DCI) *</label><input data-i="${i}" data-f="genericName" data-ac="${i}" value="${e(it.genericName)}" placeholder="Escribí para buscar: ibup…" autocomplete="off"><div class="rx-ac" id="rxAc${i}"></div></div>
@@ -973,13 +973,13 @@
   const ESTADOS_M = { verified: ['✅ Verificada', 'confirmed'], pending: ['⏳ En revisión', 'pending'], rejected: ['❌ Rechazada', 'cancelled'], unverified: ['Sin verificar', 'no_show'] };
 
   // Ilustración del asistente (credencial + receta), en los colores de la marca
-  const ILUS_ALTA = `<svg viewBox="0 0 240 220" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F5130"/><stop offset="1" stop-color="#163D24"/></linearGradient><linearGradient id="gB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A3B07F"/><stop offset="1" stop-color="#6E7E4F"/></linearGradient></defs>
-    <circle cx="120" cy="110" r="96" fill="#ECF2EF"/><rect x="92" y="28" width="104" height="148" rx="14" fill="#fff" stroke="#DCE6DA" stroke-width="2"/>
+  const ILUS_ALTA = `<svg viewBox="0 0 240 220" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E3A5F"/><stop offset="1" stop-color="#14294A"/></linearGradient><linearGradient id="gB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A3B07F"/><stop offset="1" stop-color="#6E7E4F"/></linearGradient></defs>
+    <circle cx="120" cy="110" r="96" fill="#ECF2EF"/><rect x="92" y="28" width="104" height="148" rx="14" fill="#fff" stroke="#E3E8F1" stroke-width="2"/>
     <text x="108" y="64" font-family="Georgia,serif" font-size="30" font-weight="700" fill="url(#gB)">Rx</text>
-    <rect x="108" y="78" width="72" height="7" rx="3.5" fill="#E2E9E5"/><rect x="108" y="93" width="56" height="7" rx="3.5" fill="#E2E9E5"/><rect x="108" y="108" width="66" height="7" rx="3.5" fill="#E2E9E5"/>
-    <path d="M110 150c10-14 18 10 28-4s16 6 24-2" fill="none" stroke="#163D24" stroke-width="3" stroke-linecap="round"/>
-    <rect x="34" y="98" width="104" height="70" rx="12" fill="url(#gA)"/><circle cx="62" cy="128" r="13" fill="#EDF4EA"/><path d="M44 158c4-12 32-12 36 0" fill="#EDF4EA"/>
-    <rect x="86" y="118" width="40" height="6" rx="3" fill="#EDF4EA" opacity=".9"/><rect x="86" y="131" width="30" height="6" rx="3" fill="#EDF4EA" opacity=".7"/>
+    <rect x="108" y="78" width="72" height="7" rx="3.5" fill="#E2E7EF"/><rect x="108" y="93" width="56" height="7" rx="3.5" fill="#E2E7EF"/><rect x="108" y="108" width="66" height="7" rx="3.5" fill="#E2E7EF"/>
+    <path d="M110 150c10-14 18 10 28-4s16 6 24-2" fill="none" stroke="#14294A" stroke-width="3" stroke-linecap="round"/>
+    <rect x="34" y="98" width="104" height="70" rx="12" fill="url(#gA)"/><circle cx="62" cy="128" r="13" fill="#EBF0F8"/><path d="M44 158c4-12 32-12 36 0" fill="#EBF0F8"/>
+    <rect x="86" y="118" width="40" height="6" rx="3" fill="#EBF0F8" opacity=".9"/><rect x="86" y="131" width="30" height="6" rx="3" fill="#EBF0F8" opacity=".7"/>
     <circle cx="190" cy="168" r="20" fill="url(#gB)"/><path d="M181 168l6 6 12-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   const PASOS_ALTA = ['Información básica', 'Matrícula', 'Firma'];
@@ -1209,7 +1209,7 @@
             <span class="muted">${d.license_requested_at ? 'Enviada ' + fmtDate(d.license_requested_at) : 'Registrado ' + fmtDate(d.created_at)}</span></div>
           <div class="kv" style="margin-top:10px"><div><span>DNI</span><b>${e(d.dni || '—')}</b></div><div><span>Matrícula</span><b>${d.license_type === 'MN' ? 'M.N.' : 'M.P.'} ${e(String(d.medical_license || '').startsWith('PENDING_') ? '—' : d.medical_license)}${d.medical_license_province ? ' (' + e(d.medical_license_province) + ')' : ''}</b></div><div><span>Especialidad</span><b>${e(d.specialty || '—')}</b></div><div><span>REFEPS</span><b>${d.refeps_data ? e(JSON.stringify(d.refeps_data).slice(0, 160)) : 'sin consulta automática'}</b></div></div>
           ${d.license_verification_note ? `<p class="muted" style="margin-top:6px">${e(d.license_verification_note)}</p>` : ''}
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px">${[['DNI · frente', d.dni_document], ['DNI · dorso', d.dni_document_back], ['Credencial', d.license_document]].map(([t, src]) => `<figure style="margin:0"><figcaption class="muted" style="font-size:12px;margin-bottom:4px">${t}</figcaption>${src && /^data:image\//.test(src) ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${t}" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #DCE6DA;background:#fff"></a>` : '<div class="muted" style="font-size:12px;border:1px dashed #DCE6DA;border-radius:10px;padding:18px;text-align:center">Sin foto</div>'}</figure>`).join('')}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px">${[['DNI · frente', d.dni_document], ['DNI · dorso', d.dni_document_back], ['Credencial', d.license_document]].map(([t, src]) => `<figure style="margin:0"><figcaption class="muted" style="font-size:12px;margin-bottom:4px">${t}</figcaption>${src && /^data:image\//.test(src) ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${t}" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #E3E8F1;background:#fff"></a>` : '<div class="muted" style="font-size:12px;border:1px dashed #E3E8F1;border-radius:10px;padding:18px;text-align:center">Sin foto</div>'}</figure>`).join('')}</div>
           <div class="flex" style="margin-top:10px">${d.license_status !== 'verified' ? `<button class="btn btn-sm btn-ok" onclick="resolverMatricula('${d.id}',true,'${estado}')">✓ Aprobar</button><button class="btn btn-sm btn-outline" title="Queda verificada pero no aparece en el buscador público" onclick="resolverMatricula('${d.id}',true,'${estado}',true)">🧪 Aprobar como prueba</button>` : ''}${d.license_status !== 'rejected' ? `<button class="btn btn-sm btn-no" onclick="resolverMatricula('${d.id}',false,'${estado}')">✕ Rechazar</button>` : ''}</div>
         </div>`).join('') : '<div class="card"><p class="muted center">No hay solicitudes en este estado.</p></div>'}`;
     } catch (ex) { m.innerHTML = `<div class="card"><p class="error">${e(ex.message)}</p></div>`; }

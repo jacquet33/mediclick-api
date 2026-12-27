@@ -296,7 +296,8 @@ export class PushNotificationService {
       aps: {
         alert: { title: payload.title, body: payload.body },
         badge: payload.badge ?? 1,
-        sound: payload.sound || 'default',
+        // Sonido propio de TusRecetasMed (si la app instalada no lo tiene, iOS usa el sonido normal)
+        sound: !payload.sound || payload.sound === 'default' ? 'tusrecetasmed.wav' : payload.sound,
         'mutable-content': 1,
         'thread-id': payload.category || 'general',
       },

@@ -75,8 +75,8 @@
     const col = (pos) => { const m = (d.caras || {})[caraDe(n, pos)]; return m ? COLOR_CARA[m] : '#fff'; };
     const pc = d.plan ? ROJO : AZUL;
     const P = { t: '2,2 38,2 28,12 12,12', b: '12,28 28,28 38,38 2,38', l: '2,2 12,12 12,28 2,38', r: '38,2 38,38 28,28 28,12' };
-    let caras = Object.entries(P).map(([pos, pts]) => `<polygon points="${pts}" fill="${col(pos)}" stroke="#5B6B61" stroke-width="1" ${editable ? `data-p="${n}" data-pos="${pos}" style="cursor:pointer"` : ''}/>`).join('');
-    caras += `<rect x="12" y="12" width="16" height="16" fill="${col('c')}" stroke="#5B6B61" stroke-width="1" ${editable ? `data-p="${n}" data-pos="c" style="cursor:pointer"` : ''}/>`;
+    let caras = Object.entries(P).map(([pos, pts]) => `<polygon points="${pts}" fill="${col(pos)}" stroke="#5A6678" stroke-width="1" ${editable ? `data-p="${n}" data-pos="${pos}" style="cursor:pointer"` : ''}/>`).join('');
+    caras += `<rect x="12" y="12" width="16" height="16" fill="${col('c')}" stroke="#5A6678" stroke-width="1" ${editable ? `data-p="${n}" data-pos="c" style="cursor:pointer"` : ''}/>`;
     let enc = '';
     if (d.estado === 'ausente' || d.estado === 'extraccion') enc = `<path d="M3 3L37 37M37 3L3 37" stroke="${d.estado === 'extraccion' ? ROJO : AZUL}" stroke-width="3.5" stroke-linecap="round"/>`;
     else if (d.estado === 'corona') enc = `<circle cx="20" cy="20" r="18" fill="none" stroke="${pc}" stroke-width="3"/>`;
@@ -104,14 +104,14 @@
     .od-fila{display:flex;justify-content:center;gap:0;min-width:max-content}
     .od-q{display:flex;gap:2px}.od-sep{width:10px;border-left:2px dashed #C9D6CD;margin:0 6px}
     .od-linea{border-top:2px dashed #C9D6CD;margin:4px 0}
-    .od-p{display:flex;flex-direction:column;align-items:center}.od-n{font-size:11px;font-weight:700;color:#5B6B61}
+    .od-p{display:flex;flex-direction:column;align-items:center}.od-n{font-size:11px;font-weight:700;color:#5A6678}
     .od-herr{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-    .od-h{border:1.5px solid #DCE6DA;background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-    .od-h.on{border-color:var(--primary,#1F6B4F);background:#E4EFEA;font-weight:700}
+    .od-h{border:1.5px solid #E3E8F1;background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+    .od-h.on{border-color:var(--primary,#1F6B4F);background:#E8EEF8;font-weight:700}
     .od-sw{width:12px;height:12px;border-radius:3px;display:inline-block}
     .od-tabla{width:100%;border-collapse:collapse;font-size:13px}.od-tabla td,.od-tabla th{padding:7px 6px;border-bottom:1px solid #EEF2EF;text-align:left;vertical-align:middle}
-    .od-tabla input,.od-tabla select{width:100%;padding:7px 8px;border:1.5px solid #DCE6DA;border-radius:8px;font:inherit;font-size:13px}
-    .od-ref{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#5B6B61;margin-top:4px}
+    .od-tabla input,.od-tabla select{width:100%;padding:7px 8px;border:1.5px solid #E3E8F1;border-radius:8px;font:inherit;font-size:13px}
+    .od-ref{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#5A6678;margin-top:4px}
     @media print{body *{visibility:hidden}#odPrint,#odPrint *{visibility:visible}#odPrint{position:absolute;left:0;top:0;width:100%}}
   </style>`;
   const css = () => { if (!$('odCss')) document.head.insertAdjacentHTML('beforeend', CSS); };

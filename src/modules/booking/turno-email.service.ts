@@ -91,9 +91,9 @@ export class TurnoEmailService implements OnModuleInit {
     const btn = (href: string, txt: string, bg: string, fg = '#fff') =>
       `<a href="${href}" style="display:inline-block;background:${bg};color:${fg};text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;margin:4px 6px 4px 0">${txt}</a>`;
     return this.email.wrapTemplate(`
-      <h2 style="color:#1B2A20;margin-bottom:12px;">${tipo === 'confirmacion' ? 'Tu turno quedó reservado' : 'Te recordamos tu turno de mañana'}</h2>
+      <h2 style="color:#16233A;margin-bottom:12px;">${tipo === 'confirmacion' ? 'Tu turno quedó reservado' : 'Te recordamos tu turno de mañana'}</h2>
       <p>Hola ${esc(t.nombre)},</p>
-      <div style="background:#F5F8F4;border-radius:12px;padding:18px 20px;margin:14px 0;">
+      <div style="background:#F5F7FB;border-radius:12px;padding:18px 20px;margin:14px 0;">
         <p style="margin:4px 0;font-size:17px"><strong>${esc(this.cuando(t))}</strong></p>
         <p style="margin:4px 0;">Dr/a. ${esc(t.medico)}</p>
         <p style="margin:4px 0;">${esc([t.consultorio, t.direccion].filter(Boolean).join(' · '))}</p>
@@ -103,7 +103,7 @@ export class TurnoEmailService implements OnModuleInit {
       ${tk ? btn(`${b}/api/v1/public/booking/status/${tk}/calendario.ics`, '🍎 iPhone / Outlook', '#111')
            : '<span style="color:#666;font-size:13px">En iPhone, tocá el archivo adjunto "turno.ics".</span>'}
       ${tk ? `<p style="margin:18px 0 6px;font-weight:700">${tipo === 'recordatorio' ? '¿Asistís?' : '¿Todo bien con el horario?'}</p>
-      ${btn(`${b}/api/v1/public/booking/status/${tk}/turno?accion=confirmar`, '✓ Confirmo', '#1F6B36')}
+      ${btn(`${b}/api/v1/public/booking/status/${tk}/turno?accion=confirmar`, '✓ Confirmo', '#24507E')}
       ${btn(`${b}/api/v1/public/booking/status/${tk}/turno?accion=cancelar`, 'Necesito cancelar', '#F2F2F2', '#A32F2F')}` : ''}
       ${t.incompleto && t.slug ? `<div style="margin-top:18px;padding:14px 16px;border-radius:12px;background:#FFF7E0"><strong>📝 Completá tus datos antes de la consulta</strong><br>
         <span style="font-size:14px">DNI, fecha de nacimiento y obra social. Así el día del turno no esperás en recepción.</span><br>

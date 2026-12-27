@@ -4,12 +4,12 @@ import { DatabaseService } from '../../database/database.service';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const PDFDocument = require('pdfkit');
 
-const VERDE = '#1F5130';
-const TINTA = '#1B2A20';
-const SUAVE = '#DFF0D8';
-const LINEA = '#DCE6DA';
-const GRIS = '#4D5E51';
-const GRIS2 = '#8A988C';
+const VERDE = '#1E3A5F';
+const TINTA = '#16233A';
+const SUAVE = '#E3EDFA';
+const LINEA = '#E3E8F1';
+const GRIS = '#4E5A6E';
+const GRIS2 = '#7A8599';
 
 const MEDIOS: Record<string, string> = {
   efectivo: 'Efectivo', transferencia: 'Transferencia', debito: 'Tarjeta de débito', credito: 'Tarjeta de crédito', mercadopago: 'Mercado Pago', otro: 'Otro',
@@ -163,9 +163,9 @@ export class CobrosService {
     // Encabezado
     doc.roundedRect(L, 40, W, 96, 14).fill(VERDE);
     doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(18).text('Comprobante de atención', L + 20, 58);
-    doc.font('Helvetica').fontSize(10).fillColor('#DFF0D8').text('Para presentar a la obra social o prepaga y solicitar el reintegro', L + 20, 82);
+    doc.font('Helvetica').fontSize(10).fillColor('#E3EDFA').text('Para presentar a la obra social o prepaga y solicitar el reintegro', L + 20, 82);
     doc.font('Helvetica-Bold').fontSize(11).fillColor('#FFFFFF').text(`N° ${numero}`, L + W - 160, 58, { width: 140, align: 'right' });
-    doc.font('Helvetica').fontSize(9).fillColor('#DFF0D8').text(`Fecha de atención: ${c.fecha_txt}`, L + W - 220, 80, { width: 200, align: 'right' });
+    doc.font('Helvetica').fontSize(9).fillColor('#E3EDFA').text(`Fecha de atención: ${c.fecha_txt}`, L + W - 220, 80, { width: 200, align: 'right' });
     if (c.anulado_at) {
       doc.save().rotate(-25, { origin: [300, 420] }).font('Helvetica-Bold').fontSize(80).fillColor('#C0392B').opacity(0.15).text('ANULADO', 90, 380).restore().opacity(1);
     }
@@ -200,7 +200,7 @@ export class CobrosService {
 
     // Importe
     doc.roundedRect(L, y, W, 58, 14).fill(SUAVE);
-    doc.font('Helvetica').fontSize(11).fillColor('#3C763D').text('Importe abonado por el paciente', L + 18, y + 14);
+    doc.font('Helvetica').fontSize(11).fillColor('#2D6CB5').text('Importe abonado por el paciente', L + 18, y + 14);
     doc.font('Helvetica-Bold').fontSize(22).fillColor(VERDE).text(pesos(c.importe), L + 18, y + 14, { width: W - 36, align: 'right' });
     y += 78;
 

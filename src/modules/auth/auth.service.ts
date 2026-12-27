@@ -517,9 +517,9 @@ export class AuthService {
     await this.emailService.send({
       to: email,
       subject: 'Elegí una contraseña nueva en TusRecetasMed',
-      html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto"><h2 style="color:#1F5130">Recuperar contraseña</h2>
+      html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto"><h2 style="color:#1E3A5F">Recuperar contraseña</h2>
         <p>Recibimos un pedido para cambiar la contraseña de tu cuenta. El enlace vale 1 hora y sirve una sola vez.</p>
-        <p><a href="${link}" style="display:inline-block;background:#1F5130;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none">Elegir contraseña nueva</a></p>
+        <p><a href="${link}" style="display:inline-block;background:#1E3A5F;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none">Elegir contraseña nueva</a></p>
         <p style="color:#666;font-size:13px">Si no lo pediste vos, ignorá este mail: tu contraseña no cambia.</p></div>`,
     });
     this.registro.registrar({ actorTipo: user.user_type, actorId: user.user_id, accion: 'recuperar_clave', recurso: 'login', ip });

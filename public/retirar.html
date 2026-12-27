@@ -8,11 +8,11 @@
 <title>Token para retirar tus medicamentos · TusRecetasMed</title>
 <link rel="icon" href="/img/logo.svg">
 <style>
-  :root{--verde:#1F5130;--oscuro:#1B2A20;--claro:#F5F8F4;--borde:#DCE6DA;--mal:#C2414B}
+  :root{--verde:#1E3A5F;--oscuro:#16233A;--claro:#F5F7FB;--borde:#E3E8F1;--mal:#C2414B}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--claro);color:var(--oscuro);line-height:1.5}
   header{background:var(--oscuro);color:#fff;padding:18px 20px;text-align:center}
-  header b span{color:#7FB685}
+  header b span{color:#F2785C}
   main{max-width:480px;margin:0 auto;padding:18px}
   .card{background:#fff;border:1px solid var(--borde);border-radius:20px;padding:20px;margin-bottom:14px}
   .token{font:700 52px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:10px;text-align:center;color:var(--oscuro);margin:14px 0 8px}
@@ -52,7 +52,7 @@
 
   function pintar() {
     const vig = D.estado === 'vigente';
-    const colores = { vigente: ['#E5F1E6', '#1F5130', 'Vigente'], dispensada: ['#EEF1EF', '#5A6B5F', 'Ya retirada'], vencida: ['#F8E3E5', '#C2414B', 'Vencida'], anulada: ['#F8E3E5', '#C2414B', 'Anulada'] }[D.estado];
+    const colores = { vigente: ['#E6EEF9', '#1E3A5F', 'Vigente'], dispensada: ['#EEF1EF', '#5A6B5F', 'Ya retirada'], vencida: ['#F8E3E5', '#C2414B', 'Vencida'], anulada: ['#F8E3E5', '#C2414B', 'Anulada'] }[D.estado];
     app.innerHTML = `
       <div class="card" style="text-align:center">
         <h1>Tu token para retirar</h1>

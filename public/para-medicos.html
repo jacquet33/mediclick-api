@@ -9,7 +9,7 @@
 <meta property="og:title" content="TusRecetasMed para médicos">
 <meta property="og:description" content="Turnos online y recordatorios automáticos por WhatsApp. Probalo 7 días gratis.">
 <meta property="og:site_name" content="TusRecetasMed">
-<meta name="theme-color" content="#163D24">
+<meta name="theme-color" content="#14294A">
 <link rel="icon" type="image/svg+xml" href="/img/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,8 +19,8 @@
 <style>
 /* Agenda de escritorio (mockup) */
 .desk{position:relative;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 40px 80px -36px rgba(27,42,32,.45);overflow:hidden}
-.desk-bar{display:flex;gap:6px;align-items:center;padding:12px 16px;background:#F5F8F4;border-bottom:1px solid var(--line)}
-.desk-bar i{width:10px;height:10px;border-radius:50%;background:#DCE6DA}
+.desk-bar{display:flex;gap:6px;align-items:center;padding:12px 16px;background:#F5F7FB;border-bottom:1px solid var(--line)}
+.desk-bar i{width:10px;height:10px;border-radius:50%;background:#E3E8F1}
 .desk-bar span{margin-left:10px;font-size:11.5px;color:var(--muted);background:#fff;border-radius:7px;padding:3px 10px}
 .desk-body{padding:18px}
 .desk-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
@@ -31,7 +31,7 @@
 .row time{font-weight:800;color:var(--soft);font-size:12.5px}
 .row small{display:block;color:var(--muted);font-size:11.5px}
 .pill{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap}
-.pill.ok{background:#E7F1E1;color:#3C763D}.pill.web{background:var(--cara-l);color:var(--cara2)}.pill.wa{background:#E6F6EC;color:#1E8A4C}.pill.free{background:#EEF3EC;color:var(--muted)}
+.pill.ok{background:#E7F1E1;color:#2D6CB5}.pill.web{background:var(--cara-l);color:var(--cara2)}.pill.wa{background:#E6F6EC;color:#1E8A4C}.pill.free{background:#EEF3EC;color:var(--muted)}
 .row.new{animation:newrow 7s infinite}
 @keyframes newrow{0%,30%{opacity:0;transform:translateY(-8px)}38%,100%{opacity:1;transform:none}}
 .wa-pop{position:absolute;right:-18px;bottom:26px;width:250px;background:#fff;border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);border:1px solid var(--line);font-size:12.5px;animation:bob 5s ease-in-out infinite}
@@ -67,7 +67,7 @@
 @media(max-width:900px){.seg-body{grid-template-columns:1fr}}
 .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .mod{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;text-decoration:none;color:inherit;transition:transform .2s,box-shadow .2s}
-a.mod:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(31,81,48,.5)}
+a.mod:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(30,58,95,.5)}
 .mod h3{margin:4px 0 0;font-size:17px}.mod p{margin:0;color:var(--soft);font-size:14px;line-height:1.5;flex:1}
 .mod span{font-size:13px;font-weight:700;color:var(--sage2)}
 .mod.pronto{background:var(--bg2);border-style:dashed}
@@ -241,7 +241,7 @@ a.mod:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(31,81,4
   .lk-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:8px}
   @media(max-width:980px){.lk-steps{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:560px){.lk-steps{grid-template-columns:1fr}}
-  .lk{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px -22px rgba(31,81,48,.5)}
+  .lk{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px -22px rgba(30,58,95,.5)}
   .lk .n{width:30px;height:30px;border-radius:50%;background:var(--cara);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
   .lk h3{margin:0;font-size:17px}.lk p{margin:0;color:var(--soft);font-size:14px;line-height:1.5}
   .lk .ph{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;font:13px/1.35 system-ui,-apple-system,sans-serif;color:var(--ink);min-height:170px}
@@ -365,7 +365,7 @@ a.mod:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(31,81,4
 <section class="sec dark">
   <div class="wrap">
     <div class="sec-head" data-reveal>
-      <span class="kicker" style="color:#A8D1AC">Cómo empezar</span>
+      <span class="kicker" style="color:#F9B4A2">Cómo empezar</span>
       <h2 class="title" style="color:#fff">Tu consultorio online <em>hoy mismo</em></h2>
     </div>
     <div class="steps">
@@ -418,7 +418,7 @@ a.mod:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(31,81,4
       <div class="plan hot" data-reveal><span class="badge">El más elegido</span>
         <h3>Profesional</h3><div class="price">US$ 15 <small>/mes</small></div>
         <p class="pdesc">Un médico, con todo incluido.</p>
-        <p class="pdesc" style="background:#E8F8EE;color:#1F5130;border-radius:10px;padding:8px 10px;font-weight:700">🔥 Promo: 6 meses por US$ 60 pagando todo junto</p>
+        <p class="pdesc" style="background:#E8F8EE;color:#1E3A5F;border-radius:10px;padding:8px 10px;font-weight:700">🔥 Promo: 6 meses por US$ 60 pagando todo junto</p>
         <ul><li>1 profesional + secretaria</li><li>Turnos online, agenda y lista de espera</li><li><b>+ US$ 7/mes: WhatsApp automático</b>. Conectamos tu WhatsApp Business para confirmaciones, recordatorios y respuestas automáticas</li><li>El paciente confirma o cancela respondiendo</li><li>Sala de espera, lista de espera y estudios compartidos</li></ul>
         <a href="/medicos#alta" class="btn btn-pri">Probar 7 días gratis</a></div>
       <div class="plan" data-reveal>

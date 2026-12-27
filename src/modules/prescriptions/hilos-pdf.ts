@@ -59,7 +59,7 @@ export class HilosPdf implements OnModuleInit, OnModuleDestroy {
   async generar(rx: PrescriptionData, url: string, opts: OpcionesPdf = {}): Promise<Buffer> {
     if (!this.disponible || process.env.PDF_HILOS === '0') {
       let qr: string | null = null;
-      try { qr = await QRCode.toDataURL(url, { width: 120, margin: 1, color: { dark: '#1B2A20', light: '#FFFFFF' } }); } catch { qr = null; }
+      try { qr = await QRCode.toDataURL(url, { width: 120, margin: 1, color: { dark: '#16233A', light: '#FFFFFF' } }); } catch { qr = null; }
       return renderRecetaPdf(rx, qr, opts);
     }
     const h = this.elegir();

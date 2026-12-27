@@ -44,7 +44,7 @@
           <select id="csEstDias"><option value="7">Recordarle a los 7 días</option><option value="15" selected>Recordarle a los 15 días</option><option value="30">Recordarle a los 30 días</option></select>
           <small class="muted" style="display:block;margin-top:4px">El paciente ve "Cuando tengas los resultados, reservá tu turno" con el botón para reservar.</small></div></div>
       <div class="field"><label>Avisarme si no vuelve</label><select id="csRec"><option value="">No</option><option value="30">Si en 1 mes no volvió ni escribió</option><option value="60">Si en 2 meses no volvió</option><option value="90">Si en 3 meses no volvió</option><option value="180">Si en 6 meses no volvió</option></select></div>
-      <div id="csWa" style="border:1.5px solid #DCE6DA;border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:#FAFCF9"></div>
+      <div id="csWa" style="border:1.5px solid #E3E8F1;border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:#FAFBFD"></div>
       <p id="csErr" class="error" style="min-height:0;margin-bottom:8px"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-outline" id="csSolo" style="flex:1">Solo finalizar</button>
@@ -143,9 +143,9 @@
       ${pend.length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">⏰ ${pend.length} recordatorio(s) programado(s). El próximo: ${e(pend[0].paciente)}, ${fmtDate(String(pend[0].avisar_at).slice(0, 10))}.</p>` : ''}
       ${m ? `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:${al.length ? 12 : 0}px">
         <div style="background:#F1F7F4;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700;color:var(--deep)">${m.volvieron}</div><div class="muted" style="font-size:12px">volvieron a sacar turno con el aviso de control${m.controles_avisados ? ` (de ${m.controles_avisados})` : ''}</div></div>
-        <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resumenes}</div><div class="muted" style="font-size:12px">resúmenes enviados · ${m.resumenes_vistos} abiertos</div></div>
-        <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.respuestas}<span style="font-size:13px;font-weight:500"> / ${m.seguimientos}</span></div><div class="muted" style="font-size:12px">respondieron “¿cómo seguís?” · ${m.mejor} mejor</div></div>
-        <div style="background:#EDF4EA;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resenas_pedidas}</div><div class="muted" style="font-size:12px">reseñas pedidas</div></div>
+        <div style="background:#EBF0F8;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resumenes}</div><div class="muted" style="font-size:12px">resúmenes enviados · ${m.resumenes_vistos} abiertos</div></div>
+        <div style="background:#EBF0F8;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.respuestas}<span style="font-size:13px;font-weight:500"> / ${m.seguimientos}</span></div><div class="muted" style="font-size:12px">respondieron “¿cómo seguís?” · ${m.mejor} mejor</div></div>
+        <div style="background:#EBF0F8;border-radius:12px;padding:12px"><div style="font-size:24px;font-weight:700">${m.resenas_pedidas}</div><div class="muted" style="font-size:12px">reseñas pedidas</div></div>
       </div>` : ''}</div>`;
   };
   window.recHecho = async function (id, btn) {

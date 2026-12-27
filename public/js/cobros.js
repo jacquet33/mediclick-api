@@ -29,7 +29,7 @@
   }
 
   function formFiscales(f) {
-    return `<div style="background:#DFF0D8;border-radius:14px;padding:12px 14px;margin-bottom:12px">
+    return `<div style="background:#E3EDFA;border-radius:14px;padding:12px 14px;margin-bottom:12px">
       <b style="font-size:13px">Tus datos fiscales</b><p class="muted" style="font-size:12px;margin:2px 0 8px">Van en el comprobante. Se cargan una sola vez.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div class="field" style="margin:0"><label>CUIT</label><input id="fCuit" inputmode="numeric" placeholder="20-12345678-3" value="${e(f.cuit)}"></div>
