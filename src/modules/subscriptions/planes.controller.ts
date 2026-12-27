@@ -27,8 +27,8 @@ export class PlanesController {
   mio(@CurrentUser() u: AuthUser) { return this.planes.estado(this.medico(u)); }
 
   /**
-   * GET /app/acceso — ¿puede usar la app móvil? Las apps son solo para cuentas con plan pago
-   * (el alta y el pago se hacen en la web). Secretarías: si algún profesional del consultorio paga.
+   * GET /app/acceso — ¿puede usar la app móvil? Con plan pago o durante la prueba gratis de 7 días
+   * (el alta se puede hacer en la app; el pago, solo desde la cuenta en la web). Secretarías: si algún profesional del consultorio paga.
    */
   /** POST /admin/planes/cortesia { email, plan, meses } — plan sin cargo (solo administradores) */
   @Post('admin/planes/cortesia')
@@ -39,15 +39,18 @@ export class PlanesController {
 
   @Get('app/acceso')
   async accesoApp(@CurrentUser() u: AuthUser) {
-    const no = { permitido: false, motivo: 'Tu cuenta no tiene un plan activo. Para usar la app, activá tu plan desde la web de TusRecetasMed. Después volvé a abrir la app.' };
+    const no = { permitido: false, motivo: 'Tu prueba gratis terminó. Tus datos siguen guardados: activá tu plan desde tu cuenta de TusRecetasMed y volvé a abrir la app.' };
     if (u.isPlatformAdmin) return { permitido: true };
     if (u.userType === 'doctor' && u.doctorId) {
       const e = await this.planes.estado(u.doctorId);
-      return e.origen === 'pago' ? { permitido: true, plan: e.plan } : no;
+      // Plan pago, o los 7 días de prueba gratis desde que se registró (también desde la app)
+      if (e.origen === 'pago') return { permitido: true, plan: e.plan };
+      if (e.origen === 'prueba') return { permitido: true, plan: e.plan, prueba: true, diasPrueba: e.diasPrueba };
+      return no;
     }
     if (u.userType === 'staff' && u.organizationId) {
       for (const d of await this.planes.doctoresDeOrganizacion(u.organizationId)) {
-        if ((await this.planes.estado(d)).origen === 'pago') return { permitido: true };
+        if (['pago', 'prueba'].includes((await this.planes.estado(d)).origen)) return { permitido: true };
       }
       return { ...no, motivo: 'El consultorio no tiene un plan activo. Pedile al profesional titular que lo active desde la web de TusRecetasMed.' };
     }
