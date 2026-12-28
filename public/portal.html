@@ -296,6 +296,22 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .tl-body{min-width:0;padding-top:4px}
 .tl-body details.rec{margin:0}
 .tl-line{font-size:13px;padding:4px 0 8px}.tl-line small{display:block;color:var(--text-soft);margin-top:2px}
+.hs-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.hs-bar select,.hs-bar input[type=search]{padding:7px 10px;border:1px solid var(--border,#E3E8F1);border-radius:10px;font:inherit;font-size:13px;background:#fff}
+.hs-bar input[type=search]{flex:1;min-width:160px}
+.hs-bar label{font-size:12.5px;color:var(--text-soft);display:flex;gap:6px;align-items:center;cursor:pointer}
+.hs-dia{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 6px;font-size:14px;font-weight:700;color:var(--text)}
+.hs-dia .hoy{background:#E3EDFA;color:var(--primary);font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px}
+.hs-dia .cnt{margin-left:auto;font-size:12px;font-weight:500;color:var(--text-muted)}
+.hs-b{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.hs-c-clinico{background:#E6EEF9;color:#24507E}.hs-c-turno{background:#FDE7E1;color:#B4472C}.hs-c-whatsapp{background:#DCF8E6;color:#11793F}.hs-c-pago{background:#EEEAFB;color:#5B45B0}.hs-c-documento{background:#FFF3D6;color:#8A5A00}
+.tl-item.cat-whatsapp .tl-dot{border-color:#25D366}.tl-item.cat-pago .tl-dot{border-color:#7C5CE0}.tl-item.cat-turno .tl-dot{border-color:#F2785C}.tl-item.cat-documento .tl-dot{border-color:#E0A800}
+.tl-item.anulado .tl-body{opacity:.55}.tl-item.anulado .tl-body b{text-decoration:line-through}
+.hs-card{background:#fff;border:1px solid #EBF0F8;border-radius:12px;padding:9px 12px;margin-bottom:6px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.hs-card b{font-size:13.5px}.hs-card small{display:block;color:var(--text-soft);font-size:12.5px;margin-top:2px}
+.hs-autor{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text-soft);white-space:nowrap}
+.hs-autor i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#EBF0F8;color:var(--primary);display:grid;place-items:center;font-size:10px;font-weight:800}
+@media print{body.imprimiendo-hist *{visibility:hidden}body.imprimiendo-hist #histPrint,body.imprimiendo-hist #histPrint *{visibility:visible}body.imprimiendo-hist #histPrint{position:absolute;left:0;top:0;width:100%}body.imprimiendo-hist .hs-bar,body.imprimiendo-hist .tl-filtros{display:none!important}}
 .doc-row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #E3E8F1;font-size:13px;flex-wrap:wrap}
 .doc-row small{display:block;color:var(--text-soft);font-size:12px}
 .doc-ic{font-size:20px}
@@ -1475,9 +1491,8 @@ async function abrirPaciente(id){
           </div></div>
           ${window.esOdontologo&&esOdontologo()?'<div id="odontoFicha"></div>':''}
           ${c?`<div class="card" id="resumenClinico">${htmlResumenClinico(p,ult,vit)}</div>
-          <div class="card"><div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span>🗂️ Historia clínica</span>
-            <span class="tl-filtros">${[['todo','Todo'],['consulta','Consultas'],['receta','Recetas'],['documento','Estudios'],['turno','Turnos']].map(([k,l])=>`<button class="tl-f ${k==='todo'?'on':''}" data-tl="${k}" onclick="filtrarTimeline('${k}')">${l}</button>`).join('')}</span></div>
-            <div id="timeline">${htmlTimeline(f,'todo')}</div>
+          <div class="card"><div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span>🕑 Historial</span><span class="muted" style="font-size:12px;font-weight:500">Todo lo que pasó en la ficha, por fecha</span></div>
+            <div id="timeline">${(window._hs={filtro:'todo',mes:'',q:'',anuladas:false},htmlTimeline(f))}</div>
           </div>`:''}
           ${p.notes?`<div class="card"><div class="card-title">📝 Notas</div><p style="font-size:13px;white-space:pre-wrap">${esc(p.notes)}</p></div>`:''}
         </div>
@@ -1485,8 +1500,8 @@ async function abrirPaciente(id){
           <div class="card"><div class="card-title">📅 Próximos turnos</div>
             ${f.proximos.length?f.proximos.map(a=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #FAFBFD;font-size:13px"><span><b>${fmtDate(a.date)} ${a.start_time?.slice(0,5)||''}</b><br><small class="muted">${esc(a.reason||'')}${a.doctor_name&&(_medicos||[]).length>1?' · Dr/a. '+esc(a.doctor_name):''}</small></span><span class="badge-sm ${a.status}">${statusLabel(a.status)}</span></div>`).join(''):'<p class="muted">No tiene turnos próximos.</p>'}
           </div>
-          ${!c?`<div class="card"><div class="card-title">🕑 Historial de turnos (${f.appointments.length})</div>
-            ${f.appointments.length?f.appointments.slice(0,40).map(a=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #FAFBFD;font-size:13px"><span>${fmtDate(a.date)} ${a.start_time?.slice(0,5)||''}<br><small class="muted">${esc(a.reason||'')}${a.cancelled_reason?' · '+esc(a.cancelled_reason):''}</small></span><span class="badge-sm ${a.status}">${statusLabel(a.status)}</span></div>`).join(''):'<p class="muted">Sin turnos.</p>'}
+          ${!c?`<div class="card"><div class="card-title">🕑 Historial</div>
+            <div id="timeline">${(window._hs={filtro:'todo',mes:'',q:'',anuladas:false},htmlTimeline(f))}</div>
           </div>`:''}
           ${c?`<div class="card" id="docsCard">${htmlDocumentos(p,c.documents||[])}</div>
           ${c.consents.length?`<div class="card"><div class="card-title">✍️ Consentimientos</div>${c.consents.map(x=>`<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #FAFBFD">${esc(x.consent_type)} · ${x.revoked_at?'revocado':x.accepted?'aceptado '+fmtDate(x.date):'pendiente'}</div>`).join('')}</div>`:''}`:''}
@@ -1592,36 +1607,85 @@ async function guardarResumenClinico(pid){
     abrirPaciente(pid);
   }catch(e){const er=document.getElementById('rcErr');er.textContent=e.message;er.classList.remove('hidden')}
 }
-const TL_ICON={consulta:'🩺',receta:'💊',documento:'📎',turno:'📅'};
-function htmlTimeline(f,filtro){
-  const c=f.clinico||{}, p=f.patient, nombre=`${p.first_name||''} ${p.last_name||''}`.trim();
-  const ev=[];
-  (c.records||[]).forEach(r=>ev.push({t:'consulta',d:r.date,r}));
-  (c.prescriptions||[]).forEach(r=>ev.push({t:'receta',d:r.date,r}));
-  (c.documents||[]).forEach(r=>ev.push({t:'documento',d:r.date,r}));
-  (f.appointments||[]).filter(a=>['completed','no_show','cancelled'].includes(a.status)).forEach(r=>ev.push({t:'turno',d:r.date,r}));
-  const l=ev.filter(x=>filtro==='todo'||x.t===filtro).sort((a,b)=>String(b.d).localeCompare(String(a.d))||['consulta','receta','documento','turno'].indexOf(a.t)-['consulta','receta','documento','turno'].indexOf(b.t));
-  if(!l.length) return '<p class="muted">Todavía no hay registros.</p>';
-  let anio='';
-  return l.map(x=>{
-    const y=String(x.d).slice(0,4);const sep=y!==anio?(anio=y,`<div class="tl-anio">${y}</div>`):'';
-    const r=x.r;let body='';
-    if(x.t==='consulta') body=`<details class="rec"><summary><span><b>${esc(r.diagnosis||r.chief_complaint||'Consulta')}</b>${r.diagnosis_code?` <span class="muted">(${esc(r.diagnosis_code)})</span>`:''}${r.deleted_at?' <span class="badge-sm cancelled">Anulada</span>':''}</span><span class="muted">${esc(r.doctor_full_name||'')}</span></summary>
+const TL_ICON={consulta:'🩺',receta:'💊',documento:'📎',turno:'📅',reserva:'🗓️',recordatorio:'🔔',confirmo:'✅',llego:'🪑',cobro:'💵',pago:'💳',consentimiento:'✍️',resumen:'💬',seguimiento:'💬',control:'🔁',espera:'⏳',prestacion:'🦷',odontograma:'🦷',documento_anulado:'📎'};
+const HS_CAT={consulta:'clinico',receta:'clinico',documento:'documento',turno:'turno'};
+const HS_FILTROS=[['todo','Todos'],['clinico','Clínicos'],['turno','Turnos'],['whatsapp','WhatsApp'],['pago','Pagos'],['documento','Documentos']];
+const HS_TZ='America/Argentina/Buenos_Aires';
+window._hs={filtro:'todo',mes:'',q:'',anuladas:false};
+function hsEventos(f){
+  const c=f.clinico||{}, ev=[];
+  const alMediodia=d=>d?String(d).slice(0,10)+'T12:00:00-03:00':null;
+  const mismoDia=(ts,d)=>ts&&d&&new Date(ts).toLocaleDateString('en-CA',{timeZone:HS_TZ})===String(d).slice(0,10);
+  (c.records||[]).forEach(r=>ev.push({t:'consulta',r,at:mismoDia(r.created_at,r.date)?r.created_at:alMediodia(r.date),sinHora:!mismoDia(r.created_at,r.date),anulado:!!r.deleted_at,txt:[r.diagnosis,r.chief_complaint,r.diagnosis_code,r.doctor_full_name].join(' ')}));
+  (c.prescriptions||[]).forEach(r=>ev.push({t:'receta',r,at:r.issued_at||alMediodia(r.date),anulado:r.status==='cancelled',txt:[r.diagnosis,...(r.items||[]).map(i=>i.name)].join(' ')}));
+  (c.documents||[]).forEach(r=>ev.push({t:'documento',r,at:mismoDia(r.created_at,r.date)?r.created_at:alMediodia(r.date),sinHora:!mismoDia(r.created_at,r.date),txt:[r.title,r.description].join(' ')}));
+  (f.appointments||[]).filter(a=>['completed','no_show','cancelled'].includes(a.status)).forEach(r=>ev.push({t:'turno',r,at:r.start_time?`${r.date}T${r.start_time.slice(0,5)}:00-03:00`:alMediodia(r.date),txt:[r.reason,r.cancelled_reason,r.doctor_name,statusLabel(r.status)].join(' ')}));
+  (f.eventos||[]).forEach(e=>ev.push({...e,ext:true,txt:[e.titulo,e.detalle,e.autor].join(' ')}));
+  ev.forEach(e=>{e.cat=e.cat||HS_CAT[e.t]||'turno';e.dia=new Date(e.at).toLocaleDateString('en-CA',{timeZone:HS_TZ})});
+  return ev.filter(e=>e.at).sort((x,y)=>String(y.at).localeCompare(String(x.at)));
+}
+function hsBody(x,p,nombre){
+  const r=x.r;
+  if(x.ext){
+    const ini=x.autor?x.autor.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase():'';
+    return `<div class="hs-card"><div><b>${esc(x.titulo)}</b>${x.anulado?' <span class="badge-sm cancelled">Anulado</span>':''}${x.detalle?`<small>${esc(x.detalle)}</small>`:''}</div>${x.autor?`<span class="hs-autor"><i>${esc(ini)}</i>${esc(x.autor)}</span>`:''}</div>`;
+  }
+  if(x.t==='consulta') return `<details class="rec"><summary><span><b>${esc(r.diagnosis||r.chief_complaint||'Consulta')}</b>${r.diagnosis_code?` <span class="muted">(${esc(r.diagnosis_code)})</span>`:''}${r.deleted_at?' <span class="badge-sm cancelled">Anulada</span>':''}</span><span class="muted">${esc(r.doctor_full_name||'')}</span></summary>
       ${r.deleted_at?`<p style="color:var(--danger);font-size:12px">Anulada${r.annulled_reason?': '+esc(r.annulled_reason):''}</p>`:''}
       <div class="flex" style="margin-top:8px;flex-wrap:wrap">${r.deleted_at?'':`<button class="btn btn-sm btn-soft" onclick="abrirFormularioHC('${p.id}',{recordId:'${r.id}',nombre:'${esc(nombre)}'})">✏️ Editar</button>`}${(r.version||1)>1?`<button class="btn btn-sm btn-soft" onclick="verVersionesHC('${r.id}')">🕑 Versiones (${r.version})</button>`:''}${r.deleted_at?'':`<button class="btn btn-sm btn-soft" onclick="indicacionesIA('${p.id}','${r.id}')">✨ Indicaciones para el paciente</button><button class="btn btn-sm btn-soft" onclick="abrirNuevaReceta({patientId:'${p.id}',medicalRecordId:'${r.id}',diagnosis:'${esc((r.diagnosis||'').replace(/'/g,''))}',diagnosisCode:'${esc(r.diagnosis_code||'')}'})">💊 Receta</button><button class="btn btn-sm btn-no" onclick="anularHC('${r.id}','${p.id}')">Anular</button>`}</div>
       ${[['Motivo',r.chief_complaint],['Enfermedad actual',r.present_illness],['Revisión por sistemas',r.systems_review],['Examen físico',r.physical_exam],['Hallazgos',r.findings],['Diagnóstico',r.diagnosis],['Plan',r.treatment_plan],['Indicaciones',r.instructions],['Seguimiento',r.follow_up]].filter(z=>z[1]).map(([k,v])=>`<p><b>${k}:</b> ${esc(String(v).replace(/; /g,'\n'))}</p>`).join('')}
       <div id="iaInd_${r.id}"></div></details>`;
-    else if(x.t==='receta') body=`<div class="tl-line"><b>Receta${r.diagnosis?' · '+esc(r.diagnosis):''}</b> ${r.status==='cancelled'?'<span class="badge-sm cancelled">Anulada</span>':''}<small>${(r.items||[]).map(i=>esc([i.name,i.dosage,i.frequency].filter(Boolean).join(' '))).join(' · ')||'—'}</small>
+  if(x.t==='receta') return `<div class="tl-line"><b>Receta${r.diagnosis?' · '+esc(r.diagnosis):''}</b> ${r.status==='cancelled'?'<span class="badge-sm cancelled">Anulada</span>':''}<small>${(r.items||[]).map(i=>esc([i.name,i.dosage,i.frequency].filter(Boolean).join(' '))).join(' · ')||'—'}</small>
       <div class="flex" style="margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm btn-soft" onclick="recetaPdf('${r.id}')">🖨️ PDF</button><button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${esc(r.verification_code)}','${esc(p.phone||'')}','${esc(p.first_name||'')}')">WhatsApp</button><button class="btn btn-sm btn-soft" onclick="abrirNuevaReceta({patientId:'${p.id}'})">↻ Repetir</button></div></div>`;
-    else if(x.t==='documento') body=`<div class="tl-line"><b>${esc(r.title)}</b> <span class="muted">${esc(DOC_TIPOS[r.kind]||r.kind)}</span>${r.shared_with_patient?' <span class="badge-sm confirmed">Compartido</span>':''}<small>${esc(r.description||'')}</small>
+  if(x.t==='documento') return `<div class="tl-line"><b>${esc(r.title)}</b> <span class="muted">${esc(DOC_TIPOS[r.kind]||r.kind)}</span>${r.shared_with_patient?' <span class="badge-sm confirmed">Compartido</span>':''}<small>${esc(r.description||'')}</small>
       <div class="flex" style="margin-top:6px"><button class="btn btn-sm btn-soft" onclick="verDocumento('${p.id}','${r.id}')">Ver</button></div></div>`;
-    else body=`<div class="tl-line"><b>Turno ${r.start_time?.slice(0,5)||''}</b> <span class="badge-sm ${r.status}">${statusLabel(r.status)}</span><small>${esc([r.reason,r.cancelled_reason,r.doctor_name&&(_medicos||[]).length>1?'Dr/a. '+r.doctor_name:''].filter(Boolean).join(' · '))}</small></div>`;
-    return `${sep}<div class="tl-item tl-${x.t}"><div class="tl-dot">${TL_ICON[x.t]}</div><div class="tl-date">${fmtDate(x.d).slice(0,5)}</div><div class="tl-body">${body}</div></div>`;
+  return `<div class="tl-line"><b>Turno ${r.start_time?.slice(0,5)||''}</b> <span class="badge-sm ${r.status}">${statusLabel(r.status)}</span><small>${esc([r.reason,r.cancelled_reason,r.doctor_name&&(_medicos||[]).length>1?'Dr/a. '+r.doctor_name:''].filter(Boolean).join(' · '))}</small></div>`;
+}
+/** Historial del paciente: todo lo que pasó en la ficha, por día y con hora */
+function htmlTimeline(f){
+  const p=f.patient, nombre=`${p.first_name||''} ${p.last_name||''}`.trim(), st=window._hs;
+  const todos=hsEventos(f);
+  const visibles0=todos.filter(e=>st.anuladas||!e.anulado);
+  const cuenta=k=>visibles0.filter(e=>k==='todo'||e.cat===k).length;
+  const meses=[...new Set(todos.map(e=>e.dia.slice(0,7)))];
+  const nq=(st.q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const l=visibles0.filter(e=>(st.filtro==='todo'||e.cat===st.filtro)&&(!st.mes||e.dia.startsWith(st.mes))&&(!nq||String(e.txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(nq)));
+  const nombreMes=m=>new Date(m+'-15T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  const hoy=new Date().toLocaleDateString('en-CA',{timeZone:HS_TZ}), ayer=new Date(Date.now()-864e5).toLocaleDateString('en-CA',{timeZone:HS_TZ});
+  const anioActual=hoy.slice(0,4);
+  let html=`<div class="tl-filtros" style="margin-bottom:8px">${HS_FILTROS.filter(([k])=>k==='todo'||cuenta(k)).map(([k,lb])=>`<button class="tl-f ${st.filtro===k?'on':''}" onclick="filtrarTimeline('${k}')">${lb} <span style="opacity:.7">${cuenta(k)}</span></button>`).join('')}</div>
+    <div class="hs-bar">
+      <select onchange="window._hs.mes=this.value;filtrarTimeline()"><option value="">Todos los meses</option>${meses.map(m=>`<option value="${m}" ${st.mes===m?'selected':''}>${nombreMes(m)}</option>`).join('')}</select>
+      <input type="search" placeholder="Buscar en el historial…" value="${esc(st.q||'')}" oninput="window._hs.q=this.value;clearTimeout(window._hsT);window._hsT=setTimeout(()=>{filtrarTimeline();const i=document.querySelector('.hs-bar input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
+      <label><input type="checkbox" ${st.anuladas?'checked':''} onchange="window._hs.anuladas=this.checked;filtrarTimeline()"> Mostrar anuladas</label>
+      <span class="muted" style="font-size:12px">${l.length} evento${l.length===1?'':'s'}</span>
+      <button class="btn btn-sm btn-soft" onclick="imprimirHistorial()">🖨️ Imprimir</button>
+    </div>`;
+  if(!l.length) return html+'<p class="muted">No hay eventos con estos filtros.</p>';
+  const dias=[...new Set(l.map(e=>e.dia))];
+  html+=dias.map(d=>{
+    const del=l.filter(e=>e.dia===d);
+    const porCat={};del.forEach(e=>porCat[e.cat]=(porCat[e.cat]||0)+1);
+    const fecha=new Date(d+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'short',...(d.slice(0,4)!==anioActual?{year:'numeric'}:{})});
+    return `<div class="hs-dia">${d===hoy?'<span class="hoy">Hoy</span>':d===ayer?'<span class="hoy">Ayer</span>':''}<span style="text-transform:capitalize">${fecha}</span>
+      ${Object.entries(porCat).map(([k,n])=>`<span class="hs-b hs-c-${k}">${TL_ICON[{clinico:'consulta',turno:'turno',whatsapp:'resumen',pago:'pago',documento:'documento'}[k]]} ${n}</span>`).join('')}
+      <span class="cnt">${del.length} evento${del.length===1?'':'s'}</span></div>`+
+      del.map(x=>`<div class="tl-item tl-${x.t} cat-${x.cat} ${x.anulado?'anulado':''}"><div class="tl-dot">${TL_ICON[x.t]||'•'}</div><div class="tl-date">${x.sinHora?'':new Date(x.at).toLocaleTimeString('es-AR',{timeZone:HS_TZ,hour:'2-digit',minute:'2-digit',hour12:false})}</div><div class="tl-body">${hsBody(x,p,nombre)}</div></div>`).join('');
   }).join('');
+  return html;
 }
 function filtrarTimeline(k){
-  document.querySelectorAll('.tl-f').forEach(b=>b.classList.toggle('on',b.dataset.tl===k));
-  document.getElementById('timeline').innerHTML=htmlTimeline(window._ficha,k);
+  if(k) window._hs.filtro=k;
+  const el=document.getElementById('timeline'); if(el) el.innerHTML=htmlTimeline(window._ficha);
+}
+function imprimirHistorial(){
+  const el=document.getElementById('timeline'); if(!el) return;
+  const p=window._ficha?.patient||{};
+  let w=document.getElementById('histPrint'); if(!w){w=document.createElement('div');w.id='histPrint';document.body.appendChild(w)}
+  w.innerHTML=`<h2 style="margin-bottom:4px">Historial · ${esc(`${p.first_name||''} ${p.last_name||''}`)}</h2><p class="muted" style="margin-bottom:12px">${p.dni?'DNI '+esc(p.dni)+' · ':''}Impreso el ${new Date().toLocaleString('es-AR',{timeZone:HS_TZ})}</p>`+el.innerHTML;
+  w.querySelectorAll('details').forEach(d=>d.open=true); w.querySelectorAll('button,.hs-bar,.tl-filtros').forEach(b=>b.remove());
+  document.body.classList.add('imprimiendo-hist'); window.print();
+  setTimeout(()=>{document.body.classList.remove('imprimiendo-hist');w.innerHTML=''},500);
 }
 const DOC_TIPOS={estudio:'Estudio / laboratorio',imagen:'Imagen',informe:'Informe',indicaciones:'Indicaciones',certificado:'Certificado',otro:'Otro'};
 function htmlDocumentos(p,docs){

@@ -258,10 +258,10 @@ export class PatientService {
       clinico ? q(`SELECT id, to_char(date, 'YYYY-MM-DD') AS date, record_type, chief_complaint, diagnosis, diagnosis_code,
                           allergies, current_medications, personal_history, family_history, habits, occupation, vital_signs,
                           doctor_full_name, present_illness, physical_exam, findings, treatment_plan, instructions, follow_up, systems_review,
-                          version, deleted_at, annulled_reason
+                          version, deleted_at, annulled_reason, created_at
                    FROM medical_records WHERE patient_id = $1 AND organization_id = $2
                    ORDER BY date DESC, created_at DESC LIMIT 50`) : Promise.resolve([]),
-      clinico ? q(`SELECT p.id, to_char(p.issued_at, 'YYYY-MM-DD') AS date, p.diagnosis, p.status, p.verification_code,
+      clinico ? q(`SELECT p.id, to_char(p.issued_at, 'YYYY-MM-DD') AS date, p.issued_at, p.diagnosis, p.status, p.verification_code,
                           COALESCE(json_agg(json_build_object('name', i.medication_name, 'dosage', i.dosage, 'frequency', i.frequency)
                                    ORDER BY i.sort_order) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
                    FROM prescriptions p LEFT JOIN prescription_items i ON i.prescription_id = p.id
@@ -278,9 +278,11 @@ export class PatientService {
     const proximos = appointments.filter((a: any) => a.date >= hoy && !['cancelled', 'no_show', 'completed'].includes(a.status)).reverse();
     // Último dato clínico cargado (lo más reciente de la historia)
     const ultima = records.find((r: any) => !r.deleted_at) || null;
+    const eventos = await this.eventosHistorial(orgId, patientId, clinico);
     return {
       patient: { ...patient, photo_url: photo?.data_url || null },
       stats: stats || {},
+      eventos,
       proximos,
       appointments,
       cuenta: cuenta ? { email: cuenta.email, desde: cuenta.created_at, ultimoIngreso: cuenta.last_login_at } : null,
@@ -326,4 +328,84 @@ export class PatientService {
     );
     return { photo_url: dataUrl };
   }
+
+  /**
+   * Historial completo del paciente: todo lo que pasó, con fecha y hora (además de consultas, recetas y estudios).
+   * Turnos (reservado, confirmado, recordatorio, llegada), WhatsApp (resumen, seguimiento, aviso de control),
+   * cobros y señas, consentimientos, lista de espera y odontología. La secretaría no ve lo clínico.
+   * Cada evento: { t, cat, at, titulo, detalle, autor, anulado }.
+   */
+  private async eventosHistorial(orgId: string, patientId: string, clinico: boolean) {
+    const q = (sql: string) => this.db.queryMany<any>(sql, [patientId, orgId]).catch(() => [] as any[]);
+    const [turnos, cobros, pagos, consentimientos, seguimientos, espera, prestaciones, odontogramas, docsAnulados] = await Promise.all([
+      q(`SELECT a.id, to_char(a.date,'YYYY-MM-DD') AS date, to_char(a.start_time,'HH24:MI') AS hora, a.created_at, a.created_by_type,
+                a.paciente_confirmo_at, a.confirmado_por, a.whatsapp_reminder_sent_at, a.checked_in_at, a.email_recordatorio_at,
+                d.first_name || ' ' || d.last_name AS medico
+           FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id JOIN doctors d ON d.id = od.doctor_id
+          WHERE a.patient_id = $1 AND a.organization_id = $2 ORDER BY a.date DESC LIMIT 200`),
+      q(`SELECT id, numero, fecha, created_at, prestacion, importe, medio_pago, obra_social, factura_numero, anulado_at
+           FROM cobros_consulta WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 100`),
+      q(`SELECT id, amount, method, payment_type, confirmed_at, created_at FROM payments
+          WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 100`),
+      clinico ? q(`SELECT id, consent_type, accepted, accepted_at, created_at, revoked_at, revoked_reason
+           FROM informed_consents WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 50`) : Promise.resolve([]),
+      q(`SELECT id, resumen_enviado_at, visto_at, seguimiento_enviado_at, seguimiento_respuesta, seguimiento_respondido_at, control_avisado_at, control_reservado_at
+           FROM consulta_seguimientos WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 100`),
+      q(`SELECT id, created_at, notified_at, status, desired_date FROM waitlist WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 50`),
+      clinico ? q(`SELECT id, pieza, caras, prestacion, estado, realizada_at, created_at FROM prestaciones_odonto
+           WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 200`) : Promise.resolve([]),
+      clinico ? q(`SELECT id, created_at FROM odontograma_historial WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 100`) : Promise.resolve([]),
+      clinico ? q(`SELECT id, title, kind, created_at, deleted_at, deleted_reason FROM patient_documents
+           WHERE patient_id = $1 AND organization_id = $2 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 50`) : Promise.resolve([]),
+    ]);
+    const ev: any[] = [];
+    const add = (t: string, cat: string, at: any, titulo: string, detalle = '', extra: any = {}) => {
+      if (at) ev.push({ t, cat, at: new Date(at).toISOString(), titulo, detalle, ...extra });
+    };
+    const ddmm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
+    const pesos = (n: any) => '$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+    for (const a of turnos) {
+      const cuando = `el ${ddmm(a.date)}${a.hora ? ' a las ' + a.hora : ''}`;
+      add('reserva', 'turno', a.created_at, 'Turno reservado',
+        `${['patient', 'online', 'booking'].includes(a.created_by_type) ? 'Reservó online' : 'Lo cargó el consultorio'} para ${cuando}`, { autor: a.medico });
+      add('recordatorio', 'whatsapp', a.whatsapp_reminder_sent_at, 'Recordatorio enviado por WhatsApp', `Turno ${cuando}`);
+      add('recordatorio', 'whatsapp', a.email_recordatorio_at, 'Recordatorio enviado por email', `Turno ${cuando}`);
+      add('confirmo', 'whatsapp', a.paciente_confirmo_at, 'El paciente confirmó el turno',
+        `Turno ${cuando}${a.confirmado_por ? ' · por ' + String(a.confirmado_por).replace('whatsapp', 'WhatsApp') : ''}`);
+      add('llego', 'turno', a.checked_in_at, 'Llegó a la sala de espera', `Turno ${cuando}`);
+    }
+    for (const c of cobros) {
+      const det = [c.prestacion, c.obra_social, c.medio_pago, c.factura_numero ? 'Factura ' + c.factura_numero : ''].filter(Boolean).join(' · ');
+      add('cobro', 'pago', c.created_at, `Cobro ${pesos(c.importe)}${c.numero ? ' · N° ' + c.numero : ''}`, det, { anulado: !!c.anulado_at });
+    }
+    for (const p of pagos) {
+      const sena = /deposit|sena|seña/i.test(String(p.payment_type || ''));
+      add('pago', 'pago', p.confirmed_at || p.created_at, `${sena ? 'Seña' : 'Pago'} ${pesos(p.amount)}${p.confirmed_at ? '' : ' (sin confirmar)'}`, p.method || '');
+    }
+    for (const c of consentimientos) {
+      add('consentimiento', 'documento', c.accepted_at || c.created_at, `Consentimiento ${c.accepted ? 'firmado' : 'pendiente'}`, c.consent_type || '');
+      add('consentimiento', 'documento', c.revoked_at, 'Consentimiento revocado', [c.consent_type, c.revoked_reason].filter(Boolean).join(' · '));
+    }
+    for (const s of seguimientos) {
+      add('resumen', 'whatsapp', s.resumen_enviado_at, 'Resumen de la consulta enviado por WhatsApp');
+      add('resumen', 'whatsapp', s.visto_at, 'El paciente abrió el resumen de la consulta');
+      add('seguimiento', 'whatsapp', s.seguimiento_enviado_at, 'Mensaje de seguimiento enviado');
+      add('seguimiento', 'whatsapp', s.seguimiento_respondido_at, 'Respondió el seguimiento', s.seguimiento_respuesta || '');
+      add('control', 'whatsapp', s.control_avisado_at, 'Aviso de control enviado');
+      add('control', 'turno', s.control_reservado_at, 'Reservó el turno de control');
+    }
+    for (const w of espera) {
+      add('espera', 'turno', w.created_at, 'Se anotó en la lista de espera', w.desired_date ? 'Para el ' + ddmm(new Date(w.desired_date).toISOString().slice(0, 10)) : '');
+      add('espera', 'whatsapp', w.notified_at, 'Avisado: se liberó un turno');
+    }
+    for (const x of prestaciones) {
+      const pz = [x.pieza ? 'Pieza ' + x.pieza : '', x.caras || ''].filter(Boolean).join(' ');
+      add('prestacion', 'clinico', x.created_at, 'Prestación planificada', [x.prestacion, pz].filter(Boolean).join(' · '));
+      add('prestacion', 'clinico', x.realizada_at, 'Prestación realizada', [x.prestacion, pz].filter(Boolean).join(' · '));
+    }
+    for (const o of odontogramas) add('odontograma', 'clinico', o.created_at, 'Odontograma actualizado');
+    for (const d of docsAnulados) add('documento_anulado', 'documento', d.deleted_at, `Documento anulado: ${d.title || ''}`, d.deleted_reason || '', { anulado: true });
+    return ev.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 600);
+  }
+
 }
