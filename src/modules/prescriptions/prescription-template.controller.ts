@@ -21,8 +21,8 @@ export class PrescriptionTemplateController {
   }
 
   @Get(':id')
-  getById(@Param('id') id: string) {
-    return this.service.getById(id);
+  getById(@DoctorId() doctorId: string, @OrgId() orgId: string, @Param('id') id: string) {
+    return this.service.getById(id, doctorId, orgId);
   }
 
   @Post()

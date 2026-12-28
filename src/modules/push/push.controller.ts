@@ -24,6 +24,12 @@ export class PushController {
     return this.pushService.unregisterToken(dto.token);
   }
 
+  /** Igual que DELETE: la app de iPhone lo pide con POST */
+  @Post('unregister')
+  unregisterPost(@Body() dto: UnregisterPushDto) {
+    return this.pushService.unregisterToken(dto.token);
+  }
+
   /** Enviar push de prueba */
   @Post('test')
   async testPush(@CurrentUser() u: AuthUser, @Body() dto: TestPushDto) {

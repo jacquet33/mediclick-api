@@ -69,12 +69,13 @@ export class PushNotificationService {
     const ownerCol = ownerType === 'doctor' ? 'doctor_id'
       : ownerType === 'patient' ? 'patient_auth_id' : 'staff_id';
 
-    // Upsert: si el token ya existe, actualizar owner
+    // Un celular avisa a una sola cuenta: al entrar con otra se quita la anterior
+    const otras = ['doctor_id', 'patient_auth_id', 'staff_id'].filter((c) => c !== ownerCol).map((c) => `${c} = NULL`).join(', ');
     await this.db.query(
       `INSERT INTO device_tokens (${ownerCol}, token, platform, device_name, app_version, os_version, is_active, last_used_at)
        VALUES ($1, $2, $3, $4, $5, $6, true, NOW())
        ON CONFLICT (token) DO UPDATE SET
-         ${ownerCol} = $1, is_active = true, last_used_at = NOW(),
+         ${ownerCol} = $1, ${otras}, is_active = true, last_used_at = NOW(),
          device_name = COALESCE($4, device_tokens.device_name),
          app_version = COALESCE($5, device_tokens.app_version),
          os_version = COALESCE($6, device_tokens.os_version)`,

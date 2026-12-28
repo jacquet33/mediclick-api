@@ -30,7 +30,15 @@ export class ChatService {
     );
   }
 
-  async getMessages(orgId: string, conversationId: string, query?: { since?: string; limit?: number }) {
+  /** La conversación tiene que ser de este médico en este consultorio */
+  private async propia(orgId: string, doctorId: string, conversationId: string) {
+    const c = await this.db.queryOne(
+      `SELECT id FROM conversations WHERE id = $1 AND organization_id = $2 AND doctor_id = $3`, [conversationId, orgId, doctorId]);
+    if (!c) throw new NotFoundException('Conversación no encontrada');
+  }
+
+  async getMessages(orgId: string, doctorId: string, conversationId: string, query?: { since?: string; limit?: number }) {
+    await this.propia(orgId, doctorId, conversationId);
     const limit = Math.min(query?.limit || 50, 100);
     let where = 'WHERE m.conversation_id = $1';
     const params: any[] = [conversationId];
@@ -53,6 +61,8 @@ export class ChatService {
     let conversationId = dto.conversationId;
 
     if (!conversationId && dto.patientId) {
+      const pac = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [dto.patientId, orgId]);
+      if (!pac) throw new NotFoundException('Paciente no encontrado');
       let conv = await this.db.queryOne(
         `SELECT id FROM conversations WHERE organization_id = $1 AND doctor_id = $2 AND patient_id = $3`,
         [orgId, doctorId, dto.patientId],
@@ -69,6 +79,7 @@ export class ChatService {
     }
 
     if (!conversationId) throw new NotFoundException('Conversación no encontrada');
+    await this.propia(orgId, doctorId, conversationId);
 
     const message = await this.db.queryOne(
       `INSERT INTO messages (
@@ -93,6 +104,7 @@ export class ChatService {
   }
 
   async markAsRead(orgId: string, doctorId: string, conversationId: string) {
+    await this.propia(orgId, doctorId, conversationId);
     await this.db.query(
       `UPDATE messages SET is_read = true, read_at = NOW()
        WHERE conversation_id = $1 AND sender_type = 'patient' AND is_read = false`,

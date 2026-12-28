@@ -67,8 +67,8 @@ export class NomenclatorService {
       await this.db.query(
         `UPDATE nomenclators
          SET valid_to = ($1::date - INTERVAL '1 day')::date
-         WHERE insurer_id = $2 AND valid_to IS NULL AND valid_from < $1::date`,
-        [dto.validFrom, dto.insurerId],
+         WHERE insurer_id = $2 AND organization_id IS NOT DISTINCT FROM $3 AND valid_to IS NULL AND valid_from < $1::date`,
+        [dto.validFrom, dto.insurerId, dto.organizationId ?? null],
       );
     }
 
@@ -89,8 +89,8 @@ export class NomenclatorService {
    * Importa items. Idempotente por código: si el código ya está
    * en esa versión, actualiza el valor en vez de duplicar.
    */
-  async importItems(nomenclatorId: string, rows: NomenclatorItemRow[]): Promise<ImportResult> {
-    const nom = await this.db.queryOne(`SELECT * FROM nomenclators WHERE id = $1`, [nomenclatorId]);
+  async importItems(nomenclatorId: string, rows: NomenclatorItemRow[], orgId: string): Promise<ImportResult> {
+    const nom = await this.db.queryOne(`SELECT * FROM nomenclators WHERE id = $1 AND organization_id = $2`, [nomenclatorId, orgId]);
     if (!nom) throw new NotFoundException('Nomenclador no encontrado');
 
     const result: ImportResult = {
@@ -326,13 +326,13 @@ export class NomenclatorService {
     );
   }
 
-  async getVersion(id: string) {
+  async getVersion(id: string, orgId: string) {
     const nom = await this.db.queryOne(
       `SELECT n.*, i.name AS insurer_name
        FROM nomenclators n
        LEFT JOIN insurers i ON i.id = n.insurer_id
-       WHERE n.id = $1`,
-      [id],
+       WHERE n.id = $1 AND (n.organization_id IS NULL OR n.organization_id = $2)`,
+      [id, orgId],
     );
     if (!nom) throw new NotFoundException('Nomenclador no encontrado');
 

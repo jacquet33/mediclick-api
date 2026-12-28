@@ -127,12 +127,14 @@ export class AppointmentController {
    */
   @Get('check-conflict')
   async checkConflict(
+    @OrgId() orgId: string,
+    @CurrentUser() user: AuthUser,
     @Query('doctor_id') doctorId: string,
     @Query('date') date: string,
     @Query('start_time') startTime: string,
     @Query('end_time') endTime: string,
   ) {
-    return this.apptService.checkConflicts(doctorId, date, startTime, endTime);
+    return this.apptService.checkConflictsFor(orgId, user.doctorId, doctorId || user.doctorId, date, startTime, endTime);
   }
 
   /**

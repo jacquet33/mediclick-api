@@ -176,6 +176,12 @@ export class MedicalRecordService {
   }
 
   async create(orgId: string, doctorId: string, dto: CreateMedicalRecordDto) {
+    const pac = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [dto.patientId, orgId]);
+    if (!pac) throw new NotFoundException('Paciente no encontrado');
+    if (dto.appointmentId) {
+      const turno = await this.db.queryOne(`SELECT id FROM appointments WHERE id = $1 AND organization_id = $2`, [dto.appointmentId, orgId]);
+      if (!turno) throw new NotFoundException('Turno no encontrado');
+    }
     // Fetch doctor's professional data for firma electrónica (Ley 26.529)
     const doctor = await this.db.queryOne(
       `SELECT first_name, last_name, medical_license, medical_license_province, specialty
@@ -217,8 +223,8 @@ export class MedicalRecordService {
 
     if (dto.appointmentId) {
       await this.db.query(
-        `UPDATE appointments SET status = 'completed' WHERE id = $1`,
-        [dto.appointmentId],
+        `UPDATE appointments SET status = 'completed' WHERE id = $1 AND organization_id = $2`,
+        [dto.appointmentId, orgId],
       );
     }
 

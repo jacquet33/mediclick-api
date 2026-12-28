@@ -17,11 +17,12 @@ export class ChatController {
   @Get('conversations/:id/messages')
   getMessages(
     @OrgId() orgId: string,
+    @DoctorId() doctorId: string,
     @Param('id') conversationId: string,
     @Query('since') since?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.chatService.getMessages(orgId, conversationId, {
+    return this.chatService.getMessages(orgId, doctorId, conversationId, {
       since, limit: limit ? parseInt(limit) : 50,
     });
   }

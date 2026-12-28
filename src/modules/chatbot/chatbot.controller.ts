@@ -48,17 +48,19 @@ export class ChatbotConfigController {
   }
 
   @Post('faqs')
-  async addFaq(@Body() dto: AddFaqDto) {
+  async addFaq(@OrgId() orgId: string, @DoctorId() doctorId: string, @Body() dto: AddFaqDto) {
+    await this.service.exigirPropia(orgId, doctorId, dto.configId);
     return this.service.addFaq(dto.configId, dto);
   }
 
   @Delete('faqs/:id')
-  removeFaq(@Param('id') id: string) {
-    return this.service.removeFaq(id);
+  removeFaq(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('id') id: string) {
+    return this.service.removeFaq(orgId, doctorId, id);
   }
 
   @Get('faqs/:configId')
-  listFaqs(@Param('configId') id: string) {
+  async listFaqs(@OrgId() orgId: string, @DoctorId() doctorId: string, @Param('configId') id: string) {
+    await this.service.exigirPropia(orgId, doctorId, id);
     return this.service.listFaqs(id);
   }
 }

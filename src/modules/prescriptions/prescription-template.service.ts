@@ -46,13 +46,14 @@ export class PrescriptionTemplateService {
   }
 
   /** Obtener un template por id */
-  async getById(templateId: string) {
+  async getById(templateId: string, doctorId: string, orgId: string | null) {
     const t = await this.db.queryOne(
       `SELECT t.*,
         (SELECT json_agg(ti ORDER BY ti.sort_order) 
          FROM prescription_template_items ti WHERE ti.template_id = t.id) AS items
-       FROM prescription_templates t WHERE t.id = $1`,
-      [templateId],
+       FROM prescription_templates t WHERE t.id = $1
+         AND (t.doctor_id = $2 OR (t.is_shared = true AND t.organization_id = $3))`,
+      [templateId, doctorId, orgId],
     );
     if (!t) throw new NotFoundException('Template no encontrado');
     return t;
@@ -80,7 +81,7 @@ export class PrescriptionTemplateService {
     }
 
     this.logger.log(`Template created: ${dto.name} by doctor ${doctorId}`);
-    return this.getById(template.id);
+    return this.getById(template.id, doctorId, orgId);
   }
 
   /** Actualizar template */
@@ -119,7 +120,7 @@ export class PrescriptionTemplateService {
       }
     }
 
-    return this.getById(templateId);
+    return this.getById(templateId, doctorId, null);
   }
 
   /** Eliminar template */

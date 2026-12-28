@@ -38,13 +38,13 @@ export class NomenclatorController {
   }
 
   @Get(':id')
-  getVersion(@Param('id') id: string) {
-    return this.nomenclators.getVersion(id);
+  getVersion(@OrgId() orgId: string, @Param('id') id: string) {
+    return this.nomenclators.getVersion(id, orgId);
   }
 
   @Post()
   create(@OrgId() orgId: string, @Body() dto: CreateNomenclatorDto) {
-    return this.nomenclators.create({ ...dto, organizationId: dto.organizationId ?? orgId });
+    return this.nomenclators.create({ ...dto, organizationId: orgId });
   }
 
   /**
@@ -53,6 +53,7 @@ export class NomenclatorController {
    */
   @Post(':id/import')
   async import(
+    @OrgId() orgId: string,
     @Param('id') id: string,
     @Body() body: { csv?: string; items?: NomenclatorItemRow[] },
   ) {
@@ -67,6 +68,6 @@ export class NomenclatorController {
       throw new BadRequestException('Enviá la planilla en "csv" o los items en "items"');
     }
 
-    return this.nomenclators.importItems(id, items);
+    return this.nomenclators.importItems(id, items, orgId);
   }
 }

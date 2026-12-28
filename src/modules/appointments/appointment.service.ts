@@ -124,6 +124,20 @@ export class AppointmentService {
     };
   }
 
+  /** Los datos de turnos de otro consultorio solo los ve el propio médico; para el resto quedan como "Ocupado" */
+  private ocultarAjenos(conflicts: ConflictDetail[], orgId: string, userId: string | null, doctorId: string): ConflictDetail[] {
+    if (userId && userId === doctorId) return conflicts;
+    return (conflicts as any[]).map((c) => c.organization_id === orgId ? c
+      : { ...c, appointment_id: null, organization_id: null, organization_name: 'otro consultorio', patient_name: 'Ocupado' });
+  }
+
+  /** Consulta de conflictos desde la API: el médico tiene que ser de este consultorio */
+  async checkConflictsFor(orgId: string, userId: string, doctorId: string, date: string, startTime: string, endTime: string): Promise<ConflictCheckResult> {
+    if (doctorId !== userId) await this.orgService.getOrgDoctorId(orgId, doctorId);
+    const r = await this.checkConflicts(doctorId, date, startTime, endTime);
+    return { ...r, conflicts: this.ocultarAjenos(r.conflicts, orgId, userId, doctorId) };
+  }
+
   // ═══════════════════════════════════════════════════════════
   // CREAR TURNO (con validación de conflictos)
   // ═══════════════════════════════════════════════════════════
@@ -182,6 +196,8 @@ export class AppointmentService {
       dto.startTime,
       dto.endTime,
     );
+
+    conflictCheck.conflicts = this.ocultarAjenos(conflictCheck.conflicts, organizationId, createdById, dto.doctorId);
 
     if (conflictCheck.hasConflict && !forceCreate) {
       // Devolver error con detalle de los conflictos
@@ -530,6 +546,7 @@ export class AppointmentService {
     if (a.date === dto.date && a.start_time === inicio && a.end_time === fin) return { appointment: a, whatsapp: 'sin_cambios' };
 
     const conflictos = await this.checkConflicts(a.doctor_id, dto.date, inicio, fin, appointmentId);
+    conflictos.conflicts = this.ocultarAjenos(conflictos.conflicts, organizationId, null, a.doctor_id);
     if (conflictos.hasConflict && !force) {
       throw new ConflictException({
         message: 'Ese horario se superpone con otro turno',

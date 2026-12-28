@@ -42,6 +42,8 @@ export class ConsentService {
   constructor(private db: DatabaseService) {}
 
   async create(orgId: string, doctorId: string, dto: CreateConsentDto) {
+    const pac = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [dto.patientId, orgId]);
+    if (!pac) throw new NotFoundException('Paciente no encontrado');
     const result = await this.db.queryOne(
       `INSERT INTO informed_consents
         (patient_id, doctor_id, organization_id, consent_type, consent_text,

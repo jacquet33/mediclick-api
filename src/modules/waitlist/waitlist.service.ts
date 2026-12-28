@@ -37,9 +37,10 @@ export class WaitlistService {
 
     if (dto.patientId) {
       const p = await this.db.queryOne(
-        `SELECT first_name || ' ' || last_name AS name, phone, email FROM patients WHERE id = $1`,
-        [dto.patientId],
+        `SELECT first_name || ' ' || last_name AS name, phone, email FROM patients WHERE id = $1 AND organization_id = $2`,
+        [dto.patientId, orgId],
       );
+      if (!p) throw new NotFoundException('Paciente no encontrado');
       if (p) {
         contactName = contactName || p.name;
         contactPhone = contactPhone || p.phone;

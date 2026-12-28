@@ -173,6 +173,14 @@ export class ChatbotService {
     );
   }
 
+  /** La configuración del asistente tiene que ser de este médico en este consultorio */
+  async exigirPropia(orgId: string, doctorId: string, configId: string) {
+    const c = await this.db.queryOne(
+      `SELECT cc.id FROM chatbot_config cc JOIN organization_doctors od ON od.id = cc.org_doctor_id
+        WHERE cc.id = $1 AND od.organization_id = $2 AND od.doctor_id = $3`, [configId, orgId, doctorId]);
+    if (!c) throw new NotFoundException('Configuración no encontrada');
+  }
+
   async addFaq(configId: string, dto: { question: string; keywords: string[]; answer: string; category?: string }) {
     return this.db.queryOne(
       `INSERT INTO chatbot_faqs (chatbot_config_id, question, keywords, answer, category)
@@ -181,7 +189,10 @@ export class ChatbotService {
     );
   }
 
-  async removeFaq(faqId: string) {
+  async removeFaq(orgId: string, doctorId: string, faqId: string) {
+    const f = await this.db.queryOne(`SELECT chatbot_config_id FROM chatbot_faqs WHERE id = $1`, [faqId]);
+    if (!f) throw new NotFoundException('Pregunta no encontrada');
+    await this.exigirPropia(orgId, doctorId, f.chatbot_config_id);
     return this.db.query('DELETE FROM chatbot_faqs WHERE id = $1', [faqId]);
   }
 
