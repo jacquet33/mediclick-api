@@ -10,14 +10,15 @@ export type PlanId = 'gratis' | 'profesional' | 'consultorio' | 'clinica';
  * (confirmación + recordatorio) por mes; -1 = sin límite. En Consultorio y Clínica el cupo es de todo el equipo.
  */
 /** Promo: 6 meses del plan Profesional pagando todo junto (un solo pago por Mercado Pago) */
-export const PROMO_SEMESTRAL = { usd: 60, meses: 6, plan: 'profesional' as const };
+/** Dic 2026: la promo dejó de ofrecerse (un solo precio: US$ 12). Se mantiene solo para acreditar pagos ya iniciados. */
+export const PROMO_SEMESTRAL = { usd: 60, meses: 6, plan: 'profesional' as const, vigente: false };
 
 export const PLANES: Record<PlanId, { nombre: string; precio: number; usd?: number; waAutoMes: number; profesionales: number; mpPlan?: string }> = {
   // 'gratis' = prueba vencida sin plan pago: se consulta todo, pero no se emiten recetas ni avisos automáticos
   gratis: { nombre: 'Sin plan', precio: 0, waAutoMes: 0, profesionales: 1 },
-  profesional: { nombre: 'Profesional', precio: 24800, usd: 15, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
-  consultorio: { nombre: 'Consultorio', precio: 57900, usd: 35, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
-  clinica: { nombre: 'Clínica', precio: 130700, usd: 79, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
+  profesional: { nombre: 'Profesional', precio: 19800, usd: 12, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
+  consultorio: { nombre: 'Consultorio', precio: 41300, usd: 25, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
+  clinica: { nombre: 'Clínica', precio: 74400, usd: 45, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
 };
 /** Planes de odontología: mismos cupos que los de médicos, con nombre y precio propios (producto de Mercado Pago aparte) */
 /** Profesional extra (más de los incluidos en Clínica): se acuerda y se cobra aparte */
@@ -27,9 +28,9 @@ export const ADICIONAL_WA_USD = 7;
 export const conWa = (producto?: string | null) => /_wa$/.test(String(producto || ''));
 export const productoBase = (producto?: string | null) => String(producto || 'pro').replace(/_wa$/, '');
 export const PLANES_ODONTO: Record<'profesional' | 'consultorio' | 'clinica', { nombre: string; precio: number; usd: number; mpPlan: string }> = {
-  profesional: { nombre: 'Odontólogo', precio: 24800, usd: 15, mpPlan: 'odonto_pro' },
-  consultorio: { nombre: 'Consultorio odontológico', precio: 57900, usd: 35, mpPlan: 'odonto_centro' },
-  clinica: { nombre: 'Clínica odontológica', precio: 130700, usd: 79, mpPlan: 'odonto_clinica' },
+  profesional: { nombre: 'Odontólogo', precio: 19800, usd: 12, mpPlan: 'odonto_pro' },
+  consultorio: { nombre: 'Consultorio odontológico', precio: 41300, usd: 25, mpPlan: 'odonto_centro' },
+  clinica: { nombre: 'Clínica odontológica', precio: 74400, usd: 45, mpPlan: 'odonto_clinica' },
 };
 export const esOdontologia = (especialidad?: string | null) => /odont|dentist|ortodon|endodon|periodon|implantolog/i.test(String(especialidad || ''));
 const PLAN_POR_PRODUCTO: Record<string, PlanId> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica',

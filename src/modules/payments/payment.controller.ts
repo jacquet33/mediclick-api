@@ -32,6 +32,8 @@ export class PaymentController {
   /** POST /api/v1/payments/semestral — promo: 6 meses del plan Profesional en un solo pago */
   @Post('semestral')
   async semestral(@Req() req: Request) {
+    const { PROMO_SEMESTRAL } = await import('../subscriptions/planes.service');
+    if (!PROMO_SEMESTRAL.vigente) throw new BadRequestException('Esta promoción ya no está disponible.');
     if (!req.user?.doctorId || (req.user as any).userType !== 'doctor') throw new ForbiddenException('El plan lo administra el médico titular');
     return this.mpService.crearPagoSemestral(req.user.doctorId);
   }
