@@ -141,7 +141,7 @@ h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(28px,3.6vw,42p
 @media(max-width:800px){.ba{grid-template-columns:1fr}}
 
 /* Banda oscura */
-.dark{background:radial-gradient(900px 400px at 15% 0%,#16233A,transparent),#14251A;color:#EAF2E7;border-radius:32px;margin:0 16px}
+.dark{background:radial-gradient(900px 400px at 15% 0%,#16233A,transparent),#14294A;color:#EEF2F9;border-radius:32px;margin:0 16px}
 .dark .sub,.dark p{color:rgba(237,244,234,.72)}
 .dark h2.title em{color:#F9B4A2}
 
