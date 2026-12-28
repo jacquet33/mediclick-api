@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
-import { ADICIONAL_WA_USD, PLANES, PLANES_ODONTO } from './planes.service';
+import { ADICIONAL_WA_ARS, ADICIONAL_WA_USD, PLANES, PLANES_ODONTO } from './planes.service';
 
 /**
  * Los planes tienen precio en dólares (US$ 12 / 18 / 35) y se cobran en pesos por Mercado Pago
@@ -49,12 +49,13 @@ export class CotizacionService implements OnModuleInit {
       }
       const cambios: string[] = [];
       for (const p of [...Object.values(PLANES), ...Object.values(PLANES_ODONTO)] as any[]) {
-        if (!p.usd || !p.mpPlan) continue;
-        const ars = CotizacionService.enPesos(p.usd, venta);
+        if (!p.mpPlan) continue;
+        // Dic 2026: los planes tienen precio fijo en pesos; solo los que siguen en dólares se convierten
+        const ars = p.usd ? CotizacionService.enPesos(p.usd, venta) : p.precio;
         p.precio = ars;
         const r = await this.db.query(`UPDATE mp_plans SET amount = $2 WHERE internal_plan = $1 AND amount <> $2`, [p.mpPlan, ars]).catch(() => null);
         if ((r as any)?.rowCount) cambios.push(`${p.nombre} $${ars}`);
-        const arsWa = CotizacionService.enPesos(p.usd + ADICIONAL_WA_USD, venta);
+        const arsWa = p.usd ? CotizacionService.enPesos(p.usd + ADICIONAL_WA_USD, venta) : ars + ADICIONAL_WA_ARS;
         await this.db.query(`UPDATE mp_plans SET amount = $2 WHERE internal_plan = $1 AND amount <> $2`, [`${p.mpPlan}_wa`, arsWa]).catch(() => null);
       }
       if (cambios.length) this.logger.log(`Dólar oficial $${venta}: precios en pesos ${cambios.join(', ')}`);

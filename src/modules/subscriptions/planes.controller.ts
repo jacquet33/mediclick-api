@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthUser, Public } from '../../common/guards/auth.guard';
 import { MercadoPagoService } from '../payments/mercadopago.service';
-import { ADICIONAL_WA_USD, PLANES, PLANES_ODONTO, PROFESIONAL_EXTRA_USD, PlanesService } from './planes.service';
+import { ADICIONAL_WA_ARS, ADICIONAL_WA_USD, PLANES, PLANES_ODONTO, PROFESIONAL_EXTRA_ARS, PROFESIONAL_EXTRA_USD, PROMO, PlanesService, promoAbierta } from './planes.service';
 
 /** Plan del médico: GET /planes/mio · POST /planes/mejorar · POST /planes/cancelar · GET /public/planes */
 @Controller('api/v1')
@@ -20,6 +20,7 @@ export class PlanesController {
     return { planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
       odontologia: Object.entries(PLANES_ODONTO).map(([id, p]) => ({ id, nombre: p.nombre, precio: p.precio, usd: p.usd, waAutoMes: PLANES[id as 'profesional'].waAutoMes, profesionales: PLANES[id as 'profesional'].profesionales })),
       adicionalWhatsappUsd: ADICIONAL_WA_USD, profesionalExtraUsd: PROFESIONAL_EXTRA_USD,
+      adicionalWhatsappArs: ADICIONAL_WA_ARS, profesionalExtraArs: PROFESIONAL_EXTRA_ARS, promo: promoAbierta() ? PROMO : null,
       diasPrueba: PlanesService.DIAS_PRUEBA };
   }
 

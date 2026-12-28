@@ -1,7 +1,8 @@
 import {
   Injectable, Logger, BadRequestException,
-  InternalServerErrorException,
+  InternalServerErrorException, OnModuleInit,
 } from '@nestjs/common';
+import { conDescuento, descuentoPct, promoAbierta } from '../subscriptions/planes.service';
 import { ConfigService } from '@nestjs/config';
 import { FacturasService } from '../facturacion/facturas.service';
 import { AvisosAdminService } from '../../common/avisos-admin.service';
@@ -38,7 +39,7 @@ interface MpPreapproval {
 }
 
 @Injectable()
-export class MercadoPagoService {
+export class MercadoPagoService implements OnModuleInit {
   private readonly logger = new Logger(MercadoPagoService.name);
   private readonly apiBase = 'https://api.mercadopago.com';
 
@@ -48,6 +49,38 @@ export class MercadoPagoService {
     private facturas: FacturasService,
     private avisos: AvisosAdminService,
   ) {}
+
+  onModuleInit() {
+    // Promo: al terminar el verano o los primeros 6 meses, el monto de la suscripción sube solo al que corresponde
+    setTimeout(() => this.ajustarMontosPromo().catch(() => {}), 120_000);
+    setInterval(() => this.ajustarMontosPromo().catch(() => {}), 12 * 3600_000);
+  }
+
+  /** Actualiza en Mercado Pago el monto de las suscripciones con promo cuando cambia el descuento (solo las que cambian) */
+  async ajustarMontosPromo() {
+    if (!this.config.get('MP_ACCESS_TOKEN')) return;
+    await this.db.conBloqueo('tarea:montos-promo', async () => {
+      const subs = await this.db.queryMany<any>(
+        `SELECT id, store_transaction_id, precio_lista, monto_actual, promo_inicio FROM subscriptions
+          WHERE store = 'mercadopago' AND status IN ('active','grace_period','billing_retry')
+            AND promo_inicio IS NOT NULL AND precio_lista IS NOT NULL AND store_transaction_id IS NOT NULL`).catch(() => []);
+      for (const x of subs) {
+        const monto = conDescuento(Number(x.precio_lista), descuentoPct(new Date(x.promo_inicio)));
+        if (Number(x.monto_actual) === monto) continue;
+        try {
+          const r = await fetch(`${this.apiBase}/preapproval/${x.store_transaction_id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.getAccessToken()}` },
+            body: JSON.stringify({ auto_recurring: { transaction_amount: monto, currency_id: 'ARS' } }),
+          });
+          if (!r.ok) { this.logger.warn(`No se pudo actualizar el monto de la suscripción ${x.id}: ${r.status}`); continue; }
+          await this.db.query(`UPDATE subscriptions SET monto_actual = $2, price_usd = $2, monto_actualizado_at = now() WHERE id = $1`, [x.id, monto]);
+          this.logger.log(`Suscripción ${x.id}: monto actualizado a $${monto} (promo)`);
+        } catch (e: any) { this.logger.warn(`Monto promo ${x.id}: ${String(e.message).slice(0, 80)}`); }
+        await new Promise((res) => setTimeout(res, 1500)); // sin apurar a Mercado Pago
+      }
+    });
+  }
 
   // ═══════════════════════════════════════════════════════════
   // CREAR SUSCRIPCIÓN
@@ -92,6 +125,13 @@ export class MercadoPagoService {
     const notificationUrl = this.config.get('MP_NOTIFICATION_URL')
       || `${this.config.get('BASE_URL') || this.config.get('API_BASE_URL') || 'https://tusrecetasmed.com'}/api/v1/payments/webhooks/mercadopago`;
 
+    // Promo de verano y primeros 6 meses: si ya tuvo una suscripción con promo, se cuenta desde la primera
+    const previa = await this.db.queryOne<{ inicio: string }>(
+      `SELECT MIN(promo_inicio) AS inicio FROM subscriptions WHERE doctor_id = $1 AND promo_inicio IS NOT NULL`, [doctorId]).catch(() => null);
+    const promoInicio = previa?.inicio ? new Date(previa.inicio) : (promoAbierta() ? new Date() : null);
+    const precioLista = Number(plan.amount);
+    const monto = promoInicio ? conDescuento(precioLista, descuentoPct(promoInicio)) : precioLista;
+
     // Crear preapproval (suscripción) en Mercado Pago
     const body = {
       reason: plan.name,
@@ -100,7 +140,7 @@ export class MercadoPagoService {
       auto_recurring: {
         frequency: 1,
         frequency_type: 'months',
-        transaction_amount: plan.amount,
+        transaction_amount: monto,
         currency_id: plan.currency,
       },
       back_url: `${this.config.get('BASE_URL') || this.config.get('API_BASE_URL') || 'https://tusrecetasmed.com'}/payment-result`,
@@ -140,17 +180,19 @@ export class MercadoPagoService {
           `INSERT INTO subscriptions
              (doctor_id, plan, status, store, store_product_id,
               store_transaction_id, price_usd, currency,
-              current_period_start, raw_receipt)
+              current_period_start, raw_receipt, precio_lista, monto_actual, promo_inicio)
            VALUES ($1, $2, 'pending', 'mercadopago', $3, $4, $5, 'ARS', NOW(),
-                   $6::jsonb)
+                   $6::jsonb, $7, $5, $8)
            RETURNING id`,
           [
             doctorId,
             planType === 'centro' ? 'pro' : 'pro', // ambos dan Pro
             planType,
             mpSub.id,
-            plan.amount,
+            monto,
             JSON.stringify({ mp_preapproval_id: mpSub.id, init_point: mpSub.init_point }),
+            precioLista,
+            promoInicio,
           ],
         );
 

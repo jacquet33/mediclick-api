@@ -16,21 +16,40 @@ export const PROMO_SEMESTRAL = { usd: 60, meses: 6, plan: 'profesional' as const
 export const PLANES: Record<PlanId, { nombre: string; precio: number; usd?: number; waAutoMes: number; profesionales: number; mpPlan?: string }> = {
   // 'gratis' = prueba vencida sin plan pago: se consulta todo, pero no se emiten recetas ni avisos automáticos
   gratis: { nombre: 'Sin plan', precio: 0, waAutoMes: 0, profesionales: 1 },
-  profesional: { nombre: 'Profesional', precio: 19800, usd: 12, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
-  consultorio: { nombre: 'Consultorio', precio: 41300, usd: 25, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
-  clinica: { nombre: 'Clínica', precio: 74400, usd: 45, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
+  profesional: { nombre: 'Profesional', precio: 16000, waAutoMes: 1000, profesionales: 1, mpPlan: 'pro' },
+  consultorio: { nombre: 'Consultorio', precio: 38000, waAutoMes: 3000, profesionales: 3, mpPlan: 'centro' },
+  clinica: { nombre: 'Clínica', precio: 86000, waAutoMes: -1, profesionales: 10, mpPlan: 'clinica' },
 };
 /** Planes de odontología: mismos cupos que los de médicos, con nombre y precio propios (producto de Mercado Pago aparte) */
 /** Profesional extra (más de los incluidos en Clínica): se acuerda y se cobra aparte */
 export const PROFESIONAL_EXTRA_USD = 8;
+/** Dic 2026: precios fijos en pesos */
+export const PROFESIONAL_EXTRA_ARS = 11000;
 /** Adicional: avisos automáticos por WhatsApp (confirmación, recordatorio, resumen, seguimiento). Producto de MP con sufijo _wa */
 export const ADICIONAL_WA_USD = 7;
+export const ADICIONAL_WA_ARS = 10000;
+
+/**
+ * Promo (dic 2026), para suscripciones nuevas: 15% de descuento durante el verano y 15% los primeros 6 meses.
+ * Se suman: 30% los meses que caen en verano dentro de los primeros 6; después 15% hasta cumplir 6 meses; luego precio de lista.
+ */
+export const PROMO = { pctVerano: 15, pctPrimeros: 15, meses: 6, veranoHasta: '2027-03-20' };
+const VERANO_FIN = new Date('2027-03-21T03:00:00Z'); // fin del 20/03/2027 en Argentina
+export function descuentoPct(inicio: Date | null, cuando = new Date()): number {
+  if (!inicio) return 0;
+  const finPrimeros = new Date(inicio); finPrimeros.setMonth(finPrimeros.getMonth() + PROMO.meses);
+  return (cuando < VERANO_FIN && inicio < VERANO_FIN ? PROMO.pctVerano : 0) + (cuando < finPrimeros ? PROMO.pctPrimeros : 0);
+}
+/** Redondeo a $100 */
+export const conDescuento = (precio: number, pct: number) => Math.round((precio * (100 - pct)) / 100 / 100) * 100;
+/** ¿Se puede entrar hoy a la promo? (las altas nuevas hasta el fin del verano) */
+export const promoAbierta = (cuando = new Date()) => cuando < VERANO_FIN;
 export const conWa = (producto?: string | null) => /_wa$/.test(String(producto || ''));
 export const productoBase = (producto?: string | null) => String(producto || 'pro').replace(/_wa$/, '');
-export const PLANES_ODONTO: Record<'profesional' | 'consultorio' | 'clinica', { nombre: string; precio: number; usd: number; mpPlan: string }> = {
-  profesional: { nombre: 'Odontólogo', precio: 19800, usd: 12, mpPlan: 'odonto_pro' },
-  consultorio: { nombre: 'Consultorio odontológico', precio: 41300, usd: 25, mpPlan: 'odonto_centro' },
-  clinica: { nombre: 'Clínica odontológica', precio: 74400, usd: 45, mpPlan: 'odonto_clinica' },
+export const PLANES_ODONTO: Record<'profesional' | 'consultorio' | 'clinica', { nombre: string; precio: number; usd?: number; mpPlan: string }> = {
+  profesional: { nombre: 'Odontólogo', precio: 16000, mpPlan: 'odonto_pro' },
+  consultorio: { nombre: 'Consultorio odontológico', precio: 38000, mpPlan: 'odonto_centro' },
+  clinica: { nombre: 'Clínica odontológica', precio: 86000, mpPlan: 'odonto_clinica' },
 };
 export const esOdontologia = (especialidad?: string | null) => /odont|dentist|ortodon|endodon|periodon|implantolog/i.test(String(especialidad || ''));
 const PLAN_POR_PRODUCTO: Record<string, PlanId> = { pro: 'profesional', centro: 'consultorio', centro10: 'clinica', clinica: 'clinica',
@@ -190,8 +209,14 @@ export class PlanesService {
         vence: sub.current_period_end,
         cancelada: !!sub.cancelled_at,
       } : null,
-      whatsapp: { usados, limite, restantes: limite < 0 ? null : Math.max(0, limite - usados), compartido, adicional: conAdicional, adicionalUsd: ADICIONAL_WA_USD },
-      planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => ({ id, nombre: nom(id), precio: odonto ? (PLANES_ODONTO as any)[id].precio : p.precio, usd: odonto ? (PLANES_ODONTO as any)[id].usd : p.usd, waAutoMes: p.waAutoMes, profesionales: p.profesionales })),
+      whatsapp: { usados, limite, restantes: limite < 0 ? null : Math.max(0, limite - usados), compartido, adicional: conAdicional, adicionalUsd: ADICIONAL_WA_USD, adicionalArs: ADICIONAL_WA_ARS },
+      planes: Object.entries(PLANES).filter(([id]) => id !== 'gratis').map(([id, p]) => {
+        const precio = odonto ? (PLANES_ODONTO as any)[id].precio : p.precio;
+        const pct = promoAbierta() ? descuentoPct(new Date()) : 0;
+        return { id, nombre: nom(id), precio, precioPromo: pct ? conDescuento(precio, pct) : null, precioPromoLuego: pct ? conDescuento(precio, PROMO.pctPrimeros) : null, waAutoMes: p.waAutoMes, profesionales: p.profesionales };
+      }),
+      promo: promoAbierta() ? { pctHoy: descuentoPct(new Date()), pctVerano: PROMO.pctVerano, pctPrimeros: PROMO.pctPrimeros, meses: PROMO.meses, veranoHasta: PROMO.veranoHasta } : null,
+      profesionalExtraArs: PROFESIONAL_EXTRA_ARS,
       pagosDisponibles: !!this.config.get('MP_ACCESS_TOKEN'),
     };
   }

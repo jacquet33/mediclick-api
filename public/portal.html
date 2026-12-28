@@ -2589,8 +2589,11 @@ async function loadPlan(){
       :`<button class="btn btn-sm btn-primary" onclick="mejorarPlan('${id}',this)">${p.origen==='pago'?'Pasarme a '+pl.nombre:'Suscribirme'}</button>${id==='clinica'?' '+hablemos:''}`;
     return `<div class="card" style="margin:0;${actual?'border:2px solid var(--primary)':''}">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${pl.nombre}</b>${actual?'<span class="badge">Tu plan</span>':''}</div>
-      <div style="font-size:24px;font-weight:800;margin:6px 0">${pesos(pl.precio)}<small style="font-size:12px;font-weight:500"> /mes</small></div>
-      <p class="muted" style="font-size:12px;margin:-2px 0 8px">+ US$ ${w.adicionalUsd||7} /mes con avisos automáticos por WhatsApp</p>
+      ${pl.precioPromo&&!pagando?`<div style="margin:6px 0 2px"><span style="text-decoration:line-through;color:var(--text-muted);font-size:14px">${pesos(pl.precio)}</span> <span class="badge" style="background:#FDE7E1;color:#B4472C">−${p.promo.pctHoy}% promo</span></div>
+      <div style="font-size:24px;font-weight:800;margin:0 0 2px">${pesos(pl.precioPromo)}<small style="font-size:12px;font-weight:500"> /mes</small></div>
+      <p class="muted" style="font-size:11.5px;margin:0 0 6px">${p.promo.pctHoy>p.promo.pctPrimeros?`Hasta el 20/3; después ${pesos(pl.precioPromoLuego)} hasta cumplir ${p.promo.meses} meses y luego ${pesos(pl.precio)}.`:`Tus primeros ${p.promo.meses} meses; después ${pesos(pl.precio)}.`}</p>`
+      :`<div style="font-size:24px;font-weight:800;margin:6px 0">${pesos(pl.precio)}<small style="font-size:12px;font-weight:500"> /mes</small></div>`}
+      <p class="muted" style="font-size:12px;margin:-2px 0 8px">+ ${pesos(w.adicionalArs||10000)} /mes con avisos automáticos por WhatsApp</p>
       <ul style="font-size:13px;padding-left:18px;margin:0 0 12px">${PLAN_INCLUYE[id].map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>${boton}</div>`};
   main.innerHTML=`<div class="topbar"><h1>Mi plan</h1><div class="badge">${esc(p.nombre)}</div></div>
     <div class="card">
@@ -2599,11 +2602,11 @@ async function loadPlan(){
       ${w.limite>0?`<div style="height:8px;background:var(--border,#E3E8F1);border-radius:6px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=90?'var(--danger)':'var(--primary)'}"></div></div>`:''}
       <p class="muted" style="font-size:12px;margin-top:6px">Cada turno usa hasta 2 avisos: la confirmación al reservar y el recordatorio del día anterior. Las respuestas a tus pacientes y los recordatorios que mandás con un toque no cuentan. Si llegás al tope, los recordatorios que faltan quedan en el Dashboard para enviarlos con un toque.</p>
       <p class="muted" style="font-size:12px">Meta cobra cada aviso en tu propia cuenta de WhatsApp Business (unos centavos de dólar por mensaje), aparte del plan.</p></div>
-      ${w.sinAdicional?`<p style="font-size:13px;margin-top:8px;color:var(--warning)">Tu plan no incluye los avisos automáticos por WhatsApp: los recordatorios quedan en el Inicio para mandarlos con un toque. Sumalos abajo por US$ ${w.adicionalUsd||7} por mes.</p>`:''}
+      ${w.sinAdicional?`<p style="font-size:13px;margin-top:8px;color:var(--warning)">Tu plan no incluye los avisos automáticos por WhatsApp: los recordatorios quedan en el Inicio para mandarlos con un toque. Sumalos abajo por ${pesos(w.adicionalArs||10000)} por mes.</p>`:''}
     </div>
     <label class="card" style="display:flex;gap:12px;align-items:flex-start;margin-top:14px;cursor:pointer;border:2px solid #25D366;background:#F0FBF3">
       <input type="checkbox" id="planWa" checked style="width:20px;height:20px;margin-top:2px">
-      <span><b>Sumar avisos automáticos por WhatsApp · + US$ ${w.adicionalUsd||7} por mes</b><br>
+      <span><b>Sumar avisos automáticos por WhatsApp · + ${pesos(w.adicionalArs||10000)} por mes</b><br>
       <small class="muted">Conectamos tu WhatsApp Business: confirmación al reservar, recordatorio con botones Confirmo / Cancelo, respuestas automáticas y resumen de la consulta, desde tu propio número. Con el modo sin costo no pagás mensajes a Meta; si usás plantillas, Meta cobra unos US$ 0,03 por aviso a tu tarjeta.</small></span></label>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px">${['profesional','consultorio','clinica'].map(tarjeta).join('')}</div>
     <p id="planMsg" style="font-size:13px;margin-top:10px"></p>
@@ -2642,7 +2645,7 @@ async function abrirBaja(){
     sh.querySelector('#bNext').onclick=()=>{const x=sh.querySelector('input[name=bm]:checked');if(!x){alert('Elegí un motivo');return}motivo=x.value;detalle=sh.querySelector('#bDet').value;paso2()}};
   const oferta=()=>{
     if(motivo==='caro'&&r.descuentoDisponible) return {k:'descuento',t:'50% de descuento el próximo mes',d:'Te cobramos la mitad el próximo mes y seguís con todo. Después vuelve al precio normal; podés cancelar cuando quieras.',b:'Quiero el 50% de descuento'};
-    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo profesional cuesta US$ 12 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
+    if(motivo==='caro'&&r.puedeBajar) return {k:'bajar_plan',t:'Pasate al plan Profesional',d:'Para un solo profesional cuesta $ 16.000 por mes y tiene todo incluido.',b:'Pasarme a Profesional'};
     if(motivo==='no_uso'||motivo==='complicado') return {k:'ayuda',t:'Te lo dejamos andando nosotros',d:'Te escribimos por WhatsApp hoy y en 15 minutos configuramos la agenda, tu página de turnos y los avisos.',b:'Sí, quiero ayuda'};
     if(r.descuentoDisponible&&motivo!=='cierro') return {k:'descuento',t:'Antes de irte: 50% el próximo mes',d:'Seguís con todo a mitad de precio un mes más.',b:'Quiero el 50% de descuento'};
     return null};
