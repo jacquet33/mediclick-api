@@ -276,7 +276,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Envía los recordatorios cuyo turno empieza dentro de las próximas 24 h (hora de Argentina) */
+  /** Envía los recordatorios del día siguiente: la tarde anterior, de 17 a 21 h (hora de Argentina) */
   async procesar(): Promise<{ enviados: number; errores: number; pendientes?: number }> {
     if (this.running) return { enviados: 0, errores: 0 };
     this.running = true;
@@ -295,8 +295,16 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
                AND (whatsapp_reminder_requested_at IS NOT NULL
                     OR EXISTS (SELECT 1 FROM organization_doctors od JOIN doctor_reminder_settings rs ON rs.doctor_id = od.doctor_id
                                 WHERE od.id = appointments.org_doctor_id AND rs.whatsapp_reminder_mode = 'auto'))
-               AND (date + start_time) AT TIME ZONE 'America/Argentina/Buenos_Aires' > now()
-               AND (date + start_time) AT TIME ZONE 'America/Argentina/Buenos_Aires' <= now() + interval '24 hours'
+               -- Se manda la tarde anterior, desde las 17 h (no apenas entra en las 24 h)
+               AND now() >= ((date - 1) + time '17:00') AT TIME ZONE 'America/Argentina/Buenos_Aires'
+               AND now() < (date + time '00:00') AT TIME ZONE 'America/Argentina/Buenos_Aires'  -- solo el día anterior (dice "mañana")
+               -- Nunca de noche: entre las 8 y las 21 h
+               AND extract(hour from now() AT TIME ZONE 'America/Argentina/Buenos_Aires') BETWEEN 8 AND 20
+               -- Con al menos 2 h de anticipación
+               AND (date + start_time) AT TIME ZONE 'America/Argentina/Buenos_Aires' > now() + interval '2 hours'
+               -- Si el turno se sacó a último momento (después de las 11 h del día anterior), no se recuerda:
+               -- el paciente acaba de recibir la confirmación
+               AND created_at < ((date - 1) + time '11:00') AT TIME ZONE 'America/Argentina/Buenos_Aires'
              LIMIT 50 FOR UPDATE SKIP LOCKED)
           RETURNING a.id`,
         [this.centralMedicos],
