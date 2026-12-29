@@ -1396,7 +1396,7 @@ function _accionesTurno(a){
     case 'checked_in': return b('in_progress','▶ Atender','btn-ok')+hc(a)+b('completed','Finalizar','btn-soft');
     case 'in_progress': return hc(a)+b('completed','✓ Finalizar','btn-ok');
     case 'cancelled': case 'no_show': return b('confirmed','Reactivar','btn-soft');
-    case 'completed': return a.patient_id&&window.abrirCobro?`<button class="btn btn-sm btn-soft" onclick="abrirCobro({appointmentId:'${a.id}'})">💵 Comprobante</button>`:'';
+    case 'completed': return (userType==='doctor'&&a.patient_id&&window.abrirCierreConsulta?`<button class="btn btn-sm btn-soft" onclick="abrirCierreConsulta('${a.id}',{status:'completed'})">💬 Indicaciones</button>`:'')+(a.patient_id&&window.abrirCobro?`<button class="btn btn-sm btn-soft" onclick="abrirCobro({appointmentId:'${a.id}'})">💵 Comprobante</button>`:'');
     default: return '';
   }
 }
@@ -3405,7 +3405,7 @@ if(token&&userData) initApp();
 </script>
 <script src="/js/clinica.js?v=20261229"></script>
 <script src="/js/odontologia.js?v=20261229"></script>
-<script src="/js/seguimiento.js?v=20261223"></script>
+<script src="/js/seguimiento.js?v=20261229"></script>
 <script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>
 </body>

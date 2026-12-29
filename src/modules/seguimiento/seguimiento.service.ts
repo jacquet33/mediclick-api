@@ -212,9 +212,9 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Resumen: se envía ahora (si falla, el proceso lo reintenta)
-    let envio: { ok: boolean; error?: string } | null = null;
+    let envio: { ok: boolean; error?: string; manual?: { telefono: string; texto: string } } | null = null;
     if (enviar && !cs.resumen_enviado_at) envio = await this.enviarResumen(cs.id);
-    return { ok: true, id: cs.id, resumenEnviado: envio ? envio.ok : !!cs.resumen_enviado_at, error: envio?.error || null };
+    return { ok: true, id: cs.id, resumenEnviado: envio ? envio.ok : !!cs.resumen_enviado_at, error: envio?.error || null, manual: envio?.manual || null };
   }
 
   // ═══════════════════════════ Envíos ═══════════════════════════
@@ -255,7 +255,24 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     return wamid;
   }
 
-  async enviarResumen(id: string): Promise<{ ok: boolean; error?: string }> {
+  /** Texto del resumen para mandar como mensaje común (sin datos de salud: el contenido se ve en el link con parte del DNI) */
+  private textoResumen(c: any) {
+    return `Hola ${c.first_name || ''}, te enviamos el resumen y las indicaciones de tu consulta con Dr/a. ${c.medico} del ${this.fechaCorta(c.fecha_turno)}: ${this.base}/consulta/${c.token}\n\nPor seguridad te va a pedir parte de tu DNI.`;
+  }
+
+  /** Plantilla o, si el médico usa el modo sin costo, mensaje libre cuando el paciente escribió en las últimas 24 h */
+  private async mandarResumen(c: any) {
+    try {
+      return await this.plantilla(c, 'resumen_consulta_v3', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
+    } catch (e: any) {
+      if (e?.message !== 'SIN_VENTANA') throw e;
+      const wamid = await this.wa.enviarLibre(String(c.telefono || '').replace(/\D/g, ''), this.textoResumen(c), await this.cuentas.credenciales(c.doctor_id));
+      await this.planes.registrarEnvio(c.doctor_id, 'resumen', c.telefono, c.appointment_id, wamid, false);
+      return wamid;
+    }
+  }
+
+  async enviarResumen(id: string): Promise<{ ok: boolean; error?: string; manual?: { telefono: string; texto: string } }> {
     const c = await this.datos(id);
     if (!c || c.resumen_enviado_at || !c.resumen_pendiente) return { ok: !!c?.resumen_enviado_at };
     // Se marca antes de enviar para no duplicar si corren dos procesos
@@ -264,20 +281,21 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
         WHERE id = $1 AND resumen_enviado_at IS NULL RETURNING id`, [id]);
     if (!tomado) return { ok: true };
     try {
-      const wamid = await this.plantilla(c, 'resumen_consulta_v3',
-        [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
+      const wamid = await this.mandarResumen(c);
       await this.db.query(`UPDATE consulta_seguimientos SET resumen_wamid = $2, resumen_error = NULL WHERE id = $1`, [id, wamid]);
       return { ok: true };
     } catch (e: any) {
       const msg = this.errorLegible(e);
       await this.db.query(`UPDATE consulta_seguimientos SET resumen_enviado_at = NULL, resumen_error = $2 WHERE id = $1`, [id, msg]);
       this.logger.warn(`Resumen ${id}: ${msg}`);
-      return { ok: false, error: msg };
+      // Siempre queda la salida de mandarlo desde el WhatsApp del consultorio con el mensaje ya escrito
+      return { ok: false, error: msg, manual: { telefono: String(c.telefono || '').replace(/\D/g, ''), texto: this.textoResumen(c) } };
     }
   }
 
   private errorLegible(e: any) {
     const m = String(e?.message || e);
+    if (m === 'SIN_VENTANA') return 'Tenés activado el modo sin costo de Meta y el paciente no escribió en las últimas 24 horas';
     if (/13200[01]|template.*(not|does not) exist|Template name does not exist/i.test(m)) return 'La plantilla todavía está en aprobación por Meta: se reintenta automáticamente';
     if (/131026|131030|not in allowed list/i.test(m)) return 'El número no tiene WhatsApp o no es válido';
     return m.replace(/\d{9,}/g, '#').slice(0, 300);

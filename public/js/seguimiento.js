@@ -48,7 +48,7 @@
       <p id="csErr" class="error" style="min-height:0;margin-bottom:8px"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-outline" id="csSolo" style="flex:1">Solo finalizar</button>
-        <button class="btn btn-primary" id="csOk" style="flex:2">${yaEnviado ? 'Guardar cambios' : 'Finalizar y enviar'}</button>
+        <button class="btn btn-primary" id="csOk" style="flex:2">${yaEnviado ? 'Guardar cambios' : opts.status === 'completed' && s.id ? 'Guardar y enviar' : 'Finalizar y enviar'}</button>
       </div>`;
     sheet.querySelector('[data-x]').onclick = () => cerrar(false);
 
@@ -101,7 +101,12 @@
         if (vacio) { err.textContent = 'Completá al menos un campo, o tocá “Solo finalizar”.'; ok.disabled = solo.disabled = false; return; }
         const r = await apiFetch(`/api/v1/seguimiento/turno/${apptId}`, { method: 'POST', body });
         if (body.enviar && !r.resumenEnviado) {
-          sheet.innerHTML = `<h2>Consulta cerrada</h2><p class="muted" style="margin:8px 0 14px">El resumen quedó guardado pero el WhatsApp no salió todavía: ${e(r.error || 'se reintenta automáticamente')}.</p><button class="btn btn-primary" style="width:100%">Listo</button>`;
+          const m = r.manual;
+          sheet.innerHTML = m
+            ? `<h2>Falta enviarlo</h2><p class="muted" style="margin:8px 0 14px">La consulta y las indicaciones quedaron guardadas. Tocá el botón: se abre WhatsApp con el mensaje escrito para el paciente y solo tenés que enviarlo.</p>
+              <a class="btn btn-primary" data-wa target="_blank" rel="noopener" style="width:100%;justify-content:center;text-decoration:none" href="https://wa.me/${e(m.telefono)}?text=${encodeURIComponent(m.texto)}">Enviar por WhatsApp</a>
+              <p class="muted" style="font-size:12px;margin:10px 0">Por qué no salió solo: ${e(r.error || '')}.</p><button class="btn btn-outline" style="width:100%">Listo</button>`
+            : `<h2>Consulta cerrada</h2><p class="muted" style="margin:8px 0 14px">El resumen quedó guardado pero el WhatsApp no salió: ${e(r.error || 'se reintenta automáticamente')}.</p><button class="btn btn-primary" style="width:100%">Listo</button>`;
           sheet.querySelector('button').onclick = () => cerrar(true);
           return;
         }

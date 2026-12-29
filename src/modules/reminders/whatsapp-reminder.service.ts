@@ -459,6 +459,11 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     return !!r?.wa_solo_gratis;
   }
 
+  /** Mensaje libre (gratis): solo sale si el paciente escribió en las últimas ~24 h. Si no, lanza SIN_VENTANA; nunca usa una plantilla paga. */
+  async enviarLibre(to: string, texto: string, cred: CredWa | null): Promise<string | null> {
+    return (await this.enviarAhorrando(cred, to, [], undefined, texto, true)).wamid;
+  }
+
   /** Código corto del turno para que el paciente lo mande por WhatsApp (6 caracteres del id) */
   static codigoTurno(id: string): string { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
 
