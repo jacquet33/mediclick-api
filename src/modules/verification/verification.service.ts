@@ -89,10 +89,9 @@ export class VerificationService implements OnModuleInit {
     const docs = await this.db.queryOne<{ dni: boolean; dorso: boolean; cred: boolean }>(
       `SELECT dni_document IS NOT NULL AS dni, dni_document_back IS NOT NULL AS dorso, license_document IS NOT NULL AS cred FROM doctors WHERE id = $1`, [doctorId]);
     if (!docs?.dni && !dto.dniDocument) throw new BadRequestException('Subí una foto clara del frente de tu DNI');
-    // La app de iPhone no pide el dorso y la credencial es opcional: se acepta igual para que la solicitud
-    // le llegue al administrador, con el faltante anotado (la web sí exige las tres fotos)
-    const faltan = [!docs?.dorso && 'dorso del DNI', !docs?.cred && !dto.document && 'credencial de matrícula'].filter(Boolean);
-    const notaFaltan = faltan.length ? `Falta la foto: ${faltan.join(' y ')}.` : null;
+    if (!docs?.dorso && !dto.dniDocumentBack) throw new BadRequestException('Subí una foto clara del dorso de tu DNI');
+    // En la app la credencial es opcional: la solicitud le llega igual al administrador, con el faltante anotado
+    const notaFaltan = !docs?.cred && !dto.document ? 'Falta la foto de la credencial de matrícula.' : null;
     // La misma matrícula no puede estar verificada en otra cuenta
     const otra = await this.db.queryOne(
       `SELECT id FROM doctors WHERE id <> $1 AND license_status = 'verified'
