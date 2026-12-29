@@ -1384,7 +1384,7 @@ function accionesTurno(a){
   (window._turnosCache=window._turnosCache||{})[a.id]=a;
   const rep=['pending','pending_approval','pending_payment','confirmed','checked_in'].includes(a.status)&&userType!=='patient'
     ?`<button class="btn btn-sm btn-soft" onclick="abrirFormTurno('${a.id}')">🗓 Reprogramar</button>`:'';
-  return rep+_accionesTurno(a);
+  return rep+(window.lugarEstudios?lugarEstudios(a):'')+_accionesTurno(a);
 }
 function _accionesTurno(a){
   // El médico carga la consulta desde el turno (al guardar, el turno queda finalizado)
@@ -1964,11 +1964,11 @@ async function loadWaitingRoom(){
         <div class="stat-card warning"><div class="stat-value">${confirmed.length}</div><div class="stat-label">Por llegar</div></div>
         <div class="stat-card primary"><div class="stat-value">${done.length}</div><div class="stat-label">Atendidos</div></div>
       </div>
-      ${inProg.map(a=>`<div class="card" style="border-left:3px solid var(--success)"><div class="flex-between"><div class="flex"><div class="avatar">${initials(a.patient_name)}</div><div><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div></div><button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','completed')">✓ Completar</button></div></div>`).join('')}
+      ${inProg.map(a=>`<div class="card" style="border-left:3px solid var(--success)"><div class="flex-between"><div class="flex"><div class="avatar">${initials(a.patient_name)}</div><div><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','completed')">✓ Completar</button></div></div>`).join('')}
       ${checkedIn.length?`<div class="card"><div class="card-title"><div class="dot" style="background:var(--success)"></div>En sala (${checkedIn.length})</div>
-        ${checkedIn.map((a,i)=>`<div class="queue-item"><div class="queue-pos" style="background:rgba(16,185,129,.12);color:var(--success)">${i+1}</div><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div><button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','in_progress')">▶ Atender</button></div>`).join('')}</div>`:''}
+        ${checkedIn.map((a,i)=>`<div class="queue-item"><div class="queue-pos" style="background:rgba(16,185,129,.12);color:var(--success)">${i+1}</div><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','in_progress')">▶ Atender</button></div>`).join('')}</div>`:''}
       ${confirmed.length?`<div class="card"><div class="card-title"><div class="dot" style="background:var(--warning)"></div>Por llegar (${confirmed.length})</div>
-        ${confirmed.map(a=>`<div class="queue-item"><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div>${waReminderBtn(a.patient_phone||a.phone,a.patient_name,fmtDateLong(a.date),a.start_time?.substring(0,5))}<button class="btn btn-sm" style="background:#ecfdf5;color:#2D6CB5;border:1px solid #2D6CB5" onclick="changeStatus('${a.id}','checked_in')">✓ Llegó</button></div>`).join('')}</div>`:''}
+        ${confirmed.map(a=>`<div class="queue-item"><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}${waReminderBtn(a.patient_phone||a.phone,a.patient_name,fmtDateLong(a.date),a.start_time?.substring(0,5))}<button class="btn btn-sm" style="background:#ecfdf5;color:#2D6CB5;border:1px solid #2D6CB5" onclick="changeStatus('${a.id}','checked_in')">✓ Llegó</button></div>`).join('')}</div>`:''}
       ${!checkedIn.length&&!inProg.length&&!confirmed.length?'<div class="card center" style="padding:40px"><p style="font-size:30px">🪑</p><p class="muted mt-8">No hay turnos para hoy</p></div>':''}`;
   }catch(e){main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
 }
@@ -3389,6 +3389,7 @@ if(token&&userData) initApp();
 </script>
 <script src="/js/clinica.js?v=20261229"></script>
 <script src="/js/odontologia.js?v=20261229"></script>
+<script src="/js/estudios.js?v=20261229"></script>
 <script src="/js/seguimiento.js?v=20261229"></script>
 <script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>

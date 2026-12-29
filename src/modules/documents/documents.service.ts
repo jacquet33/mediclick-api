@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { PushNotificationService } from '../push/push.service';
 
 const TIPOS = ['estudio', 'informe', 'indicaciones', 'imagen', 'certificado', 'otro'];
 const MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'text/plain'];
@@ -8,7 +9,7 @@ const MAX_BYTES = 7 * 1024 * 1024;
 /** Estudios, informes, imágenes e indicaciones del paciente. Se pueden compartir con el paciente. */
 @Injectable()
 export class DocumentsService {
-  constructor(private db: DatabaseService) {}
+  constructor(private db: DatabaseService, private push: PushNotificationService) {}
 
   private async paciente(orgId: string, patientId: string) {
     const p = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [patientId, orgId]);
@@ -17,7 +18,7 @@ export class DocumentsService {
 
   private readonly columnas = `d.id, d.patient_id, d.medical_record_id, d.kind, d.title, d.description, to_char(d.study_date,'YYYY-MM-DD') AS study_date,
     d.mime_type, d.file_name, d.size_bytes, (d.body_text IS NOT NULL) AS es_texto, d.body_text, d.shared_with_patient, d.shared_at, d.created_at,
-    d.uploaded_by_type, COALESCE(doc.first_name || ' ' || doc.last_name, '') AS autor`;
+    d.uploaded_by_type, d.appointment_id, d.seen_at, COALESCE(doc.first_name || ' ' || doc.last_name, (SELECT s.first_name || ' ' || s.last_name FROM staff s WHERE s.id = d.uploaded_by), '') AS autor`;
 
   async listar(orgId: string, patientId: string) {
     await this.paciente(orgId, patientId);
@@ -55,6 +56,72 @@ export class DocumentsService {
       [orgId, patientId, b?.medicalRecordId || null, doctorId, kind, title, b?.description ? String(b.description).slice(0, 2000) : null,
        fecha, mime, b?.fileName ? String(b.fileName).slice(0, 200) : null, content ? content.length : null, content, body, share],
     );
+  }
+
+  // ─── Recepción: la secretaria carga el estudio y el médico lo abre antes de atender ───
+
+  /** Solo estudios, para un turno del consultorio. La secretaria no ve ni toca el resto de la historia. */
+  async crearRecepcion(orgId: string, patientId: string, staffId: string, b: any) {
+    const t = await this.db.queryOne<any>(
+      `SELECT a.id, od.doctor_id, to_char(a.start_time,'HH24:MI') AS hora, p.first_name || ' ' || p.last_name AS paciente
+         FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id JOIN patients p ON p.id = a.patient_id
+        WHERE a.id::text = $1 AND a.organization_id = $2 AND a.patient_id = $3 AND a.status NOT IN ('cancelled','no_show')`,
+      [String(b?.appointmentId || ''), orgId, patientId]);
+    if (!t) throw new BadRequestException('Elegí un turno vigente de ese paciente');
+    if (!b?.dataUrl) throw new BadRequestException('Adjuntá el archivo del estudio');
+    const r: any = await this.crear(orgId, patientId, staffId, {
+      kind: b.kind === 'imagen' ? 'imagen' : 'estudio', title: b.title, studyDate: b.studyDate, dataUrl: b.dataUrl, fileName: b.fileName, shared: false,
+    });
+    await this.db.query(`UPDATE patient_documents SET uploaded_by_type = 'staff', appointment_id = $2 WHERE id = $1`, [r.id, t.id]);
+    // Un solo aviso por turno cada 10 minutos, aunque cargue varios archivos
+    const titulo = `📎 Estudios para abrir: ${t.paciente}`.slice(0, 250);
+    const ya = await this.db.queryOne(
+      `SELECT 1 FROM inbox_notifications WHERE recipient_type = 'doctor' AND recipient_id = $1 AND data->>'estudiosTurno' = $2 AND created_at > now() - interval '10 minutes'`,
+      [t.doctor_id, t.id]).catch(() => null);
+    if (!ya) {
+      const cuerpo = `Recepción cargó un estudio para el turno de las ${t.hora}.`;
+      await this.db.query(
+        `INSERT INTO inbox_notifications (recipient_type, recipient_id, title, body, category, data) VALUES ('doctor', $1, $2, $3, 'estudios', $4)`,
+        [t.doctor_id, titulo, cuerpo, JSON.stringify({ link: '/portal#turnos', patientId, estudiosTurno: t.id })]).catch(() => {});
+      this.push.sendToDoctor(t.doctor_id, { title: titulo, body: cuerpo, data: { type: 'estudios', patientId }, sound: 'default' }).catch(() => {});
+    }
+    return { id: r.id, title: r.title };
+  }
+
+  /** Lo que esa misma persona cargó hoy (para revisar o corregir) */
+  private readonly propios = `d.organization_id = $1 AND d.patient_id = $2 AND d.uploaded_by = $3 AND d.uploaded_by_type = 'staff' AND d.deleted_at IS NULL
+    AND d.created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'America/Argentina/Buenos_Aires')`;
+
+  async listarRecepcion(orgId: string, patientId: string, staffId: string) {
+    return this.db.queryMany(
+      `SELECT d.id, d.title, d.kind, d.mime_type, d.file_name, d.size_bytes, d.appointment_id, d.seen_at, d.created_at FROM patient_documents d
+        WHERE ${this.propios} ORDER BY d.created_at DESC`, [orgId, patientId, staffId]);
+  }
+
+  async verificarPropio(orgId: string, patientId: string, staffId: string, id: string) {
+    const r = await this.db.queryOne<any>(`SELECT d.seen_at FROM patient_documents d WHERE ${this.propios} AND d.id = $4`, [orgId, patientId, staffId, id]);
+    if (!r) throw new ForbiddenException('Solo podés ver los estudios que cargaste hoy');
+    return r;
+  }
+
+  /** Cantidades por turno: para el médico, lo que falta abrir; para recepción, lo que cargó hoy */
+  async pendientes(orgId: string, userId: string, esMedico: boolean) {
+    return this.db.queryMany(
+      esMedico
+        ? `SELECT d.appointment_id, d.patient_id, count(*)::int AS n FROM patient_documents d
+             JOIN appointments a ON a.id = d.appointment_id JOIN organization_doctors od ON od.id = a.org_doctor_id
+            WHERE d.organization_id = $1 AND od.doctor_id = $2 AND d.uploaded_by_type = 'staff' AND d.seen_at IS NULL AND d.deleted_at IS NULL
+            GROUP BY 1, 2`
+        : `SELECT d.appointment_id, d.patient_id, count(*)::int AS n FROM patient_documents d
+            WHERE d.organization_id = $1 AND d.uploaded_by = $2 AND d.uploaded_by_type = 'staff' AND d.deleted_at IS NULL AND d.created_at > now() - interval '1 day'
+            GROUP BY 1, 2`, [orgId, userId]);
+  }
+
+  /** El médico del turno abrió el archivo */
+  async marcarVisto(id: string, doctorId: string) {
+    await this.db.query(
+      `UPDATE patient_documents d SET seen_at = now() FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+        WHERE d.id = $1 AND d.seen_at IS NULL AND d.uploaded_by_type = 'staff' AND a.id = d.appointment_id AND od.doctor_id = $2`, [id, doctorId]);
   }
 
   async compartir(orgId: string, patientId: string, id: string, shared: boolean) {

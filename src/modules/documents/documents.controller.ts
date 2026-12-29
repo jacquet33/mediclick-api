@@ -29,15 +29,17 @@ export class PatientDocumentsController {
 
   @Get()
   listar(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('patientId') pid: string) {
+    if (u.userType === 'staff') return this.docs.listarRecepcion(orgId, pid, u.doctorId);
     this.medico(u);
     return this.docs.listar(orgId, pid);
   }
 
   @Post()
   async crear(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('patientId') pid: string, @Body() b: any, @Req() req: Request) {
-    this.medico(u);
-    const r = await this.docs.crear(orgId, pid, u.doctorId, b);
-    this.audit.logAccess(u.doctorId, 'doctor', 'UPLOAD_PATIENT_DOCUMENT', 'patient_documents', r.id, req.ip, req.headers['user-agent'] as string);
+    const recepcion = u.userType === 'staff';
+    if (!recepcion) this.medico(u);
+    const r: any = recepcion ? await this.docs.crearRecepcion(orgId, pid, u.doctorId, b) : await this.docs.crear(orgId, pid, u.doctorId, b);
+    this.audit.logAccess(u.doctorId, recepcion ? 'secretary' : 'doctor', 'UPLOAD_PATIENT_DOCUMENT', 'patient_documents', r.id, req.ip, req.headers['user-agent'] as string);
     return r;
   }
 
@@ -48,17 +50,33 @@ export class PatientDocumentsController {
   }
 
   @Delete(':id')
-  anular(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('patientId') pid: string, @Param('id') id: string, @Body() b: any) {
-    this.medico(u);
+  async anular(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('patientId') pid: string, @Param('id') id: string, @Body() b: any) {
+    if (u.userType === 'staff') {
+      if ((await this.docs.verificarPropio(orgId, pid, u.doctorId, id)).seen_at) throw new ForbiddenException('El médico ya lo abrió: pedile que lo anule él');
+    } else this.medico(u);
     return this.docs.anular(orgId, pid, id, b?.reason);
   }
 
   @Get(':id/file')
   async archivo(@OrgId() orgId: string, @CurrentUser() u: AuthUser, @Param('patientId') pid: string, @Param('id') id: string, @Req() req: Request, @Res() res: Response) {
-    this.medico(u);
+    const recepcion = u.userType === 'staff';
+    if (recepcion) await this.docs.verificarPropio(orgId, pid, u.doctorId, id); else this.medico(u);
     const r = await this.docs.archivo(orgId, pid, id);
-    this.audit.logAccess(u.doctorId, 'doctor', 'VIEW_PATIENT_DOCUMENT', 'patient_documents', id, req.ip, req.headers['user-agent'] as string);
+    if (!recepcion) await this.docs.marcarVisto(id, u.doctorId);
+    this.audit.logAccess(u.doctorId, recepcion ? 'secretary' : 'doctor', 'VIEW_PATIENT_DOCUMENT', 'patient_documents', id, req.ip, req.headers['user-agent'] as string);
     return enviar(res, r);
+  }
+}
+
+/** Estudios que cargó recepción, por turno */
+@Controller('api/v1/estudios')
+export class EstudiosController {
+  constructor(private docs: DocumentsService) {}
+
+  @Get('pendientes')
+  pendientes(@OrgId() orgId: string, @CurrentUser() u: AuthUser) {
+    if (!['doctor', 'staff'].includes(u.userType)) throw new ForbiddenException();
+    return this.docs.pendientes(orgId, u.doctorId, u.userType === 'doctor');
   }
 }
 

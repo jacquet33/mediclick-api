@@ -194,7 +194,7 @@
     const copia = [`Paciente: ${nombre}`, ...datos.filter(([k, v]) => v && k !== 'Teléfono').map(([k, v]) => `${k}: ${v}`)].join('\n');
     return `<div class="pac-fijo" role="region" aria-label="Datos del paciente">
       <div class="pf-n"><b>${e(nombre)}</b>${alergias ? `<span class="pf-al">⚠️ Alergias: ${e(alergias)}</span>` : ''}
-        <button type="button" class="btn btn-sm btn-outline" data-copia="${e(copia)}" onclick="navigator.clipboard.writeText(this.dataset.copia).then(()=>{this.textContent='✓ Copiado';setTimeout(()=>{this.textContent='Copiar datos'},1500)})">Copiar datos</button></div>
+        <button type="button" class="btn btn-sm btn-outline" data-copia="${e(copia)}" onclick="navigator.clipboard.writeText(this.dataset.copia).then(()=>{this.textContent='✓ Copiado';setTimeout(()=>{this.textContent='Copiar datos'},1500)})">Copiar datos</button>${window.lugarEstudios && p.id ? window.lugarEstudios({ patient_id: p.id, patient_name: nombre, encabezado: true }) : ''}</div>
       <div class="pf-d">${datos.map(([k, v]) => `<span><small>${k}</small>${v ? e(v) : '<em>sin cargar</em>'}</span>`).join('')}</div></div>`;
   };
 

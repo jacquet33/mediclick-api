@@ -122,7 +122,7 @@ import { ActivityService } from './modules/activity/activity.service';
 import { AdminActivityController, OnboardingPublicController } from './modules/activity/activity.controller';
 import { GrowthController } from './modules/growth/growth.controller';
 import { AiController } from './modules/ai/ai.controller';
-import { PatientDocumentsController, MyDocumentsController } from './modules/documents/documents.controller';
+import { PatientDocumentsController, MyDocumentsController, EstudiosController } from './modules/documents/documents.controller';
 import { WhatsappReminderController } from './modules/reminders/whatsapp-reminder.controller';
 import { DashboardController } from './modules/dashboard/dashboard.controller';
 import { WidgetController } from './modules/widget/widget.controller';
@@ -251,7 +251,7 @@ class HealthController {
     AuditController,
     ConsentController,
     OnboardingController,
-    PatientDocumentsController, MyDocumentsController, AiController, GrowthController, AdminActivityController, OnboardingPublicController, WhatsappReminderController, ReminderCronController,
+    PatientDocumentsController, MyDocumentsController, EstudiosController, AiController, GrowthController, AdminActivityController, OnboardingPublicController, WhatsappReminderController, ReminderCronController,
     DashboardController,
     WidgetController,
     OdontologiaController,
