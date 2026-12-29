@@ -24,14 +24,12 @@ import { PlanesService } from '../subscriptions/planes.service';
  *   Si no podés asistir, avisá al consultorio.
  */
 /** Plantillas del seguimiento post-consulta: si no están aprobadas, se reintenta más tarde (nunca hello_world) */
-const SIN_HELLO_WORLD = ['resumen_consulta', 'resumen_consulta_v2', 'resumen_consulta_v3', 'seguimiento_consulta', 'control_turno', 'turno_cancelado_consultorio', 'turno_disponible_espera', 'ausente_reprogramar', 'receta_disponible'];
+const SIN_HELLO_WORLD = ['indicaciones_turno', 'seguimiento_consulta', 'control_turno', 'turno_cancelado_consultorio', 'turno_disponible_espera', 'ausente_reprogramar', 'receta_disponible'];
 
 /** Plantillas nuevas y la anterior equivalente a usar mientras Meta no las apruebe (mismas variables) */
 const PLANTILLA_PREVIA: Record<string, string> = {
   recordatorio_turno_botones: 'recordatorio_turno',
   turno_reprogramado: 'confirmacion_turno',
-  resumen_consulta_v3: 'resumen_consulta_v2',
-  resumen_consulta_v2: 'resumen_consulta',
 };
 
 @Injectable()
@@ -471,14 +469,14 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Mensaje libre (gratis): solo sale si el paciente escribió en las últimas ~24 h. Si no, lanza SIN_VENTANA; nunca usa una plantilla paga. */
-  async enviarLibre(to: string, texto: string, cred: CredWa | null): Promise<string | null> {
-    return (await this.enviarAhorrando(cred, to, [], undefined, texto, true)).wamid;
+  async enviarLibre(to: string, texto: string, cred: CredWa | null, link?: { texto: string; url: string }): Promise<string | null> {
+    return (await this.enviarAhorrando(cred, to, [], undefined, texto, true, undefined, link)).wamid;
   }
 
   /** Código corto del turno para que el paciente lo mande por WhatsApp (6 caracteres del id) */
   static codigoTurno(id: string): string { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
 
-  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string, sinCosto = false, botones?: string[]): Promise<{ wamid: string | null; cobrable: boolean }> {
+  private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string, sinCosto = false, botones?: string[], link?: { texto: string; url: string }): Promise<{ wamid: string | null; cobrable: boolean }> {
     if (cred) {
       const v = await this.ventana(cred, numero);
       if (v?.from_phone) {
@@ -487,7 +485,10 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
             method: 'POST',
             headers: { Authorization: `Bearer ${cred.token}`, 'Content-Type': 'application/json' },
             // Dentro de las 24 h los mensajes con botones también son gratis (no son plantilla)
-            body: JSON.stringify(botones?.length
+            body: JSON.stringify(link
+              ? { messaging_product: 'whatsapp', to: v.from_phone, type: 'interactive', interactive: { type: 'cta_url', body: { text: texto.slice(0, 1000) },
+                  action: { name: 'cta_url', parameters: { display_text: link.texto.slice(0, 20), url: link.url } } } }
+              : botones?.length
               ? { messaging_product: 'whatsapp', to: v.from_phone, type: 'interactive', interactive: { type: 'button', body: { text: texto.slice(0, 1000) },
                   action: { buttons: botones.slice(0, 3).map((t, i) => ({ type: 'reply', reply: { id: `b${i}`, title: t.slice(0, 20) } })) } } }
               : { messaging_product: 'whatsapp', to: v.from_phone, type: 'text', text: { body: texto.slice(0, 1000) } }),

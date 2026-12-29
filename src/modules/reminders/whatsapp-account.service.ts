@@ -18,12 +18,6 @@ export const PLANTILLAS = [
   },
   // Seguimiento post-consulta. El texto no incluye datos de salud: el detalle se abre en el link (con parte del DNI).
   {
-    name: 'resumen_consulta',
-    text: 'Hola {{1}}, Dr/a. {{2}} te dejó el resumen de tu consulta del {{3}}, con las indicaciones y el próximo control. Para verlo tocá el botón y confirmá tu identidad.',
-    example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
-    buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
-  },
-  {
     name: 'seguimiento_consulta',
     text: 'Hola {{1}}, ¿cómo seguís después de tu consulta del {{2}} con Dr/a. {{3}}? Elegí una opción y tu respuesta le llega al consultorio.',
     example: ['Juan', 'jueves 12/11', 'Ana Pérez'],
@@ -77,19 +71,13 @@ export const PLANTILLAS = [
     example: ['Juan', '10:00', 'Ana Pérez'],
     buttons: [{ type: 'URL', text: 'Sacar nuevo turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
   },
-  // Resumen de consulta, texto nuevo (la primera versión fue rechazada por Meta)
+  // Indicaciones de la consulta. Mismo formato que receta_disponible (aprobada como utilidad): una acción concreta ligada al turno.
+  // Las versiones "tu resumen está disponible" (v1 a v3) fueron rechazadas por Meta con INCORRECT_CATEGORY: no volver a enviarlas.
   {
-    name: 'resumen_consulta_v2',
-    text: 'Hola {{1}}, Dr/a. {{2}} dejó disponible el resumen de tu consulta del {{3}}. Para verlo tocá el botón; te vamos a pedir parte de tu DNI.',
+    name: 'indicaciones_turno',
+    text: 'Hola {{1}}, Dr/a. {{2}} te envió las indicaciones de tu turno del {{3}}. Desde el botón las ves y las guardás. Por seguridad te pide parte de tu DNI.',
     example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
-    buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
-  },
-  // v3: texto de aviso de servicio (Meta rechazó v1 y v2 por "Category mismatch")
-  {
-    name: 'resumen_consulta_v3',
-    text: 'Hola {{1}}, el resumen de tu consulta con Dr/a. {{2}} del {{3}} ya está disponible. Podés verlo desde el botón; por seguridad te vamos a pedir parte de tu DNI.',
-    example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
-    buttons: [{ type: 'URL', text: 'Ver resumen', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
+    buttons: [{ type: 'URL', text: 'Ver mis indicaciones', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
   },
   // Receta electrónica (cuando se habilite ReNaPDiS)
   {

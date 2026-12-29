@@ -48,7 +48,7 @@
       <p id="csErr" class="error" style="min-height:0;margin-bottom:8px"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-outline" id="csSolo" style="flex:1">Solo finalizar</button>
-        <button class="btn btn-primary" id="csOk" style="flex:2">${yaEnviado ? 'Guardar cambios' : opts.status === 'completed' && s.id ? 'Guardar y enviar' : 'Finalizar y enviar'}</button>
+        <button class="btn btn-primary" id="csOk" style="flex:2">${yaEnviado ? 'Guardar cambios' : opts.status === 'completed' && s.id  ? 'Guardar y enviar' : puedeEnviar && d.envio === 'manual' ? 'Finalizar y abrir WhatsApp' : 'Finalizar y enviar'}</button>
       </div>`;
     sheet.querySelector('[data-x]').onclick = () => cerrar(false);
 
@@ -66,7 +66,7 @@
           <span><b>Enviar por WhatsApp</b> al <input id="csTel" value="${tel}" placeholder="Celular" style="border:none;border-bottom:1.5px dashed #C9D3CE;background:none;font:inherit;font-weight:600;width:150px;padding:0 2px">
           ${d.envio ? `<small data-costo="${e(d.envio)}" style="display:block;font-weight:600;margin:4px 0;color:${d.envio === 'gratis' ? '#1B7F4B' : '#9A5B00'}">${{
             gratis: '✓ Sale solo y sin costo: el paciente escribió en las últimas 24 hs.',
-            manual: 'No hay un chat iniciado con el paciente en las últimas 24 hs. Para que no tenga costo, al finalizar te damos un botón que abre WhatsApp con el mensaje listo y lo enviás vos.',
+            manual: 'No hay un chat iniciado con el paciente en las últimas 24 hs. Para que no tenga costo, al finalizar se abre WhatsApp con el mensaje listo y lo enviás vos.',
             pago: '⚠️ Este envío tendrá un costo (Meta cobra unos US$ 0,03) porque no hay un chat iniciado con el paciente en las últimas 24 hs.' }[d.envio] || ''}</small>` : ''}
           <small class="muted" style="display:block">Resumen hoy · “¿Cómo seguís?” a los ${d.config.seguimientoDias} días · aviso ${d.config.controlAvisoDias} días antes del control</small></span></label>
         ${d.consentimiento ? `<p class="muted" style="font-size:12px;margin:8px 0 0 30px">✓ El paciente aceptó recibirlo ${d.consentimientoOrigen === 'reserva' ? 'al reservar el turno' : 'en el consultorio'}.</p>`
@@ -97,6 +97,9 @@
       const vacio = !body.loQueVimos.trim() && !body.indicaciones.trim() && !body.controlFecha && !body.controlConEstudios;
       const ok = $('csOk'), solo = $('csSolo');
       ok.disabled = solo.disabled = true;
+      // La ventana se abre en el mismo toque (si no, el navegador la bloquea) y después se le pone el chat del paciente
+      const chat = body.enviar && d.envio === 'manual' && !vacio ? window.open('', '_blank') : null;
+      const cerrarChat = () => { try { chat && chat.close(); } catch {} };
       try {
         if (!enviarResumen && vacio) {
           if (!['completed'].includes(opts.status)) await apiFetch(`/api/v1/appointments/${apptId}/status`, { method: 'PUT', body: { status: 'completed' } }).catch((x) => { if (!/transici|completed/i.test(x.message)) throw x; });
@@ -104,10 +107,12 @@
         }
         if (vacio) { err.textContent = 'Completá al menos un campo, o tocá “Solo finalizar”.'; ok.disabled = solo.disabled = false; return; }
         const r = await apiFetch(`/api/v1/seguimiento/turno/${apptId}`, { method: 'POST', body });
+        if (!(body.enviar && !r.resumenEnviado && r.manual)) cerrarChat();
         if (body.enviar && !r.resumenEnviado) {
           const m = r.manual;
+          if (m && chat && !chat.closed) { try { chat.opener = null; chat.location.href = `https://wa.me/${m.telefono}?text=${encodeURIComponent(m.texto)}`; } catch {} }
           sheet.innerHTML = m
-            ? `<h2>Falta enviarlo</h2><p class="muted" style="margin:8px 0 14px">La consulta y las indicaciones quedaron guardadas. Tocá el botón: se abre WhatsApp con el mensaje escrito para el paciente y solo tenés que enviarlo.</p>
+            ? `<h2>Falta enviarlo</h2><p class="muted" style="margin:8px 0 14px">La consulta y las indicaciones quedaron guardadas. ${chat ? 'Se abrió WhatsApp con el mensaje escrito: solo tenés que enviarlo. Si no se abrió, tocá el botón.' : 'Tocá el botón: se abre WhatsApp con el mensaje escrito para el paciente y solo tenés que enviarlo.'}</p>
               <a class="btn btn-primary" data-wa target="_blank" rel="noopener" style="display:flex;justify-content:center;text-align:center;text-decoration:none" href="https://wa.me/${e(m.telefono)}?text=${encodeURIComponent(m.texto)}">Enviar por WhatsApp</a>
               <p class="muted" style="font-size:12px;margin:10px 0">Por qué no salió solo: ${e(r.error || '')}.</p><button class="btn btn-outline" style="width:100%">Listo</button>`
             : `<h2>Consulta cerrada</h2><p class="muted" style="margin:8px 0 14px">El resumen quedó guardado pero el WhatsApp no salió: ${e(r.error || 'se reintenta automáticamente')}.</p><button class="btn btn-primary" style="width:100%">Listo</button>`;
@@ -116,7 +121,7 @@
         }
         if (typeof showToast === 'function') showToast(body.enviar ? '✓ Consulta cerrada y resumen enviado por WhatsApp' : '✓ Consulta cerrada');
         cerrar(true);
-      } catch (x) { err.textContent = x.message; ok.disabled = solo.disabled = false; }
+      } catch (x) { cerrarChat(); err.textContent = x.message; ok.disabled = solo.disabled = false; }
     };
     $('csOk').onclick = () => guardar(true);
     $('csSolo').onclick = () => guardar(false);

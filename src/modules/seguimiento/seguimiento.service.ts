@@ -40,7 +40,7 @@ export function respuestaSeguimiento(texto: string): 'mejor' | 'igual' | 'peor' 
 
 /**
  * Seguimiento post-consulta por WhatsApp:
- * 1. Resumen el mismo día (plantilla resumen_consulta, con link; el texto no tiene datos de salud).
+ * 1. Resumen el mismo día (plantilla indicaciones_turno, con link; el texto no tiene datos de salud).
  * 2. Seguimiento a los X días (plantilla seguimiento_consulta, botones Mejor / Igual / Peor).
  * 3. Aviso del control unas semanas antes (plantilla control_turno, botón para reservar).
  * 4. Pedido de reseña si responde que está mejor (texto libre, dentro de la ventana de 24 h que abre su respuesta).
@@ -261,7 +261,11 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
 
   /** Texto del resumen para mandar como mensaje común (sin datos de salud: el contenido se ve en el link con parte del DNI) */
   private textoResumen(c: any) {
-    return `Hola ${c.first_name || ''}, te enviamos el resumen y las indicaciones de tu consulta con Dr/a. ${c.medico} del ${this.fechaCorta(c.fecha_turno)}: ${this.base}/consulta/${c.token}\n\nPor seguridad te va a pedir parte de tu DNI.`;
+    return `${this.saludoResumen(c)}\n\n${this.base}/consulta/${c.token}\n\nPor seguridad te va a pedir parte de tu DNI.`;
+  }
+
+  private saludoResumen(c: any) {
+    return `Hola ${c.first_name || ''}, Dr/a. ${c.medico} te envió las indicaciones de tu consulta del ${this.fechaCorta(c.fecha_turno)}.`;
   }
 
   /** Primero gratis (si el paciente escribió en las últimas 24 h); si no, la plantilla paga, que el modo sin costo bloquea */
@@ -269,10 +273,11 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     const cred = await this.cuentas.credenciales(c.doctor_id);
     let wamid: string | null;
     try {
-      wamid = await this.wa.enviarLibre(String(c.telefono || '').replace(/\D/g, ''), this.textoResumen(c), cred);
+      wamid = await this.wa.enviarLibre(String(c.telefono || '').replace(/\D/g, ''), 
+        `${this.saludoResumen(c)}\n\nPor seguridad te va a pedir parte de tu DNI.`, cred, { texto: 'Ver mis indicaciones', url: `${this.base}/consulta/${c.token}` });
     } catch (e: any) {
       if (e?.message !== 'SIN_VENTANA') throw e;
-      return this.plantilla(c, 'resumen_consulta_v3', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
+      return this.plantilla(c, 'indicaciones_turno', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
     }
     await this.planes.registrarEnvio(c.doctor_id, 'resumen', c.telefono, c.appointment_id, wamid, false);
     return wamid;
@@ -626,7 +631,43 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       control: c.control_iso ? { fecha: c.control_iso, texto: this.cuandoControl(c.control_iso) }
         : c.control_con_estudios ? { fecha: null, conEstudios: true, estudios: c.control_estudios || null, texto: 'cuando tengas los resultados de los estudios' + (c.control_estudios ? ` (${c.control_estudios})` : '') } : null,
       reservar: c.public_slug ? `${this.base}/reservar/${c.public_slug}` : null,
+      foto: c.avatar_url || null,
+      whatsapp: await this.whatsappConsultorio(c.doctor_id),
     };
+  }
+
+  /** Número del consultorio para que el paciente escriba si tiene dudas (y así quede abierta la ventana de 24 h) */
+  private async whatsappConsultorio(doctorId: string): Promise<string | null> {
+    const propio = await this.db.queryOne<any>(`SELECT display_phone FROM doctor_whatsapp_accounts WHERE doctor_id = $1`, [doctorId]).catch(() => null);
+    const n = String((propio || await this.cuentas.cuentaCompartida(doctorId))?.display_phone || '').replace(/\D/g, '');
+    return n.length >= 10 ? n : null;
+  }
+
+  /** PDF para guardar o imprimir. Pide la misma verificación que la página. */
+  async publicoPdf(token: string, digitos: string): Promise<Buffer> {
+    const d = await this.publicoVer(token, digitos);
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const PDFDocument = require('pdfkit');
+    const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: 'Indicaciones de tu consulta' } });
+    const partes: Buffer[] = [];
+    doc.on('data', (b: Buffer) => partes.push(b));
+    const fin = new Promise<Buffer>((ok) => doc.on('end', () => ok(Buffer.concat(partes))));
+    doc.font('Helvetica-Bold').fontSize(20).fillColor('#16233A').text('Indicaciones de tu consulta');
+    doc.moveDown(0.3).font('Helvetica').fontSize(11).fillColor('#4E5A6E')
+      .text([d.paciente, `Consulta del ${d.fecha}`].filter(Boolean).join(' · '))
+      .text([`Dr/a. ${d.medico}`, d.especialidad, d.consultorio].filter(Boolean).join(' · '));
+    doc.moveDown(0.8).moveTo(56, doc.y).lineTo(539, doc.y).strokeColor('#D5DCE8').stroke();
+    const seccion = (t: string, x?: string | null) => {
+      if (!x) return;
+      doc.moveDown(1).font('Helvetica-Bold').fontSize(12).fillColor('#1E3A5F').text(t);
+      doc.moveDown(0.3).font('Helvetica').fontSize(12).fillColor('#16233A').text(x, { lineGap: 4 });
+    };
+    seccion('Indicaciones', d.indicaciones);
+    seccion('Lo que vimos', d.loQueVimos);
+    seccion('Próximo control', d.control && d.control.texto.charAt(0).toUpperCase() + d.control.texto.slice(1));
+    doc.moveDown(2).fontSize(9).fillColor('#4E5A6E').text('Este resumen es personal y no reemplaza la consulta médica. Si tenés una urgencia, acudí a una guardia o llamá al 107.');
+    doc.end();
+    return fin;
   }
 
   // ═══════════════════════════ Panel ═══════════════════════════

@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#16233A">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Resumen de tu consulta — TusRecetasMed</title>
-<meta property="og:title" content="Resumen de tu consulta">
+<title>Indicaciones de tu consulta — TusRecetasMed</title>
+<meta property="og:title" content="Indicaciones de tu consulta">
 <meta property="og:description" content="Abrí el resumen de tu consulta, las indicaciones y tu próximo control.">
 <meta property="og:site_name" content="TusRecetasMed">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,6 +39,22 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 .control{display:flex;align-items:center;gap:14px}
 .control .ico{width:48px;height:48px;border-radius:14px;background:#E3EDFA;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
 .control b{font-size:16px}
+h2{font-size:18px;font-weight:700;margin-bottom:8px;letter-spacing:-.2px}
+.grande{font-size:17px}
+.pasos{list-style:none}
+.pasos li+li{border-top:1px solid var(--arena)}
+.pasos button{display:flex;gap:14px;align-items:flex-start;width:100%;padding:15px 0;background:none;border:none;text-align:left;font:500 17px/1.45 Inter,system-ui,sans-serif;color:inherit;cursor:pointer}
+.pasos li:last-child button{padding-bottom:2px}
+.pasos i{flex:none;width:26px;height:26px;border:2px solid var(--lavanda);border-radius:50%;display:grid;place-items:center;transition:background .15s}
+.pasos [aria-pressed=true] i{background:var(--lavanda)}
+.pasos [aria-pressed=true] i::after{content:'';width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.pasos [aria-pressed=true] span{color:var(--soft)}
+.acc{display:flex;gap:10px;margin-bottom:14px}
+.acc>*{flex:1;min-width:0;display:flex}
+.acc button,.acc a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:10px 6px;border:none;border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);color:var(--lavanda);font:600 13px/1.2 Inter,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+.acc [aria-pressed=true]{background:var(--lavanda);color:#fff}
+.btn-2{background:none;color:var(--lavanda);border:1.5px solid var(--arena);margin-top:10px}
+:focus-visible{outline:3px solid var(--lavanda);outline-offset:3px;border-radius:8px}
 .foot{margin-top:auto;text-align:center;font-size:11px;color:var(--soft);padding:18px 8px 6px;line-height:1.5}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
@@ -51,7 +67,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--crema);min-height
 <div class="wrap">
   <div class="header">
     <div class="brand">TusRecetasMed</div>
-    <h1 id="titulo">Resumen de tu consulta</h1>
+    <h1 id="titulo">Indicaciones de tu consulta</h1>
     <p id="sub"></p>
   </div>
   <div id="app"><div class="spinner"></div></div>
@@ -94,7 +110,7 @@ async function inicio(){
     <p class="muted" style="margin-top:6px">Ingresá ${que}.</p>
     <form id="f" autocomplete="off"><div class="digits" id="dg">${Array.from({length:v.digitos},(_, i)=>`<input inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Dígito ${i+1}">`).join('')}</div>
     <div class="err" id="err"></div>
-    <button class="btn" id="b" type="submit" style="margin-top:10px">Ver mi resumen</button></form></div>`;
+    <button class="btn" id="b" type="submit" style="margin-top:10px">Ver mis indicaciones</button></form></div>`;
   const ins=[...document.querySelectorAll('#dg input')];
   ins.forEach((x,i)=>{
     x.addEventListener('input',()=>{x.value=x.value.replace(/\D/g,'').slice(-1);if(x.value&&ins[i+1])ins[i+1].focus();if(ins.every(y=>y.value))ver(ins)});
@@ -113,7 +129,7 @@ async function ver(ins){
   enviando=true;const b=document.getElementById('b');b.disabled=true;
   try{
     const d=await api('/ver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({digitos:dig})});
-    mostrar(d);
+    mostrar(d,dig);
   }catch(e){
     document.getElementById('err').textContent=e.message;
     const g=document.getElementById('dg');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');
@@ -122,19 +138,60 @@ async function ver(ins){
   }finally{enviando=false}
 }
 
-function mostrar(d){
+// Una indicación por renglón u oración, con el texto tal cual lo escribió el médico
+function pasos(t){
+  return String(t||'').split(/\n+/).flatMap(l=>l.replace(/\b(Dr|Dra|Lic|Sr|Sra|Prof|Av|Ej|Bs|St|Sta)\. /g,'$1.\u0001').split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/)).map(x=>x.replace(/\u0001/g,' ').trim()).filter(Boolean);
+}
+const clave='ind_'+token.slice(0,10);
+const hechos=()=>{try{return JSON.parse(localStorage.getItem(clave)||'[]')}catch{return[]}};
+function tildar(b,i){
+  const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);
+  const h=new Set(hechos());on?h.add(i):h.delete(i);try{localStorage.setItem(clave,JSON.stringify([...h]))}catch{}
+}
+let hablando=false;
+function escuchar(b,texto){
+  const s=window.speechSynthesis;const lab=b.querySelector('span');
+  const fin=()=>{hablando=false;lab.textContent='Escuchar';b.setAttribute('aria-pressed','false')};
+  if(hablando){s.cancel();return fin()}
+  const u=new SpeechSynthesisUtterance(texto);u.lang='es-AR';u.rate=.92;
+  const v=s.getVoices().find(x=>x.lang==='es-AR')||s.getVoices().find(x=>/^es/.test(x.lang));if(v)u.voice=v;
+  u.onend=u.onerror=fin;s.cancel();s.speak(u);hablando=true;lab.textContent='Detener';b.setAttribute('aria-pressed','true');
+}
+function agendar(d){
+  const f=d.control.fecha.replace(/-/g,''),n=new Date(d.control.fecha+'T12:00:00Z');n.setUTCDate(n.getUTCDate()+1);
+  const q=x=>String(x||'').replace(/([,;\\])/g,'\\$1').replace(/\n/g,' ');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TusRecetasMed//ES','BEGIN:VEVENT','UID:'+token.slice(0,12)+'@tusrecetasmed.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),
+    'DTSTART;VALUE=DATE:'+f,'DTEND;VALUE=DATE:'+n.toISOString().slice(0,10).replace(/-/g,''),'SUMMARY:'+q('Control con Dr/a. '+d.medico),'DESCRIPTION:'+q('Fecha sugerida para el control. Acordate de reservar el turno'+(d.reservar?': '+d.reservar:'.')),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='control.ics';a.click();
+}
+const I={oir:'<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/>',pdf:'<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/>',wa:'<path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8L4 20z"/>',cal:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 11h16M8 3v4M16 3v4"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+
+function mostrar(d,dig){
   document.getElementById('titulo').textContent=`Hola${d.paciente?', '+d.paciente:''}`;
   document.getElementById('sub').textContent=`Consulta del ${d.fecha} con Dr/a. ${d.medico}${d.especialidad?' · '+d.especialidad:''}`;
-  let h='';
-  if(d.loQueVimos) h+=`<div class="card"><div class="label">🩺 Lo que vimos</div><div class="txt">${esc(d.loQueVimos)}</div></div>`;
-  if(d.indicaciones) h+=`<div class="card"><div class="label">📋 Indicaciones</div><div class="txt">${esc(d.indicaciones)}</div></div>`;
-  if(d.control) h+=`<div class="card"><div class="label">📅 Próximo control</div>
-    <div class="control"><div class="ico">🗓️</div><div><b>${esc(d.control.texto.charAt(0).toUpperCase()+d.control.texto.slice(1))}</b><p class="muted">${d.control.conEstudios?'Cuando tengas los resultados, reservá tu turno y llevalos a la consulta.':'Te avisamos por WhatsApp unas semanas antes.'}</p></div></div>
-    ${d.reservar?`<a class="btn btn-ok" style="margin-top:16px" href="${esc(d.reservar)}">Reservar mi turno de control</a>`:''}</div>`;
+  const p=pasos(d.indicaciones),h0=hechos();let h='';
+  if(p.length) h+=`<div class="card"><h2>Qué tenés que hacer</h2>
+    ${p.length>1?`<p class="muted" style="margin-bottom:6px">Tocá cada una para ir tildándola.</p><ul class="pasos">${p.map((x,i)=>`<li><button type="button" aria-pressed="${h0.includes(i)}" data-p="${i}"><i aria-hidden="true"></i><span>${esc(x)}</span></button></li>`).join('')}</ul>`:`<div class="txt grande">${esc(d.indicaciones)}</div>`}
+    </div>`;
+  if(p.length||d.loQueVimos) h+=`<div class="acc">
+    ${window.speechSynthesis&&p.length?`<button type="button" id="oir" aria-pressed="false">${svg('oir')}<span>Escuchar</span></button>`:''}
+    <form method="post" target="_blank" action="/api/v1/public/consulta/${encodeURIComponent(token)}/pdf"><input type="hidden" name="digitos" value="${esc(dig)}"><button type="submit">${svg('pdf')}<span>Guardar PDF</span></button></form>
+    ${d.whatsapp?`<a href="https://wa.me/${esc(d.whatsapp)}?text=${encodeURIComponent(`Hola, soy ${d.paciente||''}. Tengo una duda sobre las indicaciones de mi consulta del ${d.fecha}: `)}" target="_blank" rel="noopener">${svg('wa')}<span>Tengo una duda</span></a>`:''}</div>`;
+  if(d.control) h+=`<div class="card"><h2>Tu próximo control</h2>
+    <p class="txt"><b>${esc(d.control.texto.charAt(0).toUpperCase()+d.control.texto.slice(1))}</b></p><p class="muted" style="margin-top:4px">${d.control.conEstudios?'Cuando tengas los resultados, reservá tu turno y llevalos a la consulta.':'Es la fecha sugerida: todavía falta reservar el turno.'}</p>
+    ${d.reservar?`<a class="btn btn-ok" style="margin-top:16px" href="${esc(d.reservar)}">Reservar mi turno</a>`:''}
+    ${d.control.fecha?`<button type="button" class="btn btn-2" id="cal">${svg('cal')}Agregar a mi calendario</button>`:''}</div>`;
+  if(d.loQueVimos) h+=`<div class="card"><h2>Lo que vimos en la consulta</h2><div class="txt">${esc(d.loQueVimos)}</div></div>`;
   if(!h) h='<div class="card"><p class="txt">El consultorio todavía no cargó el detalle de esta consulta.</p></div>';
-  h+=`<div class="card"><p class="muted">¿Dudas sobre las indicaciones? Respondé el WhatsApp del consultorio. ${esc(d.consultorio||'')}</p></div>`;
+  if(!d.whatsapp) h+=`<div class="card"><p class="muted">¿Dudas sobre las indicaciones? Comunicate con el consultorio. ${esc(d.consultorio||'')}</p></div>`;
   app.innerHTML=h;
+  app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>tildar(b,+b.dataset.p));
+  const o=document.getElementById('oir');if(o)o.onclick=()=>escuchar(o,'Indicaciones de Doctor o Doctora '+d.medico+'. '+p.join(' '));
+  const c=document.getElementById('cal');if(c)c.onclick=()=>agendar(d);
+  scrollTo(0,0);
 }
+addEventListener('pagehide',()=>{try{speechSynthesis.cancel()}catch{}});
 inicio();
 </script>
 </body>

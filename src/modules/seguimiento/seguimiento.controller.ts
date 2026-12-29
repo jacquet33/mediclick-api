@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { SeguimientoService, CierreConsultaDto } from './seguimiento.service';
 import { CurrentUser, OrgId } from '../../common/decorators/current-user.decorator';
 import { AuthUser, Public } from '../../common/guards/auth.guard';
@@ -90,4 +91,11 @@ export class SeguimientoPublicoController {
   @StrictThrottle()
   @Post(':token/ver')
   ver(@Param('token') token: string, @Body() b: { digitos?: string }) { return this.s.publicoVer(token, String(b?.digitos || '')); }
+
+  @StrictThrottle()
+  @Post(':token/pdf')
+  async pdf(@Param('token') token: string, @Body() b: { digitos?: string }, @Res() res: Response) {
+    const pdf = await this.s.publicoPdf(token, String(b?.digitos || ''));
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="indicaciones.pdf"', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).send(pdf);
+  }
 }
