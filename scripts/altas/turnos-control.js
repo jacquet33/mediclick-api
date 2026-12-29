@@ -1,17 +1,16 @@
-// SOLO LECTURA. Zona horaria y datos incompletos: solo cantidades.
+// SOLO LECTURA. Control después de publicar: cantidades, cruces, candados y plantilla de Meta. Sin datos personales.
 const { Pool } = require('pg');
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await db.query('BEGIN TRANSACTION READ ONLY');
-  const v = async (t, q) => { try { await db.query('SAVEPOINT s'); console.log(`ALTA ${t}=${(await db.query(q)).rows[0].n}`); } catch (e) { await db.query('ROLLBACK TO s'); console.log(`ALTA ${t}=no_aplica`); } };
-  console.log(`ALTA proceso_tz=${process.env.TZ || '-'} real=${Intl.DateTimeFormat().resolvedOptions().timeZone} ROL=${process.env.ROL || '-'}`);
-  await v('base_tz', `SELECT current_setting('timezone') n`);
-  for (const c of ['dni', 'date_of_birth', 'phone', 'insurance_provider', 'last_name', 'gender', 'email']) await v('pacientes_sin_' + c, `SELECT count(*)::int n FROM patients WHERE ${c} IS NULL OR trim(${c}::text) = ''`);
-  await v('texto_null_en_pacientes', `SELECT count(*)::int n FROM patients WHERE lower(concat_ws('|', first_name, last_name, dni, phone, email, insurance_provider, insurance_number)) ~ '(^|\\|)(null|undefined|nan|none)(\\||$)'`);
-  await v('nacimiento_imposible', `SELECT count(*)::int n FROM patients WHERE date_of_birth > current_date OR date_of_birth < '1900-01-01'`);
-  await v('historia_fecha_futura', `SELECT count(*)::int n FROM medical_records WHERE date::date > (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`);
-  await v('historia_fecha_distinta_al_dia', `SELECT count(*)::int n FROM medical_records WHERE abs(date::date - (created_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date) = 1`);
-  await v('turno_termina_antes_de_empezar', `SELECT count(*)::int n FROM appointments WHERE end_time <= start_time`);
-  await v('texto_null_en_historias', `SELECT count(*)::int n FROM medical_records WHERE lower(trim(concat_ws('|', chief_complaint, diagnosis, instructions, findings))) ~ '(^|\\|)(null|undefined|nan)(\\||$)'`);
+  for (const t of ['doctors', 'patients', 'appointments', 'medical_records', 'patient_documents', 'prescriptions']) console.log(`ALTA filas_${t}=${(await db.query(`SELECT count(*)::int n FROM ${t}`)).rows[0].n}`);
+  for (const t of ['medical_records', 'appointments', 'patient_documents']) console.log(`ALTA cruce_${t}=${(await db.query(`SELECT count(*)::int n FROM ${t} x JOIN patients p ON p.id = x.patient_id WHERE p.organization_id <> x.organization_id`)).rows[0].n}`);
+  for (const x of (await db.query(`SELECT conname, convalidated v FROM pg_constraint WHERE conname ~ '(paciente_consultorio|turno_paciente|consulta_paciente)_fk$'`)).rows) console.log(`ALTA candado ${x.conname} validado=${x.v}`);
+  for (const x of (await db.query(`SELECT filename FROM schema_migrations WHERE filename ~ '^07[2-9]'`)).rows) console.log(`ALTA migracion ${x.filename}`);
+  const f = (await db.query(`SELECT count(*)::int n FROM appointments WHERE date >= (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AND status IN ('confirmed','pending')`)).rows[0]; console.log(`ALTA turnos_por_venir=${f.n}`);
+  for (const c of (await db.query(`SELECT waba_id, pgp_sym_decrypt(token_enc, $1) t FROM doctor_whatsapp_accounts`, [process.env.ENCRYPTION_KEY])).rows) {
+    const j = await (await fetch(`https://graph.facebook.com/v21.0/${c.waba_id}/message_templates?name=indicaciones_turno&fields=name,status,category,rejected_reason`, { headers: { Authorization: `Bearer ${c.t}` } })).json();
+    console.log(`ALTA plantilla ${(j.data || []).map((x) => `${x.name} estado=${x.status} categoria=${x.category} motivo=${x.rejected_reason || '-'}`).join(' ') || 'todavia_no'}`);
+  }
   await db.query('ROLLBACK'); await db.end();
 })().catch(() => { console.log('ALTA error de consulta'); process.exit(1); });
