@@ -123,7 +123,11 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
               control_aviso_at, control_avisado_at, control_reservado_at
          FROM consulta_seguimientos WHERE appointment_id = $1`, [apptId]);
     const cfg = await this.ajustes(t.doctor_id);
+    // Cómo va a salir el resumen: gratis (ventana abierta), a mano (modo sin costo) o con costo de Meta
+    const abierta = await this.wa.ventana(await this.cuentas.credenciales(t.doctor_id), WhatsappReminderService.normalizarCelular(String(t.telefono || '')) || '');
+    const envio = abierta ? 'gratis' : (await this.wa.soloGratis(t.doctor_id)) ? 'manual' : 'pago';
     return {
+      envio,
       paciente: `${t.first_name || ''} ${t.last_name || ''}`.trim(),
       telefono: t.telefono || '',
       consentimiento: !!t.wa_seguimiento_consent_at,
@@ -260,16 +264,18 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     return `Hola ${c.first_name || ''}, te enviamos el resumen y las indicaciones de tu consulta con Dr/a. ${c.medico} del ${this.fechaCorta(c.fecha_turno)}: ${this.base}/consulta/${c.token}\n\nPor seguridad te va a pedir parte de tu DNI.`;
   }
 
-  /** Plantilla o, si el médico usa el modo sin costo, mensaje libre cuando el paciente escribió en las últimas 24 h */
+  /** Primero gratis (si el paciente escribió en las últimas 24 h); si no, la plantilla paga, que el modo sin costo bloquea */
   private async mandarResumen(c: any) {
+    const cred = await this.cuentas.credenciales(c.doctor_id);
+    let wamid: string | null;
     try {
-      return await this.plantilla(c, 'resumen_consulta_v3', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
+      wamid = await this.wa.enviarLibre(String(c.telefono || '').replace(/\D/g, ''), this.textoResumen(c), cred);
     } catch (e: any) {
       if (e?.message !== 'SIN_VENTANA') throw e;
-      const wamid = await this.wa.enviarLibre(String(c.telefono || '').replace(/\D/g, ''), this.textoResumen(c), await this.cuentas.credenciales(c.doctor_id));
-      await this.planes.registrarEnvio(c.doctor_id, 'resumen', c.telefono, c.appointment_id, wamid, false);
-      return wamid;
+      return this.plantilla(c, 'resumen_consulta_v3', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
     }
+    await this.planes.registrarEnvio(c.doctor_id, 'resumen', c.telefono, c.appointment_id, wamid, false);
+    return wamid;
   }
 
   async enviarResumen(id: string): Promise<{ ok: boolean; error?: string; manual?: { telefono: string; texto: string } }> {

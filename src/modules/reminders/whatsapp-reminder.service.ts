@@ -459,6 +459,17 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     return !!r?.wa_solo_gratis;
   }
 
+  /** Último mensaje del paciente a ese número en las últimas ~24 h (ventana abierta: se le puede escribir gratis) */
+  async ventana(cred: CredWa | null, numero: string): Promise<{ from_phone: string } | null> {
+    const n = String(numero || '').replace(/\D/g, '');
+    if (!cred || n.length < 8) return null;
+    return this.db.queryOne<{ from_phone: string }>(
+      `SELECT from_phone FROM whatsapp_events
+        WHERE kind = 'message' AND phone_number_id = $1 AND created_at > now() - interval '23 hours 30 minutes'
+          AND right(regexp_replace(coalesce(from_phone, ''), '\D', '', 'g'), 8) = right($2, 8)
+        ORDER BY created_at DESC LIMIT 1`, [cred.phoneNumberId, n]).catch(() => null);
+  }
+
   /** Mensaje libre (gratis): solo sale si el paciente escribió en las últimas ~24 h. Si no, lanza SIN_VENTANA; nunca usa una plantilla paga. */
   async enviarLibre(to: string, texto: string, cred: CredWa | null): Promise<string | null> {
     return (await this.enviarAhorrando(cred, to, [], undefined, texto, true)).wamid;
@@ -469,11 +480,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
 
   private async enviarAhorrando(cred: CredWa | null, numero: string, vars: string[], plantilla: string | undefined, texto: string, sinCosto = false, botones?: string[]): Promise<{ wamid: string | null; cobrable: boolean }> {
     if (cred) {
-      const v = await this.db.queryOne<{ from_phone: string }>(
-        `SELECT from_phone FROM whatsapp_events
-          WHERE kind = 'message' AND phone_number_id = $1 AND created_at > now() - interval '23 hours 30 minutes'
-            AND right(regexp_replace(coalesce(from_phone, ''), '\D', '', 'g'), 8) = right($2, 8)
-          ORDER BY created_at DESC LIMIT 1`, [cred.phoneNumberId, numero]).catch(() => null);
+      const v = await this.ventana(cred, numero);
       if (v?.from_phone) {
         try {
           const r = await fetch(`https://graph.facebook.com/v21.0/${cred.phoneNumberId}/messages`, {

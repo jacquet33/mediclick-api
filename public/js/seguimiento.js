@@ -64,6 +64,10 @@
       wa.innerHTML = `
         <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer"><input type="checkbox" id="csEnviar" checked style="width:20px;height:20px;accent-color:var(--primary);flex-shrink:0;margin-top:1px">
           <span><b>Enviar por WhatsApp</b> al <input id="csTel" value="${tel}" placeholder="Celular" style="border:none;border-bottom:1.5px dashed #C9D3CE;background:none;font:inherit;font-weight:600;width:150px;padding:0 2px">
+          ${d.envio ? `<small data-costo="${e(d.envio)}" style="display:block;font-weight:600;margin:4px 0;color:${d.envio === 'gratis' ? '#1B7F4B' : '#9A5B00'}">${{
+            gratis: '✓ Sale solo y sin costo: el paciente escribió en las últimas 24 hs.',
+            manual: 'No hay un chat iniciado con el paciente en las últimas 24 hs. Para que no tenga costo, al finalizar te damos un botón que abre WhatsApp con el mensaje listo y lo enviás vos.',
+            pago: '⚠️ Este envío tendrá un costo (Meta cobra unos US$ 0,03) porque no hay un chat iniciado con el paciente en las últimas 24 hs.' }[d.envio] || ''}</small>` : ''}
           <small class="muted" style="display:block">Resumen hoy · “¿Cómo seguís?” a los ${d.config.seguimientoDias} días · aviso ${d.config.controlAvisoDias} días antes del control</small></span></label>
         ${d.consentimiento ? `<p class="muted" style="font-size:12px;margin:8px 0 0 30px">✓ El paciente aceptó recibirlo ${d.consentimientoOrigen === 'reserva' ? 'al reservar el turno' : 'en el consultorio'}.</p>`
           : `<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin-top:10px;cursor:pointer"><input type="checkbox" id="csConsent" style="width:18px;height:18px;accent-color:var(--primary);flex-shrink:0;margin-top:1px">
