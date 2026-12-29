@@ -41,7 +41,7 @@ export function respuestaSeguimiento(texto: string): 'mejor' | 'igual' | 'peor' 
 
 /**
  * Seguimiento post-consulta por WhatsApp:
- * 1. Resumen el mismo día (plantilla indicaciones_turno, con link; el texto no tiene datos de salud).
+ * 1. Resumen el mismo día (plantilla turno_finalizado_indicaciones, con link; el texto no tiene datos de salud).
  * 2. Seguimiento a los X días (plantilla seguimiento_consulta, botones Mejor / Igual / Peor).
  * 3. Aviso del control unas semanas antes (plantilla control_turno, botón para reservar).
  * 4. Pedido de reseña si responde que está mejor (texto libre, dentro de la ventana de 24 h que abre su respuesta).
@@ -277,7 +277,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
         `${this.saludoResumen(c)}\n\nPor seguridad te va a pedir parte de tu DNI.`, cred, { texto: 'Ver mis indicaciones', url: `${this.base}/consulta/${c.token}` });
     } catch (e: any) {
       if (e?.message !== 'SIN_VENTANA') throw e;
-      return this.plantilla(c, 'indicaciones_turno', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
+      return this.plantilla(c, 'turno_finalizado_indicaciones', [c.first_name || 'paciente', c.medico, this.fechaCorta(c.fecha_turno)], c.token, 'resumen');
     }
     await this.planes.registrarEnvio(c.doctor_id, 'resumen', c.telefono, c.appointment_id, wamid, false);
     return wamid;

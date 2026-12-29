@@ -71,11 +71,11 @@ export const PLANTILLAS = [
     example: ['Juan', '10:00', 'Ana Pérez'],
     buttons: [{ type: 'URL', text: 'Sacar nuevo turno', url: '{{BASE}}/reservar/{{1}}', example: ['{{BASE}}/reservar/dra-ana-perez'] }],
   },
-  // Indicaciones de la consulta. Mismo formato que receta_disponible (aprobada como utilidad): una acción concreta ligada al turno.
-  // Las versiones "tu resumen está disponible" (v1 a v3) fueron rechazadas por Meta con INCORRECT_CATEGORY: no volver a enviarlas.
+  // Indicaciones de la consulta. NO mencionar DNI, identidad, seguridad ni códigos: Meta rechazó las cuatro versiones
+  // anteriores (resumen_consulta v1 a v3 e indicaciones_turno) por "contenido de Autenticación". El DNI lo pide la página.
   {
-    name: 'indicaciones_turno',
-    text: 'Hola {{1}}, Dr/a. {{2}} te envió las indicaciones de tu turno del {{3}}. Desde el botón las ves y las guardás. Por seguridad te pide parte de tu DNI.',
+    name: 'turno_finalizado_indicaciones',
+    text: 'Hola {{1}}, tu turno con Dr/a. {{2}} del {{3}} quedó finalizado. Las indicaciones que te dio el profesional están en el botón de abajo.',
     example: ['Juan', 'Ana Pérez', 'jueves 12/11'],
     buttons: [{ type: 'URL', text: 'Ver mis indicaciones', url: '{{BASE}}/consulta/{{1}}', example: ['{{BASE}}/consulta/a1b2c3d4'] }],
   },
