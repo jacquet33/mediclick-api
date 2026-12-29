@@ -354,7 +354,7 @@ function snakeToCamel(obj: any): any {
 
 // Primeras partes de URL que no pueden ser el link corto de un médico
 const RUTAS_RESERVADAS = new Set([
-  'api', 'js', 'css', 'img', 'shots', 'assets', 'public', 'app', 'admin', 'www', 'static',
+  'api', 'listo', 'js', 'css', 'img', 'shots', 'assets', 'public', 'app', 'admin', 'www', 'static',
   'portal', 'medicos', 'para-medicos', 'odontologos', 'odontologia', 'para-odontologos', 'reservar', 'registro', 'turno', 'cobertura', 'farmacia', 'farmacias',
   'privacidad', 'terminos', 'pedido', 'pedidos', 'pedido-tienda', 'farmacia-tienda', 'tienda', 'f', 'verificar-receta', 'receta', 'recetas', 'payment-result', 'index', 'health', 'estado', 'api-docs', 'fiscalizacion', 'seguridad', 'retirar',
   'login', 'ingresar', 'registrarse', 'precios', 'planes', 'ayuda', 'soporte', 'contacto', 'blog', 'favicon',
@@ -369,6 +369,43 @@ async function bootstrapWorker() {
   latir();
   setInterval(latir, 15_000).unref();
   new Logger('Worker').log('Worker listo: tareas programadas y colas (sin HTTP)');
+}
+
+/** true mientras esta copia se está retirando: el balanceador deja de mandarle pedidos */
+let retirando = false;
+
+/**
+ * Apagado sin perder pedidos (hay dos copias de la API detrás del balanceador):
+ *  1) /listo pasa a 503 y el balanceador manda todo a la otra copia; acá se sigue atendiendo mientras se entera
+ *  2) se dejan de aceptar conexiones y se espera a que terminen los pedidos en curso
+ *  3) recién ahí se cierran la base y Redis
+ * No se usa enableShutdownHooks: Nest cierra la base ANTES que el servidor HTTP y los pedidos en curso fallaban.
+ */
+function apagadoSinCortes(app: NestExpressApplication) {
+  const log = new Logger('Apagado');
+  const srv = app.getHttpServer();
+  // Más largo que las conexiones reutilizadas del balanceador (90 s): si no, a veces mandaba un pedido
+  // por una conexión que la API acababa de cerrar.
+  srv.keepAliveTimeout = 95_000;
+  srv.headersTimeout = 100_000;
+  const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  const apagar = async (senal: string) => {
+    if (retirando) return;
+    retirando = true;
+    log.log(`${senal}: me retiro del balanceador`);
+    await espera(Number(process.env.APAGADO_AVISO_MS) || (process.env.NODE_ENV === 'production' ? 8_000 : 0));
+    const cerrado = new Promise<void>((ok) => srv.close(() => ok()));
+    const barrer = setInterval(() => srv.closeIdleConnections(), 250);
+    srv.closeIdleConnections();
+    await Promise.race([cerrado, espera(40_000)]);
+    clearInterval(barrer);
+    await espera(1_000); // tareas que quedaron corriendo después de responder (avisos, registros)
+    log.log('Pedidos terminados: cierro');
+    await Promise.race([app.close().catch((e) => log.error(e.message)), espera(8_000)]);
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void apagar('SIGTERM'));
+  process.on('SIGINT', () => void apagar('SIGINT'));
 }
 
 async function bootstrap() {
@@ -400,6 +437,12 @@ async function bootstrap() {
         : true, // fallback: allow all in dev if CORS_ORIGINS not set
       credentials: true,
     },
+  });
+  // Chequeo del balanceador: va primero, sin base ni registro (se consulta cada 2 segundos)
+  app.use((req: any, res: any, next: any) => {
+    if (req.url === '/listo') return res.status(retirando ? 503 : 200).type('text/plain').send(retirando ? 'retirando' : 'ok');
+    if (retirando) res.setHeader('Connection', 'close');
+    next();
   });
   app.use(
     helmet({
@@ -493,11 +536,9 @@ async function bootstrap() {
     }
     next();
   });
-  // Graceful shutdown — let in-flight requests finish before exiting
-  app.enableShutdownHooks();
-
   const port = process.env.PORT || 3000;
   await app.listen(port, '0.0.0.0');
+  apagadoSinCortes(app);
   console.log(`TusRecetasMed API v1.0.0 running on port ${port}`);
   console.log(`Health: http://localhost:${port}/api/v1/health`);
 }

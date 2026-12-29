@@ -13,6 +13,11 @@ on:
       - '.github/workflows/mantenimiento.yml'
   workflow_dispatch:
 
+# Dos publicaciones seguidas no se pisan: la segunda espera a que termine la primera
+concurrency:
+  group: deploy-produccion
+  cancel-in-progress: false
+
 env:
   IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/mediclick-api
 
@@ -57,14 +62,18 @@ jobs:
             # (se suma al dominio actual; no lo reemplaza). Archivo propio, no pisa ningún override existente.
             cat > docker-compose.rispy.yml <<'YAML'
             services:
-              api:
+              # Dos copias permanentes de la API (api y api-2) detrás de Traefik: se publican de a una, sin cortes
+              api: &api
                 # localhost resuelve a IPv6 (::1) y la API escucha en IPv4: el chequeo fallaba y el proxy ignoraba el contenedor
                 healthcheck:
                   test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/v1/health"]
                   interval: 30s
                   timeout: 10s
                   retries: 3
-                  start_period: 40s
+                  start_period: 60s
+                  start_interval: 2s
+                # La API avisa que se retira (8 s) y termina los pedidos en curso (hasta 40 s) antes de cerrar
+                stop_grace_period: 65s
                 # 1 GB: margen para generar muchos PDF de recetas a la vez
                 deploy:
                   resources:
@@ -145,35 +154,60 @@ jobs:
                 volumes:
                   - /opt/mediclick/arca-api:/arca:ro
                 networks:
-                  - mediclick-net
-                  - traefik-public
+                  mediclick-net:
+                    aliases: [mediclick-api-lb]
+                  traefik-public: {}
                   # Solo para llegar a Ollama (rispy-ollama); no expone nada nuevo
-                  - rispy-internal
+                  rispy-internal: {}
+                # OJO: Traefik descarta el servicio si dos contenedores lo definen distinto. Si se cambia una etiqueta,
+                # subir la versión en los nombres (trm2- → trm3-) y la prioridad: así conviven la copia vieja y la nueva.
                 labels:
                   - "traefik.enable=true"
-                  - "traefik.http.routers.rispy-health.rule=Host(`tuconsultorio.rispy.io`)"
-                  - "traefik.http.routers.rispy-health.entrypoints=websecure"
-                  - "traefik.http.routers.rispy-health.tls=true"
-                  - "traefik.http.routers.rispy-health.tls.certresolver=letsencrypt"
-                  - "traefik.http.services.rispy-health.loadbalancer.server.port=3000"
-                  # medicos.rispy.io (alta de médicos): router aparte para que su certificado no afecte al de tuconsultorio
-                  - "traefik.http.routers.rispy-medicos.rule=Host(`medicos.rispy.io`)"
-                  - "traefik.http.routers.rispy-medicos.entrypoints=websecure"
-                  - "traefik.http.routers.rispy-medicos.tls=true"
-                  - "traefik.http.routers.rispy-medicos.tls.certresolver=letsencrypt"
-                  - "traefik.http.routers.rispy-medicos.service=rispy-health"
-                  # TusRecetasMed: dominio propio (routers aparte: si el certificado tarda no afecta a los otros)
-                  - "traefik.http.routers.trm.rule=Host(`tusrecetasmed.com`)"
-                  - "traefik.http.routers.trm.entrypoints=websecure"
-                  - "traefik.http.routers.trm.tls=true"
-                  - "traefik.http.routers.trm.tls.certresolver=letsencrypt"
-                  - "traefik.http.routers.trm.service=rispy-health"
-                  - "traefik.http.routers.trm-www.rule=Host(`www.tusrecetasmed.com`)"
-                  - "traefik.http.routers.trm-www.entrypoints=websecure"
-                  - "traefik.http.routers.trm-www.tls=true"
-                  - "traefik.http.routers.trm-www.tls.certresolver=letsencrypt"
-                  - "traefik.http.routers.trm-www.service=rispy-health"
                   - "traefik.docker.network=traefik-public"
+                  # Un router por dominio: si un certificado tarda no afecta a los otros
+                  - "traefik.http.routers.trm2-trm.rule=Host(`tusrecetasmed.com`)"
+                  - "traefik.http.routers.trm2-trm.priority=1002"
+                  - "traefik.http.routers.trm2-trm.entrypoints=websecure"
+                  - "traefik.http.routers.trm2-trm.tls=true"
+                  - "traefik.http.routers.trm2-trm.tls.certresolver=letsencrypt"
+                  - "traefik.http.routers.trm2-trm.service=trm2"
+                  - "traefik.http.routers.trm2-trm.middlewares=trm2-reintento"
+                  - "traefik.http.routers.trm2-www.rule=Host(`www.tusrecetasmed.com`)"
+                  - "traefik.http.routers.trm2-www.priority=1002"
+                  - "traefik.http.routers.trm2-www.entrypoints=websecure"
+                  - "traefik.http.routers.trm2-www.tls=true"
+                  - "traefik.http.routers.trm2-www.tls.certresolver=letsencrypt"
+                  - "traefik.http.routers.trm2-www.service=trm2"
+                  - "traefik.http.routers.trm2-www.middlewares=trm2-reintento"
+                  - "traefik.http.routers.trm2-consultorio.rule=Host(`tuconsultorio.rispy.io`)"
+                  - "traefik.http.routers.trm2-consultorio.priority=1002"
+                  - "traefik.http.routers.trm2-consultorio.entrypoints=websecure"
+                  - "traefik.http.routers.trm2-consultorio.tls=true"
+                  - "traefik.http.routers.trm2-consultorio.tls.certresolver=letsencrypt"
+                  - "traefik.http.routers.trm2-consultorio.service=trm2"
+                  - "traefik.http.routers.trm2-consultorio.middlewares=trm2-reintento"
+                  - "traefik.http.routers.trm2-medicos.rule=Host(`medicos.rispy.io`)"
+                  - "traefik.http.routers.trm2-medicos.priority=1002"
+                  - "traefik.http.routers.trm2-medicos.entrypoints=websecure"
+                  - "traefik.http.routers.trm2-medicos.tls=true"
+                  - "traefik.http.routers.trm2-medicos.tls.certresolver=letsencrypt"
+                  - "traefik.http.routers.trm2-medicos.service=trm2"
+                  - "traefik.http.routers.trm2-medicos.middlewares=trm2-reintento"
+                  # Cada 2 s pregunta /listo. Reintenta en la otra copia solo si no pudo conectarse (nunca repite un pedido ya enviado)
+                  - "traefik.http.services.trm2.loadbalancer.server.port=3000"
+                  - "traefik.http.services.trm2.loadbalancer.healthcheck.path=/listo"
+                  - "traefik.http.services.trm2.loadbalancer.healthcheck.interval=2s"
+                  - "traefik.http.services.trm2.loadbalancer.healthcheck.timeout=2s"
+                  - "traefik.http.middlewares.trm2-reintento.retry.attempts=3"
+                  - "traefik.http.middlewares.trm2-reintento.retry.initialinterval=100ms"
+              api-2:
+                <<: *api
+                extends:
+                  file: docker-compose.yml
+                  service: api
+                container_name: mediclick-api-2
+                # El puerto local 3100 queda en la primera
+                ports: !reset []
               # Worker: misma imagen, sin HTTP. Tareas programadas (recordatorios, facturas, repositorio,
               # auditoría, monitoreo) y colas (mails, push, WhatsApp). Así no le quitan CPU a la API.
               worker:
@@ -184,7 +218,7 @@ jobs:
                 environment:
                   <<: *trmenv
                   ROL: worker
-                  API_INTERNA_URL: http://mediclick-api:3000
+                  API_INTERNA_URL: http://mediclick-api-lb:3000
                   APNS_KEY_PATH: /app/apns-key.p8
                 volumes:
                   - /opt/mediclick/arca-api:/arca:ro
@@ -253,6 +287,8 @@ jobs:
             mkdir -p /opt/mediclick/arca-api
             for f in arca.key arca.crt; do [ -s /opt/arca/$f ] && cp /opt/arca/$f /opt/mediclick/arca-api/$f; done
             chown -R 1001:1001 /opt/mediclick/arca-api && chmod 700 /opt/mediclick/arca-api && chmod 600 /opt/mediclick/arca-api/* 2>/dev/null || true
+            # La versión en uso queda guardada para volver atrás
+            docker tag "$(docker inspect -f '{{.Image}}' mediclick-api)" alejacquet33/mediclick-api:anterior 2>/dev/null || true
             docker compose $FILES pull api
             # Copia de la base antes de publicar (puede haber migraciones): sin copia completa no se publica
             /opt/mediclick/backup-diario.sh || { echo "SIN COPIA: no se publica"; exit 1; }
@@ -276,9 +312,20 @@ jobs:
             else
               echo "WORKER WARN: no arrancó, la API sigue con las tareas"
             fi
-            docker compose $FILES up -d --force-recreate --no-deps api
+            # Recambio de a una copia: mientras una se renueva, la otra atiende. No se toca la segunda
+            # hasta que la primera esté sana y Traefik la haya tomado.
+            sana() { for i in $(seq 1 45); do [ "$(docker inspect -f '{{.State.Health.Status}}' "$1" 2>/dev/null)" = healthy ] && return 0; sleep 2; done; return 1; }
+            cambiar() { docker compose $FILES up -d --force-recreate --no-deps "$1" && sana "$2" && sleep 6; }
+            volver() {
+              echo "PUBLICACION FALLIDA en $1: se vuelve a la versión anterior"; docker logs --tail 30 "$2" 2>&1 | cut -c1-200
+              docker tag alejacquet33/mediclick-api:anterior alejacquet33/mediclick-api:latest
+              cambiar "$1" "$2"; docker compose $FILES up -d --force-recreate --no-deps worker; exit 1
+            }
+            cambiar api-2 mediclick-api-2 || volver api-2 mediclick-api-2
+            echo "API 2 OK"
+            cambiar api mediclick-api || volver api mediclick-api
+            echo "API 1 OK"
             docker image prune -f
-            sleep 8
             curl -sf http://localhost:3100/api/v1/health && echo "API OK" || echo "API WARN"
       # Fiscalización en un paso aparte: GitHub limita a 21.000 caracteres un valor con expresiones
       - uses: appleboy/ssh-action@v1.0.3
