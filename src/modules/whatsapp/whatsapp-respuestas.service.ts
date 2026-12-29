@@ -33,6 +33,7 @@ export function intencion(texto: string): 'confirmar' | 'cancelar' | 'quiere_can
  * - "SI" / "1" / "confirmo" → marca que el paciente confirmó y le responde
  * - "CANCELAR" → cancela el turno (libera el horario y avisa a la lista de espera y al médico)
  * - "no puedo", "cambiar el turno"… → le pregunta si quiere cancelar
+ * - duda sobre las indicaciones de una consulta → avisa al médico y le contesta que le responden por ese chat
  * - cualquier otra cosa → respuesta automática (como mucho una cada 12 h por paciente), configurable
  */
 @Injectable()
@@ -117,6 +118,14 @@ export class WhatsappRespuestasService {
     if (/^(baja|dar de baja|no quiero recibir mas( mensajes)?|stop)$/.test(normalizarTexto(texto))
         && await this.seguimiento.baja(clave, medicosDelNumero).catch(() => false)) {
       if (!autoOff) await responder('Listo, no te vamos a enviar más resúmenes ni seguimientos de tus consultas por este medio. Los avisos de tus turnos siguen llegando.', 'respuesta_seguimiento');
+      return;
+    }
+    // Duda sobre las indicaciones de una consulta: ya es paciente, no se le ofrece reservar turno
+    const duda = await this.seguimiento.registrarDuda(clave, medicosDelNumero, texto).catch((e) => { this.logger.warn(`Duda: ${String(e?.message).slice(0, 160)}`); return null; });
+    if (duda) {
+      const ya = await this.db.queryOne(
+        `SELECT 1 FROM whatsapp_envios WHERE telefono = $1 AND tipo = 'respuesta_duda' AND created_at > now() - interval '12 hours'`, ['+' + from]).catch(() => null);
+      if (!autoOff && !ya) await responder(duda.mensaje, 'respuesta_duda');
       return;
     }
     // Respuesta al seguimiento post-consulta (Estoy mejor / Sigo igual / Estoy peor): se registra siempre

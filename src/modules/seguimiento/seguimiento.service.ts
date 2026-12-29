@@ -564,6 +564,43 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     return { doctorId: c.doctor_id, mensaje: `Gracias, ${nombre}. Le pasamos tu mensaje a Dr/a. ${c.medico}. Si es urgente, acudí a una guardia o llamá al 107.` };
   }
 
+  /**
+   * Duda sobre las indicaciones (botón "Tengo una duda" del resumen, o escrita con sus palabras): es un paciente que ya
+   * se atendió, así que no se le ofrece reservar. Avisa al médico y devuelve la respuesta. null = no es una duda de una consulta.
+   */
+  async registrarDuda(clave10: string, doctorIds: string[] | null, texto: string) {
+    const t = String(texto || '');
+    const boton = /tengo una duda sobre las indicaciones/i.test(t);
+    if (!boton && !(/\bdudas?\b/i.test(t) && /indicaci|medicaci|medicamento|tratamiento|remedio|estudios/i.test(t))) return null;
+    const c = await this.db.queryOne<any>(
+      `SELECT cs.doctor_id, cs.patient_id, p.first_name, p.first_name || ' ' || p.last_name AS paciente,
+              d.first_name || ' ' || d.last_name AS medico, to_char(a.date,'YYYY-MM-DD') AS fecha
+         FROM consulta_seguimientos cs
+         JOIN patients p ON p.id = cs.patient_id
+         JOIN doctors d ON d.id = cs.doctor_id
+         JOIN appointments a ON a.id = cs.appointment_id
+        WHERE right(regexp_replace(COALESCE(cs.telefono, ''), '\\D', '', 'g'), 10) = $1
+          AND cs.created_at > now() - interval '${DIAS_LINK} days'
+          AND ($2::uuid[] IS NULL OR cs.doctor_id = ANY($2::uuid[]))
+        ORDER BY cs.created_at DESC LIMIT 1`, [clave10, doctorIds]);
+    if (!c && !boton) return null;
+    const pregunta = boton ? t.replace(/^[\s\S]*?tengo una duda sobre las indicaciones[\s:.]*/i, '').trim() : t.trim();
+    if (c) {
+      const titulo = `💬 ${c.paciente} tiene una duda sobre sus indicaciones`;
+      await this.db.query(
+        `INSERT INTO inbox_notifications (recipient_type, recipient_id, title, body, category, data) VALUES ('doctor', $1, $2, $3, 'seguimiento', $4)`,
+        [c.doctor_id, titulo, pregunta ? `"${pregunta.slice(0, 300)}"` : 'Te está escribiendo por WhatsApp.', JSON.stringify({ link: '/portal#seguimiento', patientId: c.patient_id })]).catch(() => {});
+      this.push.sendToDoctor(c.doctor_id, { title: titulo, body: 'Respondele por el WhatsApp del consultorio.', data: { type: 'seguimiento', patientId: c.patient_id }, sound: 'default' }).catch(() => {});
+    }
+    const hola = `Hola${c?.first_name ? ' ' + c.first_name : ''}`;
+    const sobre = c ? ` de tu consulta del ${this.fechaCorta(c.fecha)} con Dr/a. ${c.medico}` : '';
+    const mensaje = (pregunta
+      ? `${hola}, recibimos tu duda sobre las indicaciones${sobre}. ${c ? 'Ya le avisamos al consultorio y te responden' : 'El consultorio te responde'} por este chat.`
+      : `${hola}, contanos cuál es tu duda sobre las indicaciones${sobre}. Escribila acá y el consultorio te responde por este chat.`)
+      + '\n\nSi es urgente, no esperes la respuesta: acudí a una guardia o llamá al 107.';
+    return { doctorId: c?.doctor_id || null, mensaje };
+  }
+
   /** El paciente responde BAJA: se retira el consentimiento y se cancelan los mensajes pendientes */
   async baja(clave10: string, doctorIds: string[] | null): Promise<boolean> {
     const filas = await this.db.queryMany<{ patient_id: string }>(

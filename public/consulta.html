@@ -177,7 +177,7 @@ function mostrar(d,dig){
   if(p.length||d.loQueVimos) h+=`<div class="acc">
     ${window.speechSynthesis&&p.length?`<button type="button" id="oir" aria-pressed="false">${svg('oir')}<span>Escuchar</span></button>`:''}
     <form method="post" target="_blank" action="/api/v1/public/consulta/${encodeURIComponent(token)}/pdf"><input type="hidden" name="digitos" value="${esc(dig)}"><button type="submit">${svg('pdf')}<span>Guardar PDF</span></button></form>
-    ${d.whatsapp?`<a href="https://wa.me/${esc(d.whatsapp)}?text=${encodeURIComponent(`Hola, soy ${d.paciente||''}. Tengo una duda sobre las indicaciones de mi consulta del ${d.fecha}: `)}" target="_blank" rel="noopener">${svg('wa')}<span>Tengo una duda</span></a>`:''}</div>`;
+    ${d.whatsapp?`<a href="https://wa.me/${esc(d.whatsapp)}?text=${encodeURIComponent(`Hola${d.paciente?', soy '+d.paciente:''}. Ya me atendí con Dr/a. ${d.medico} el ${d.fecha} y tengo una duda sobre las indicaciones: `)}" target="_blank" rel="noopener">${svg('wa')}<span>Tengo una duda</span></a>`:''}</div>`;
   if(d.control) h+=`<div class="card"><h2>Tu próximo control</h2>
     <p class="txt"><b>${esc(d.control.texto.charAt(0).toUpperCase()+d.control.texto.slice(1))}</b></p><p class="muted" style="margin-top:4px">${d.control.conEstudios?'Cuando tengas los resultados, reservá tu turno y llevalos a la consulta.':'Es la fecha sugerida: todavía falta reservar el turno.'}</p>
     ${d.reservar?`<a class="btn btn-ok" style="margin-top:16px" href="${esc(d.reservar)}">Reservar mi turno</a>`:''}
