@@ -78,6 +78,12 @@ export class MedicalRecordController {
     return timeline;
   }
 
+  /** Lo que más escribe este médico en motivo, diagnóstico y estudios (para autocompletar la historia) */
+  @Get('sugerencias')
+  sugerencias(@DoctorId() doctorId: string) {
+    return this.recordService.sugerencias(doctorId);
+  }
+
   @Get(':id')
   async findById(
     @OrgId() orgId: string,

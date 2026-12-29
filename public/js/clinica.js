@@ -77,11 +77,81 @@
   const SECCIONES = ['Consulta', 'Antecedentes', 'Examen', 'Diagnóstico', 'Estudios', 'Plan', 'Notas'];
   let F = null; // estado del formulario
 
+  // ─── Sugerencias que se completan con un toque (o con Enter) ───
+  // modo: 'uno' reemplaza el campo · 'coma' agrega a una lista · 'frase' agrega una oración
+  const SUG = {
+    chiefComplaint: ['uno', ['Control clínico', 'Control de presión arterial', 'Control anual', 'Trae resultados de estudios', 'Renovación de receta', 'Apto físico', 'Dolor abdominal', 'Dolor lumbar', 'Cefalea', 'Tos', 'Fiebre', 'Mareos', 'Dolor de garganta', 'Prequirúrgico']],
+    diagnosis: ['uno', []],
+    labOrders: ['coma', ['Hemograma completo', 'Glucemia', 'Hemoglobina glicosilada (HbA1c)', 'Uremia', 'Creatininemia', 'Perfil lipídico', 'Hepatograma', 'Ionograma', 'TSH', 'T4 libre', 'Orina completa', 'Urocultivo', 'Eritrosedimentación (VSG)', 'Proteína C reactiva', 'Ferritina', 'Vitamina D', 'Vitamina B12', 'Coagulograma', 'PSA total']],
+    imagingOrders: ['coma', ['Radiografía de tórax', 'Ecografía abdominal', 'Ecografía renal y vesical', 'Ecografía tiroidea', 'Electrocardiograma', 'Ecocardiograma Doppler', 'Ergometría', 'Mamografía bilateral', 'Densitometría ósea', 'Tomografía computada', 'Resonancia magnética']],
+    referrals: ['coma', ['Cardiología', 'Nutrición', 'Endocrinología', 'Gastroenterología', 'Neurología', 'Dermatología', 'Traumatología', 'Ginecología', 'Urología', 'Oftalmología', 'Kinesiología', 'Salud mental']],
+    habits: ['coma', ['No fuma', 'Tabaquista', 'Ex tabaquista', 'No consume alcohol', 'Alcohol ocasional', 'Actividad física regular', 'Sedentario']],
+    instructions: ['frase', ['Volver con los resultados', 'Traer estudios anteriores', 'Control en 15 días', 'Control en 1 mes', 'Control en 3 meses', 'Consultar antes si hay cambios']],
+    followUp: ['frase', ['Control en 15 días', 'Control en 1 mes', 'Control en 3 meses', 'Control en 6 meses', 'Control con resultados']],
+  };
+  let _mias = null; // lo más usado por este médico; se pide una vez por sesión de pantalla
+  const traerMias = () => _mias || (_mias = apiFetch('/api/v1/medical-records/sugerencias').catch(() => { _mias = null; return {}; }));
+  let _miasVal = {};
+  function opcionesDe(k) {
+    const mias = (_miasVal[k] || []).map((x) => (Array.isArray(x) ? x : [x, '']));
+    const base = k === 'diagnosis' ? H().cie10.map(([c, d]) => [d, c]) : SUG[k][1].map((x) => [x, '']);
+    const vistos = new Set();
+    return mias.concat(base).filter(([t]) => { const n = norm(t); return n && !vistos.has(n) && vistos.add(n); });
+  }
+  /** Separa lo que ya está escrito de lo que se está escribiendo ahora */
+  function partir(k, texto) {
+    const modo = SUG[k][0];
+    if (modo === 'uno') return ['', texto];
+    const i = modo === 'coma' ? texto.lastIndexOf(',') : Math.max(texto.lastIndexOf('. '), texto.lastIndexOf('\n'), /\.\s*$/.test(texto) ? texto.length - 1 : -1);
+    return i < 0 ? ['', texto] : [texto.slice(0, i + 1).trimEnd(), texto.slice(i + 1)];
+  }
+  function sugerir(k, texto) {
+    const [antes, actual] = partir(k, texto), q = norm(actual.trim());
+    const ya = norm(antes);
+    const libres = opcionesDe(k).filter(([t]) => norm(t) !== q && !ya.split(/[,.\n]/).map((x) => x.trim()).includes(norm(t)));
+    if (!q) return k === 'diagnosis' ? libres.slice(0, (_miasVal.diagnosis || []).length).slice(0, 8) : libres.slice(0, 8);
+    const puntaje = ([t, c]) => { const n = norm(t); return n.startsWith(q) || (c && norm(c).startsWith(q)) ? 0 : n.split(/[\s(]+/).some((p) => p.startsWith(q)) ? 1 : q.length > 2 && n.includes(q) ? 2 : 9; };
+    return libres.map((o) => [puntaje(o), o]).filter(([p]) => p < 9).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, o]) => o);
+  }
+  function completar(inp, [t, codigo]) {
+    const k = inp.dataset.k, modo = SUG[k][0], [antes] = partir(k, inp.value);
+    inp.value = modo === 'uno' ? t : modo === 'coma' ? `${antes ? antes + ' ' : ''}${t}, ` : `${antes ? (/[.\n]$/.test(antes) ? antes : antes + '.') + ' ' : ''}${t}. `;
+    if (k === 'diagnosis' && codigo) {
+      F.diagnosis = t; F.diagnosisCode = codigo; pintar();
+      const n = main().querySelector('.hc-in[data-k="diagnosis"]'); if (n) { n.focus({ preventScroll: true }); $('sg_diagnosis').innerHTML = ''; }
+      return;
+    }
+    inp.oninput(); inp.focus({ preventScroll: true }); inp.setSelectionRange(inp.value.length, inp.value.length);
+    if (modo === 'uno') $('sg_' + k).innerHTML = '';
+  }
+  function enlazarSugerencias(m) {
+    m.querySelectorAll('.hc-in').forEach((inp) => {
+      const k = inp.dataset.k, box = $('sg_' + k); if (!box) return;
+      let ops = [];
+      const mostrar = () => {
+        ops = sugerir(k, inp.value);
+        const escribiendo = partir(k, inp.value)[1].trim();
+        box.innerHTML = ops.map(([t, c], i) => `<button type="button" class="sg-b ${escribiendo && i === 0 ? 'sg-1' : ''}" data-i="${i}">${e(t)}${c ? ` <small>${e(c)}</small>` : ''}</button>`).join('') + (escribiendo && ops.length ? '<small class="sg-t">Enter completa la primera</small>' : '');
+        // mousedown y no click: el campo no pierde el foco
+        box.querySelectorAll('.sg-b').forEach((b) => { b.onmousedown = (ev) => ev.preventDefault(); b.onclick = () => completar(inp, ops[+b.dataset.i]); });
+      };
+      const previo = inp.oninput;
+      inp.oninput = () => { previo && previo.call(inp); if (document.activeElement === inp) mostrar(); };
+      inp.onfocus = mostrar;
+      inp.onblur = () => { box.innerHTML = ''; ops = []; };
+      inp.onkeydown = (ev) => {
+        if (ev.key === 'Escape') { box.innerHTML = ''; ops = []; return; }
+        if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ops.length && partir(k, inp.value)[1].trim()) { ev.preventDefault(); completar(inp, ops[0]); }
+      };
+    });
+  }
+
   function campo(k, label, opts = {}) {
+    const sg = SUG[k] ? `<div class="sg" id="sg_${k}"></div>` : '';
     const v = F[k] ?? '';
     const ph = opts.ph ? ` placeholder="${e(opts.ph)}"` : '';
-    if (opts.rows) return `<div class="field"><label>${label}</label><textarea data-k="${k}" rows="${opts.rows}"${ph} class="hc-in">${e(v)}</textarea></div>`;
-    return `<div class="field"><label>${label}</label><input data-k="${k}" class="hc-in" value="${e(v)}"${ph}${opts.type ? ` type="${opts.type}" inputmode="decimal"` : ''}></div>`;
+    if (opts.rows) return `<div class="field"><label>${label}</label><textarea data-k="${k}" rows="${opts.rows}"${ph} class="hc-in">${e(v)}</textarea>${sg}</div>`;
+    return `<div class="field"><label>${label}</label><input data-k="${k}" class="hc-in" value="${e(v)}"${ph}${opts.type ? ` type="${opts.type}" inputmode="decimal"` : ''}${SUG[k] ? ' autocomplete="off"' : ''}>${sg}</div>`;
   }
   // Antecedentes familiares por parentesco: se guardan en un solo texto "Padre: …\nMadre: …\nHermanos: …\nOtros: …"
   const FAM = [['famPadre', 'Padre'], ['famMadre', 'Madre'], ['famHermanos', 'Hermanos'], ['famOtros', 'Otros familiares']];
@@ -310,6 +380,7 @@
         m.querySelectorAll(`[data-chip][data-k="${i.dataset.k}"]`).forEach((c) => c.classList.toggle('active', AT.contiene(c.dataset.chip, F[i.dataset.k])));
       }
     });
+    enlazarSugerencias(m);
     m.querySelectorAll('[data-chip]').forEach((c) => c.onclick = () => {
       const k = c.dataset.k; F[k] = AT.alternar(c.dataset.chip, F[k]); if (k.startsWith('fam')) famJoin();
       const ta = m.querySelector(`.hc-in[data-k="${k}"]`); if (ta) ta.value = F[k];
@@ -380,6 +451,7 @@
       section: 0, recordType: 'primera_consulta', revSel: {}, revNotes: {}, exSel: {}, exNotes: {}, modo: modoHC(),
     };
     main().innerHTML = '<div class="spinner"></div>';
+    traerMias().then((x) => { _miasVal = x || {}; });
     try {
       const pp = F.pac = await apiFetch(`/api/v1/patients/${patientId}`).catch(() => null);
       if (!F.patientName && pp) F.patientName = `${pp.first_name || ''} ${pp.last_name || ''}`.trim();
