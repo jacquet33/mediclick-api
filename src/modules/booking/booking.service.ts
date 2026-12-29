@@ -1,3 +1,4 @@
+import { bloquearAgenda } from '../../common/agenda';
 import { sqlBloqueada } from '../../common/matricula';
 import { TurnoEmailService } from './turno-email.service';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
@@ -475,6 +476,11 @@ export class BookingService {
     }
 
     const creado = await this.db.transaction(async (client) => {
+      // Otra persona pudo tomar el horario mientras se completaba la reserva: se vuelve a mirar con la agenda bloqueada
+      await bloquearAgenda(client, profile.doctor_id, dto.requestedDate);
+      const ocupado = await this.apptService.checkConflicts(
+        profile.doctor_id, dto.requestedDate, dto.requestedStartTime, dto.requestedEndTime, undefined, client);
+      if (ocupado.hasConflict) throw new ConflictException('Ese horario ya no está disponible');
       // Crear solicitud
       const booking = await client.query(
         `INSERT INTO booking_requests (
@@ -739,6 +745,11 @@ export class BookingService {
     );
 
     const aprobado = await this.db.transaction(async (client) => {
+      // El paciente pudo cancelar, u otra persona responder, mientras la solicitud estaba en pantalla
+      const vigente = (await client.query(`SELECT status FROM booking_requests WHERE id = $1 FOR UPDATE`, [requestId])).rows[0];
+      if (['cancelled', 'rejected', 'expired'].includes(vigente?.status)) {
+        throw new ConflictException('Esta solicitud ya no está pendiente. Actualizá la lista.');
+      }
       // Crear paciente si no existe
       let patientId = booking.patient_id;
       if (!patientId) {
@@ -1002,6 +1013,19 @@ export class BookingService {
 
   private async createAppointmentFromBooking(client: any, booking: any, profile: any, appointmentStatus = 'confirmed') {
     let patientId = booking.patient_id;
+
+    // Dos reservas a la vez de la misma persona: la segunda espera y usa la ficha que creó la primera
+    const dni = String(booking.dni || '').replace(/\D/g, '');
+    if (!patientId && dni) {
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext('paciente'), hashtext($1 || ':' || $2))`, [profile.organization_id, dni]);
+      const ya = await client.query(
+        `SELECT id FROM patients WHERE organization_id = $1 AND regexp_replace(COALESCE(dni, ''), '\\D', '', 'g') = $2 ORDER BY created_at LIMIT 1`,
+        [profile.organization_id, dni]);
+      if (ya.rows[0]) {
+        patientId = ya.rows[0].id;
+        await client.query(`UPDATE booking_requests SET patient_id = $1 WHERE id = $2`, [patientId, booking.id]);
+      }
+    }
 
     if (!patientId) {
       const newPatient = await client.query(

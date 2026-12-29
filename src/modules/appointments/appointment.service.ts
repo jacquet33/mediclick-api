@@ -1,3 +1,5 @@
+import { PushNotificationService } from '../push/push.service';
+import { bloquearAgenda } from '../../common/agenda';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { OrganizationService } from '../organizations/organization.service';
@@ -61,6 +63,7 @@ export class AppointmentService {
     private orgService: OrganizationService,
     @Inject(forwardRef(() => WaitlistService)) private waitlistService: WaitlistService,
     @Inject(forwardRef(() => WhatsappReminderService)) private waReminder: WhatsappReminderService,
+    private push: PushNotificationService,
   ) {}
 
   // ═══════════════════════════════════════════════════════════
@@ -84,6 +87,8 @@ export class AppointmentService {
     startTime: string,
     endTime: string,
     excludeAppointmentId?: string,
+    /** Transacción en curso: con el bloqueo de agenda tomado, lo que se lee acá ya no cambia hasta guardar */
+    tx?: { query: (q: string, p?: any[]) => Promise<any> },
   ): Promise<ConflictCheckResult> {
     
     const query = `
@@ -116,7 +121,7 @@ export class AppointmentService {
       ? [doctorId, date, startTime, endTime, excludeAppointmentId]
       : [doctorId, date, startTime, endTime];
 
-    const conflicts = await this.db.queryMany<ConflictDetail>(query, params);
+    const conflicts: ConflictDetail[] = tx ? (await tx.query(query, params)).rows : await this.db.queryMany<ConflictDetail>(query, params);
 
     return {
       hasConflict: conflicts.length > 0,
@@ -189,13 +194,10 @@ export class AppointmentService {
       throw new BadRequestException('La hora de inicio debe ser anterior a la hora de fin');
     }
 
-    // 5. VERIFICAR CONFLICTOS CROSS-ORG
-    const conflictCheck = await this.checkConflicts(
-      dto.doctorId,
-      dto.date,
-      dto.startTime,
-      dto.endTime,
-    );
+    // 5 y 6. Verificar conflictos y guardar, como una sola operación (ver common/agenda.ts)
+    const { appointment, conflictCheck } = await this.db.transaction(async (tx) => {
+    await bloquearAgenda(tx, dto.doctorId, dto.date);
+    const conflictCheck = await this.checkConflicts(dto.doctorId, dto.date, dto.startTime, dto.endTime, undefined, tx);
 
     conflictCheck.conflicts = this.ocultarAjenos(conflictCheck.conflicts, organizationId, createdById, dto.doctorId);
 
@@ -221,8 +223,7 @@ export class AppointmentService {
       });
     }
 
-    // 6. Crear el turno
-    const appointment = await this.db.queryOne(
+    const appointment = (await tx.query(
       `INSERT INTO appointments (
         organization_id, org_doctor_id, patient_id,
         date, start_time, end_time,
@@ -236,7 +237,9 @@ export class AppointmentService {
         dto.reason, dto.isFirstVisit || false, dto.isOnline || false, dto.roomNumber,
         createdByType, createdById,
       ],
-    );
+    )).rows[0];
+    return { appointment, conflictCheck };
+    });
 
     // 7. Notificar al paciente (si tiene auth)
     await this.createNotification(
@@ -545,7 +548,11 @@ export class AppointmentService {
     }
     if (a.date === dto.date && a.start_time === inicio && a.end_time === fin) return { appointment: a, whatsapp: 'sin_cambios' };
 
-    const conflictos = await this.checkConflicts(a.doctor_id, dto.date, inicio, fin, appointmentId);
+    const { updated, conflictos } = await this.db.transaction(async (tx) => {
+    await bloquearAgenda(tx, a.doctor_id, dto.date);
+    const vigente = (await tx.query(`SELECT status FROM appointments WHERE id = $1 FOR UPDATE`, [appointmentId])).rows[0];
+    if (vigente?.status !== a.status) throw new ConflictException('Otra persona acaba de cambiar este turno. Actualizá la agenda y volvé a intentar.');
+    const conflictos = await this.checkConflicts(a.doctor_id, dto.date, inicio, fin, appointmentId, tx);
     conflictos.conflicts = this.ocultarAjenos(conflictos.conflicts, organizationId, null, a.doctor_id);
     if (conflictos.hasConflict && !force) {
       throw new ConflictException({
@@ -556,14 +563,16 @@ export class AppointmentService {
       });
     }
 
-    const updated = await this.db.queryOne(
+    const updated = (await tx.query(
       `UPDATE appointments
           SET date = $3::date, start_time = $4::time, end_time = $5::time,
               whatsapp_reminder_sent_at = NULL, whatsapp_reminder_channel = NULL, whatsapp_auto_omitido_at = NULL
         WHERE id = $1 AND organization_id = $2
         RETURNING *`,
       [appointmentId, organizationId, dto.date, inicio, fin],
-    );
+    )).rows[0];
+    return { updated, conflictos };
+    });
 
     // El horario viejo queda libre: avisar a la lista de espera
     this.waitlistService.onSlotReleased(a.org_doctor_id, a.date, a.start_time, a.end_time, appointmentId)
@@ -576,7 +585,7 @@ export class AppointmentService {
     return { appointment: updated, whatsapp, warnings: conflictos.hasConflict ? { message: 'Movido con superposición forzada', conflicts: conflictos.conflicts } : null };
   }
 
-  async updateStatus(appointmentId: string, organizationId: string, status: string, cancelReason?: string) {
+  async updateStatus(appointmentId: string, organizationId: string, status: string, cancelReason?: string, userId?: string) {
     const validTransitions: Record<string, string[]> = {
       pending: ['confirmed', 'checked_in', 'cancelled', 'no_show'],
       pending_approval: ['confirmed', 'cancelled'],
@@ -589,7 +598,9 @@ export class AppointmentService {
     };
 
     const current = await this.db.queryOne(
-      'SELECT status FROM appointments WHERE id = $1 AND organization_id = $2',
+      `SELECT a.status, a.date::text AS date, a.start_time::text AS ini, a.end_time::text AS fin, od.doctor_id
+         FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+        WHERE a.id = $1 AND a.organization_id = $2`,
       [appointmentId, organizationId],
     );
 
@@ -609,12 +620,23 @@ export class AppointmentService {
       ? [status, appointmentId, organizationId, cancelReason || null]
       : [status, appointmentId, organizationId];
 
-    const updated = await this.db.queryOne(
-      `UPDATE appointments SET status = $1 ${extraFields}
-       WHERE id = $2 AND organization_id = $3
-       RETURNING *`,
-      params,
-    );
+    const updated = await this.db.transaction(async (tx) => {
+      // Volver a activar un turno cancelado o ausente: el horario pudo haberse dado a otro paciente
+      if (['cancelled', 'no_show'].includes(current.status)) {
+        await bloquearAgenda(tx, current.doctor_id, current.date);
+        const c = await this.checkConflicts(current.doctor_id, current.date, current.ini, current.fin, appointmentId, tx);
+        if (c.hasConflict) throw new ConflictException('Ese horario ya se ocupó con otro turno. Reprogramalo a un horario libre.');
+      }
+      // Solo cambia si sigue en el estado que se validó: si otra persona lo tocó en el medio, se avisa y no se pisa
+      const fila = (await tx.query(
+        `UPDATE appointments SET status = $1 ${extraFields}
+         WHERE id = $2 AND organization_id = $3 AND status = '${current.status}'
+         RETURNING *`,
+        params,
+      )).rows[0];
+      if (!fila) throw new ConflictException('Otra persona acaba de cambiar este turno. Actualizá la agenda y volvé a intentar.');
+      return fila;
+    });
 
     // Turnos reservados online: la solicitud acompaña el estado del turno y se libera el bloqueo del horario
     if (updated && ['confirmed', 'cancelled'].includes(status) && ['pending_approval', 'pending_payment', 'pending'].includes(current.status)) {
@@ -629,6 +651,9 @@ export class AppointmentService {
         [appointmentId],
       ).catch(() => undefined);
     }
+
+    // Recepción marcó que llegó: se le avisa al médico de ese turno (si no lo marcó él mismo)
+    if (status === 'checked_in' && userId && userId !== current.doctor_id) this.avisarLlegada(current.doctor_id, updated).catch((e) => this.logger.warn(`Aviso de llegada: ${e.message}`));
 
     // Si se canceló, notificar a la lista de espera
     if (status === 'cancelled' && updated) {
@@ -646,6 +671,15 @@ export class AppointmentService {
     }
 
     return updated;
+  }
+
+  private async avisarLlegada(doctorId: string, turno: any) {
+    const p = await this.db.queryOne<any>(`SELECT first_name || ' ' || last_name AS n FROM patients WHERE id = $1`, [turno.patient_id]);
+    const title = `🪑 Llegó ${p?.n || 'tu paciente'}`.slice(0, 250), body = `Está en la sala de espera. Turno de las ${String(turno.start_time).slice(0, 5)}.`;
+    await this.db.query(
+      `INSERT INTO inbox_notifications (recipient_type, recipient_id, title, body, category, data) VALUES ('doctor', $1, $2, $3, 'sala', $4)`,
+      [doctorId, title, body, JSON.stringify({ link: '/portal#sala-espera', patientId: turno.patient_id, appointmentId: turno.id })]);
+    await this.push.sendToDoctor(doctorId, { title, body, data: { type: 'llegada', patientId: turno.patient_id, appointmentId: turno.id }, sound: 'default' });
   }
 
   async getByDateRange(organizationId: string, doctorId: string, from: string, to: string) {

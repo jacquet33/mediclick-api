@@ -1,5 +1,6 @@
+import { bloquearAgenda } from '../../common/agenda';
 import { sqlBloqueada } from '../../common/matricula';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 
 export interface AddToWaitlistDto {
@@ -118,12 +119,20 @@ export class WaitlistService {
   async bookFromWaitlist(orgId: string, doctorId: string, entryId: string, startTime: string, endTime: string) {
     const orgDoctorId = await this.getOrgDoctorId(orgId, doctorId);
     const entry = await this.db.queryOne(
-      `SELECT * FROM waitlist WHERE id = $1 AND organization_id = $2 AND status IN ('waiting', 'notified')`,
+      `SELECT *, desired_date::text AS fecha FROM waitlist WHERE id = $1 AND organization_id = $2 AND status IN ('waiting', 'notified')`,
       [entryId, orgId],
     );
     if (!entry) throw new NotFoundException('Entrada no encontrada o ya procesada');
 
     return this.db.transaction(async (client) => {
+      await bloquearAgenda(client, doctorId, String(entry.fecha));
+      const vigente = (await client.query(`SELECT status FROM waitlist WHERE id = $1 FOR UPDATE`, [entryId])).rows[0];
+      if (!['waiting', 'notified'].includes(vigente?.status)) throw new ConflictException('Esta persona ya tiene turno o salió de la lista.');
+      const ocupado = await client.query(
+        `SELECT 1 FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id
+          WHERE od.doctor_id = $1 AND a.date = $2::date AND a.status NOT IN ('cancelled', 'no_show')
+            AND a.start_time < $4::time AND a.end_time > $3::time LIMIT 1`, [doctorId, entry.fecha, startTime, endTime]);
+      if (ocupado.rowCount) throw new ConflictException('Ese horario ya se ocupó. Elegí otro.');
       // Crear paciente si no existe
       let patientId = entry.patient_id;
       if (!patientId && entry.contact_name) {

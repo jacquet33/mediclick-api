@@ -198,6 +198,18 @@ export class MedicalRecordService {
     return record;
   }
 
+  /** ¿Es exactamente la misma consulta? Se comparan todos los campos: si cambió algo, es otra y se guarda */
+  private mismaConsulta(r: any, dto: any): boolean {
+    const n = (v: any): any => (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) ? null
+      : Array.isArray(v) ? v.map(n)
+      : typeof v === 'object' ? (Object.keys(v).length ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, n(v[k])])) : null) : v);
+    const campos = ['appointmentId', 'chiefComplaint', 'presentIllness', 'personalHistory', 'familyHistory', 'currentMedications', 'allergies',
+      'habits', 'systemsReview', 'otherSymptoms', 'vitalSigns', 'physicalExam', 'findings', 'diagnosis', 'diagnosisCode', 'secondaryDiagnoses',
+      'treatmentPlan', 'instructions', 'labOrders', 'imagingOrders', 'referrals', 'followUp', 'prevention', 'occupation', 'privateNotes'];
+    return (r.record_type || 'consulta') === (dto.recordType || 'consulta')
+      && campos.every((c) => JSON.stringify(n(r[c.replace(/[A-Z]/g, (l) => '_' + l.toLowerCase())])) === JSON.stringify(n(dto[c])));
+  }
+
   async create(orgId: string, doctorId: string, dto: CreateMedicalRecordDto) {
     const pac = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [dto.patientId, orgId]);
     if (!pac) throw new NotFoundException('Paciente no encontrado');
@@ -214,7 +226,16 @@ export class MedicalRecordService {
 
     const doctorFullName = doctor ? `${doctor.first_name} ${doctor.last_name}` : null;
 
-    const record = await this.db.queryOne(
+    // La consulta y el turno atendido se guardan juntos (o ninguno). Un doble toque, o reintentar porque se cortó
+    // la conexión, no deja la misma consulta dos veces: se devuelve la que ya se guardó.
+    const { record, repetida } = await this.db.transaction(async (tx) => {
+    await tx.query(`SELECT pg_advisory_xact_lock(hashtext('consulta'), hashtext($1 || ':' || $2))`, [doctorId, dto.patientId]);
+    const recientes = (await tx.query(
+      `SELECT * FROM medical_records WHERE patient_id = $1 AND doctor_id = $2 AND organization_id = $3 AND deleted_at IS NULL
+          AND created_at > now() - interval '2 minutes' ORDER BY created_at DESC LIMIT 5`, [dto.patientId, doctorId, orgId])).rows;
+    const previa = recientes.find((r: any) => this.mismaConsulta(r, dto));
+    if (previa) return { record: previa, repetida: true };
+    const record = (await tx.query(
       `INSERT INTO medical_records (
         patient_id, doctor_id, organization_id, appointment_id,
         record_type, chief_complaint, present_illness,
@@ -242,16 +263,19 @@ export class MedicalRecordService {
         doctor?.specialty || null,
         doctorFullName,
       ],
-    );
+    )).rows[0];
 
     if (dto.appointmentId) {
-      await this.db.query(
+      await tx.query(
         `UPDATE appointments SET status = 'completed' WHERE id = $1 AND organization_id = $2`,
         [dto.appointmentId, orgId],
       );
     }
 
-    this.logger.log(`Medical record created for patient ${dto.patientId}`);
+    return { record, repetida: false };
+    });
+
+    this.logger.log(repetida ? 'Consulta repetida: se devolvió la ya guardada' : `Medical record created for patient ${dto.patientId}`);
     return record;
   }
 

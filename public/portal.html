@@ -953,7 +953,7 @@ function navigateTo(id){
     'matricula':()=>abrirMatricula(),
     'seguridad':()=>loadSeguridad(),
     'config-agenda':loadConfigAgenda,
-    'sala-espera':loadWaitingRoom,
+    'sala-espera':()=>loadWaitingRoom(),
     'recepcion':()=>{abrirRecepcion();navigateTo(getDefaultSection())},
     'agenda':loadAgenda,
     'pacientes':loadPacientes,
@@ -1950,32 +1950,44 @@ async function agregarExcepcion(){
 async function guardarModoReserva(v){const m=document.getElementById('bkMsg');try{await apiFetch('/api/v1/booking/settings',{method:'PUT',body:{bookingMode:v}});m.textContent='✅ Guardado'}catch(e){m.textContent=e.message}}
 async function borrarExcepcion(id){try{await apiFetch(`/api/v1/schedules/exceptions/${id}`,{method:'DELETE'});loadConfigAgenda()}catch(e){alert(e.message)}}
 
-async function loadWaitingRoom(){
+let _salaHuella='',_salaMedico='';
+async function loadWaitingRoom(auto){
   const main=document.getElementById('mainContent');
   const today=todayAR();
   try{
     const _appts=await apiFetch(`/api/v1/appointments?date=${today}`);
-    const appts=asList(_appts);
+    if(auto&&(currentSection!=='sala-espera'||document.querySelector('.ag-back')))return;
+    const huella=JSON.stringify(asList(_appts).map(a=>[a.id,a.status,a.start_time,a.patient_name,a.reason]))+_salaMedico;
+    if(auto&&huella===_salaHuella)return;
+    _salaHuella=huella;
+    // Policonsultorio: una secretaria con varios médicos ve para quién es cada paciente y puede filtrar
+    const medicos=[...new Map(asList(_appts).filter(a=>a.doctor_id&&a.doctor_name).map(a=>[a.doctor_id,a.doctor_name])).entries()].sort((x,y)=>x[1].localeCompare(y[1]));
+    const varios=medicos.length>1;if(!medicos.some(m=>m[0]===_salaMedico))_salaMedico='';
+    const appts=asList(_appts).filter(a=>!_salaMedico||a.doctor_id===_salaMedico);
+    const conQuien=a=>varios?` · <strong style="color:var(--text,#16233A)">${esc(a.doctor_name)}</strong>`:'';
     const confirmed=appts.filter(a=>a.status==='confirmed');
     const checkedIn=appts.filter(a=>a.status==='checked_in');
     const inProg=appts.filter(a=>a.status==='in_progress');
     const done=appts.filter(a=>a.status==='completed');
     main.innerHTML=`
       <div class="topbar"><h1>Sala de espera</h1><button class="btn btn-sm btn-outline" onclick="loadWaitingRoom()">↻ Actualizar</button></div>
+      ${varios?`<div style="margin:0 0 14px"><label class="muted" for="salaMed">Médico </label><select id="salaMed" style="max-width:320px;padding:8px 10px;font:inherit;border:1px solid #cbd5e1;border-radius:9px;background:#fff" onchange="_salaMedico=this.value;loadWaitingRoom()"><option value="">Todos (${medicos.length})</option>${medicos.map(m=>`<option value="${m[0]}" ${m[0]===_salaMedico?'selected':''}>${esc(m[1])}</option>`).join('')}</select></div>`:''}
       <div class="stats">
         <div class="stat-card success"><div class="stat-value">${checkedIn.length}</div><div class="stat-label">En sala</div></div>
         <div class="stat-card cyan"><div class="stat-value">${inProg.length}</div><div class="stat-label">Atendiendo</div></div>
         <div class="stat-card warning"><div class="stat-value">${confirmed.length}</div><div class="stat-label">Por llegar</div></div>
         <div class="stat-card primary"><div class="stat-value">${done.length}</div><div class="stat-label">Atendidos</div></div>
       </div>
-      ${inProg.map(a=>`<div class="card" style="border-left:3px solid var(--success)"><div class="flex-between"><div class="flex"><div class="avatar">${initials(a.patient_name)}</div><div><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','completed')">✓ Completar</button></div></div>`).join('')}
+      ${inProg.map(a=>`<div class="card" style="border-left:3px solid var(--success)"><div class="flex-between"><div class="flex"><div class="avatar">${initials(a.patient_name)}</div><div><strong>${esc(a.patient_name)}</strong><br><span class="muted">${a.start_time?.substring(0,5)}${conQuien(a)}${a.reason?' — '+esc(a.reason):''}</span></div></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','completed')">✓ Completar</button></div></div>`).join('')}
       ${checkedIn.length?`<div class="card"><div class="card-title"><div class="dot" style="background:var(--success)"></div>En sala (${checkedIn.length})</div>
-        ${checkedIn.map((a,i)=>`<div class="queue-item"><div class="queue-pos" style="background:rgba(16,185,129,.12);color:var(--success)">${i+1}</div><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','in_progress')">▶ Atender</button></div>`).join('')}</div>`:''}
+        ${checkedIn.map((a,i)=>`<div class="queue-item"><div class="queue-pos" style="background:rgba(16,185,129,.12);color:var(--success)">${i+1}</div><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${esc(a.patient_name)}</strong><br><span class="muted">${a.start_time?.substring(0,5)}${conQuien(a)}${a.reason?' — '+esc(a.reason):''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','in_progress')">▶ Atender</button></div>`).join('')}</div>`:''}
       ${confirmed.length?`<div class="card"><div class="card-title"><div class="dot" style="background:var(--warning)"></div>Por llegar (${confirmed.length})</div>
-        ${confirmed.map(a=>`<div class="queue-item"><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${a.patient_name}</strong><br><span class="muted">${a.start_time?.substring(0,5)} — ${a.reason||''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}${waReminderBtn(a.patient_phone||a.phone,a.patient_name,fmtDateLong(a.date),a.start_time?.substring(0,5))}<button class="btn btn-sm" style="background:#ecfdf5;color:#2D6CB5;border:1px solid #2D6CB5" onclick="changeStatus('${a.id}','checked_in')">✓ Llegó</button></div>`).join('')}</div>`:''}
+        ${confirmed.map(a=>`<div class="queue-item"><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${esc(a.patient_name)}</strong><br><span class="muted">${a.start_time?.substring(0,5)}${conQuien(a)}${a.reason?' — '+esc(a.reason):''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}${waReminderBtn(a.patient_phone||a.phone,a.patient_name,fmtDateLong(a.date),a.start_time?.substring(0,5))}<button class="btn btn-sm" style="background:#ecfdf5;color:#2D6CB5;border:1px solid #2D6CB5" onclick="changeStatus('${a.id}','checked_in')">✓ Llegó</button></div>`).join('')}</div>`:''}
       ${!checkedIn.length&&!inProg.length&&!confirmed.length?'<div class="card center" style="padding:40px"><p style="font-size:30px">🪑</p><p class="muted mt-8">No hay turnos para hoy</p></div>':''}`;
-  }catch(e){main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
+  }catch(e){if(auto)return;main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
 }
+// La sala se actualiza sola: el médico ve quién llegó sin tocar nada
+setInterval(()=>{if(!document.hidden&&token&&currentSection==='sala-espera')loadWaitingRoom(true)},10000);
 
 let calView=(()=>{try{return localStorage.getItem('tc_calView')||''}catch{return ''}})()||(window.innerWidth<=768?'day':'week');
 let calDate=new Date();

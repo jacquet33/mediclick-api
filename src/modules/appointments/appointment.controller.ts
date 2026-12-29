@@ -159,8 +159,9 @@ export class AppointmentController {
     @Param('id') id: string,
     @OrgId() orgId: string,
     @Body() dto: UpdateAppointmentStatusDto,
+    @CurrentUser() user: any,
   ) {
-    return this.apptService.updateStatus(id, orgId, dto.status, dto.cancelReason);
+    return this.apptService.updateStatus(id, orgId, dto.status, dto.cancelReason, user?.doctorId);
   }
 
   /** Mismo cambio de estado por PUT: las apps de iOS publicadas lo llaman así. */
@@ -169,7 +170,8 @@ export class AppointmentController {
     @Param('id') id: string,
     @OrgId() orgId: string,
     @Body() dto: UpdateAppointmentStatusDto,
+    @CurrentUser() user: any,
   ) {
-    return this.apptService.updateStatus(id, orgId, dto.status, dto.cancelReason);
+    return this.apptService.updateStatus(id, orgId, dto.status, dto.cancelReason, user?.doctorId);
   }
 }
