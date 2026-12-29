@@ -71,14 +71,12 @@ export class CobrosService {
     const p = await this.db.queryOne<any>(
       `SELECT id, first_name || ' ' || last_name AS nombre, dni, insurance_provider, insurance_number FROM patients WHERE id = $1 AND organization_id = $2`, [pid, orgId]);
     if (!p) throw new NotFoundException('Paciente no encontrado');
-    const ultimo = await this.db.queryOne<any>(
-      `SELECT importe, prestacion, codigo_prestacion FROM cobros_consulta WHERE doctor_id = $1 AND anulado_at IS NULL ORDER BY created_at DESC LIMIT 1`, [doctorId]);
     const existente = appointmentId ? await this.db.queryOne<any>(
       `SELECT id, numero FROM cobros_consulta WHERE appointment_id = $1 AND anulado_at IS NULL LIMIT 1`, [appointmentId]) : null;
     return {
       paciente: p.nombre, patientId: p.id, dni: p.dni, obraSocial: p.insurance_provider || '', nroAfiliado: p.insurance_number || '',
-      fecha, diagnostico: dx || '', importe: ultimo ? Number(ultimo.importe) : null,
-      prestacion: ultimo?.prestacion || 'Consulta médica', codigoPrestacion: ultimo?.codigo_prestacion || '',
+      fecha, diagnostico: dx || '', // No se arrastra nada del comprobante anterior: era de otro paciente
+      importe: null, prestacion: 'Consulta médica', codigoPrestacion: '',
       fiscales: await this.datosFiscales(doctorId), existente,
     };
   }
