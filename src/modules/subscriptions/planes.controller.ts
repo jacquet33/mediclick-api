@@ -40,7 +40,7 @@ export class PlanesController {
 
   @Get('app/acceso')
   async accesoApp(@CurrentUser() u: AuthUser) {
-    const no = { permitido: false, motivo: 'Tu prueba gratis terminó. Tus datos siguen guardados: activá tu plan desde tu cuenta de TusRecetasMed y volvé a abrir la app.' };
+    const no = { permitido: false, motivo: 'Tu período de prueba terminó y la cuenta está inactiva. Tus datos siguen guardados. Si necesitás ayuda, escribinos a support@tusrecetasmed.com.' };
     if (u.isPlatformAdmin) return { permitido: true };
     if (u.userType === 'doctor' && u.doctorId) {
       const m = await this.planes.bloqueoMatricula(u.doctorId);
@@ -55,7 +55,7 @@ export class PlanesController {
       for (const d of await this.planes.doctoresDeOrganizacion(u.organizationId)) {
         if (['pago', 'prueba'].includes((await this.planes.estado(d)).origen)) return { permitido: true };
       }
-      return { ...no, motivo: 'El consultorio no tiene un plan activo. Pedile al profesional titular que lo active desde la web de TusRecetasMed.' };
+      return { ...no, motivo: 'La cuenta del consultorio está inactiva. Consultalo con el profesional titular.' };
     }
     return { permitido: false, motivo: 'La app de TusRecetasMed es para profesionales de la salud.' };
   }
