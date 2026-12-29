@@ -1639,6 +1639,13 @@ function hsEventos(f){
   ev.forEach(e=>{e.cat=e.cat||HS_CAT[e.t]||'turno';e.dia=new Date(e.at).toLocaleDateString('en-CA',{timeZone:HS_TZ})});
   return ev.filter(e=>e.at).sort((x,y)=>String(y.at).localeCompare(String(x.at)));
 }
+/** Todo lo que se escribió en la consulta, sin omitir ningún campo */
+function camposConsulta(r){
+  const l=v=>Array.isArray(v)?v.map(z=>z&&typeof z==='object'?[z.diagnosis,z.code].filter(Boolean).join(' '):z).filter(Boolean).join(', '):v;
+  const v=r.vital_signs||{}, vit=[['TA',v.bloodPressure||v.blood_pressure],['FC',v.heartRate||v.heart_rate],['Temp',v.temperature],['FR',v.respiratoryRate||v.respiratory_rate],['SpO₂',v.spO2||v.sp_o2||v.spo2],['Peso',v.weight],['Talla',v.height]].filter(z=>z[1]).map(z=>z.join(' ')).join(' · ');
+  return [['Motivo',r.chief_complaint],['Enfermedad actual',r.present_illness],['Antecedentes',r.personal_history],['Antecedentes familiares',r.family_history],['Medicación habitual',r.current_medications],['Alergias',r.allergies],['Hábitos',r.habits],['Revisión por sistemas',r.systems_review],['Otros síntomas',r.other_symptoms],['Signos vitales',vit],['Examen físico',r.physical_exam],['Hallazgos',r.findings],['Diagnóstico',r.diagnosis],['Diagnósticos secundarios',l(r.secondary_diagnoses)],['Laboratorio',l(r.lab_orders)],['Imágenes',l(r.imaging_orders)],['Derivaciones',l(r.referrals)],['Plan',r.treatment_plan],['Indicaciones',r.instructions],['Seguimiento',r.follow_up],['Prevención',r.prevention],['🔒 Notas privadas',r.private_notes]]
+    .filter(z=>z[1]).map(([k,t])=>`<p style="white-space:pre-wrap;margin-top:4px;font-size:13px"><b>${k}:</b> ${esc(String(t).replace(/; /g,'\n'))}</p>`).join('');
+}
 function hsBody(x,p,nombre){
   const r=x.r;
   if(x.ext){
@@ -1648,7 +1655,7 @@ function hsBody(x,p,nombre){
   if(x.t==='consulta') return `<details class="rec"><summary><span><b>${esc(r.diagnosis||r.chief_complaint||'Consulta')}</b>${r.diagnosis_code?` <span class="muted">(${esc(r.diagnosis_code)})</span>`:''}${r.deleted_at?' <span class="badge-sm cancelled">Anulada</span>':''}</span><span class="muted">${esc(r.doctor_full_name||'')}</span></summary>
       ${r.deleted_at?`<p style="color:var(--danger);font-size:12px">Anulada${r.annulled_reason?': '+esc(r.annulled_reason):''}</p>`:''}
       <div class="flex" style="margin-top:8px;flex-wrap:wrap">${r.deleted_at?'':`<button class="btn btn-sm btn-soft" onclick="abrirFormularioHC('${p.id}',{recordId:'${r.id}',nombre:'${esc(nombre)}'})">✏️ Editar</button>`}${(r.version||1)>1?`<button class="btn btn-sm btn-soft" onclick="verVersionesHC('${r.id}')">🕑 Versiones (${r.version})</button>`:''}${r.deleted_at?'':`<button class="btn btn-sm btn-soft" onclick="indicacionesIA('${p.id}','${r.id}')">✨ Indicaciones para el paciente</button><button class="btn btn-sm btn-soft" onclick="abrirNuevaReceta({patientId:'${p.id}',medicalRecordId:'${r.id}',diagnosis:'${esc((r.diagnosis||'').replace(/'/g,''))}',diagnosisCode:'${esc(r.diagnosis_code||'')}'})">💊 Receta</button><button class="btn btn-sm btn-no" onclick="anularHC('${r.id}','${p.id}')">Anular</button>`}</div>
-      ${[['Motivo',r.chief_complaint],['Enfermedad actual',r.present_illness],['Revisión por sistemas',r.systems_review],['Examen físico',r.physical_exam],['Hallazgos',r.findings],['Diagnóstico',r.diagnosis],['Plan',r.treatment_plan],['Indicaciones',r.instructions],['Seguimiento',r.follow_up]].filter(z=>z[1]).map(([k,v])=>`<p><b>${k}:</b> ${esc(String(v).replace(/; /g,'\n'))}</p>`).join('')}
+      ${camposConsulta(r)}
       <div id="iaInd_${r.id}"></div></details>`;
   if(x.t==='receta') return `<div class="tl-line"><b>Receta${r.diagnosis?' · '+esc(r.diagnosis):''}</b> ${r.status==='cancelled'?'<span class="badge-sm cancelled">Anulada</span>':''}<small>${(r.items||[]).map(i=>esc([i.name,i.dosage,i.frequency].filter(Boolean).join(' '))).join(' · ')||'—'}</small>
       <div class="flex" style="margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm btn-soft" onclick="recetaPdf('${r.id}')">🖨️ PDF</button><button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${esc(r.verification_code)}','${esc(p.phone||'')}','${esc(p.first_name||'')}')">WhatsApp</button><button class="btn btn-sm btn-soft" onclick="abrirNuevaReceta({patientId:'${p.id}'})">↻ Repetir</button></div></div>`;
@@ -2929,9 +2936,7 @@ async function viewPatientHistory(patientId,name){
               <strong>${r.record_type||r.type||'Consulta'}</strong>
               <span class="muted">${fmtDate(r.created_at||r.date)}</span>
             </div>
-            ${r.diagnosis?`<p style="margin-top:6px"><strong>Diagnóstico:</strong> ${r.diagnosis}</p>`:''}
-            ${r.notes||r.clinical_notes?`<p style="margin-top:4px;font-size:13px;color:var(--text-soft)">${r.notes||r.clinical_notes}</p>`:''}
-            ${r.treatment?`<p style="margin-top:4px;font-size:13px"><strong>Tratamiento:</strong> ${r.treatment}</p>`:''}
+            ${camposConsulta(r)}
           </div>`).join('')
         :'<p class="muted">Sin registros médicos aún</p>'}
       </div>

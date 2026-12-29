@@ -232,7 +232,7 @@ export class PatientService {
    * Ficha completa del paciente: datos personales, foto, cobertura, turnos y resumen.
    * Con clinico=false (secretaría) no incluye historias clínicas ni recetas.
    */
-  async getFicha(orgId: string, patientId: string, clinico: boolean) {
+  async getFicha(orgId: string, patientId: string, clinico: boolean, doctorId?: string) {
     const patient = await this.findById(orgId, patientId);
     const q = (sql: string, p: any[] = [patientId, orgId]) => this.db.queryMany(sql, p).catch(() => []);
     const [photo, appointments, stats, cuenta, records, prescriptions, consents] = await Promise.all([
@@ -258,9 +258,11 @@ export class PatientService {
       clinico ? q(`SELECT id, to_char(date, 'YYYY-MM-DD') AS date, record_type, chief_complaint, diagnosis, diagnosis_code,
                           allergies, current_medications, personal_history, family_history, habits, occupation, vital_signs,
                           doctor_full_name, present_illness, physical_exam, findings, treatment_plan, instructions, follow_up, systems_review,
+                          other_symptoms, secondary_diagnoses, lab_orders, imaging_orders, referrals, prevention,
+                          CASE WHEN doctor_id = $3 THEN private_notes END AS private_notes,
                           version, deleted_at, annulled_reason, created_at
                    FROM medical_records WHERE patient_id = $1 AND organization_id = $2
-                   ORDER BY date DESC, created_at DESC LIMIT 50`) : Promise.resolve([]),
+                   ORDER BY date DESC, created_at DESC LIMIT 50`, [patientId, orgId, doctorId || null]) : Promise.resolve([]),
       clinico ? q(`SELECT p.id, to_char(p.issued_at, 'YYYY-MM-DD') AS date, p.issued_at, p.diagnosis, p.status, p.verification_code,
                           COALESCE(json_agg(json_build_object('name', i.medication_name, 'dosage', i.dosage, 'frequency', i.frequency)
                                    ORDER BY i.sort_order) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
