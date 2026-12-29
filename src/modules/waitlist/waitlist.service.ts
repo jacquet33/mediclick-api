@@ -1,3 +1,4 @@
+import { sqlBloqueada } from '../../common/matricula';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 
@@ -236,7 +237,7 @@ export class WaitlistService {
     desiredDate: string; preferredStartTime?: string; preferredEndTime?: string; reason?: string;
   }) {
     const profile = await this.db.queryOne(
-      `SELECT * FROM v_public_doctor_profile WHERE public_slug = $1`,
+      `SELECT v.* FROM v_public_doctor_profile v JOIN doctors d ON d.id = v.doctor_id WHERE v.public_slug = $1 AND NOT ${sqlBloqueada('d')}`,
       [slug],
     );
     if (!profile) throw new NotFoundException('Médico no encontrado');

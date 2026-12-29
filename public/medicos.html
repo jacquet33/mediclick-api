@@ -200,7 +200,7 @@ input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 
       <div class="card done">
         <p style="font-size:46px">🎉</p>
         <h2 style="margin:6px 0 8px">¡Tu consultorio está listo!</h2>
-        <p class="sub" id="okMsg">Estamos verificando tu matrícula. Mientras tanto ya podés configurar tu agenda y recibir turnos.</p>
+        <p class="sub" id="okMsg">Estamos verificando tu matrícula. Tu cuenta queda en revisión: cuando la aprobemos vas a poder usar tu agenda, cargar pacientes y compartir tu página de turnos.</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:22px">
           <a class="btn" href="/portal" style="text-decoration:none">Entrar a mi consultorio</a>
           <a class="btn sec" id="linkReservas" href="#" target="_blank" style="text-decoration:none">Ver mi página de turnos</a>
@@ -322,7 +322,7 @@ $('crear').onclick=async()=>{
     const bk=await api('/api/v1/booking/settings',{token,org}).catch(()=>null);
     const estado=await api('/api/v1/verification',{token,org}).catch(()=>null);
     if(bk&&(bk.public_slug||bk.slug))$('linkReservas').href='/reservar/'+(bk.public_slug||bk.slug);else $('linkReservas').classList.add('hidden');
-    $('okMsg').textContent=(estado&&estado.puedeRecetar?'✅ Tu matrícula quedó verificada en REFEPS: ya podés emitir recetas.':'Estamos verificando tu matrícula (suele tardar menos de 24 h hábiles). Mientras tanto ya podés configurar tu agenda y recibir turnos.')+(avisos.length?' '+avisos.join(' '):'');
+    $('okMsg').textContent=(estado&&estado.puedeRecetar?'✅ Tu matrícula quedó verificada en REFEPS: ya podés emitir recetas.':'Estamos verificando tu matrícula (hasta 12 horas). Tu cuenta queda en revisión: cuando la aprobemos vas a poder usar tu agenda, cargar pacientes y compartir tu página de turnos.')+(avisos.length?' '+avisos.join(' '):'');
     const cfg=await fetch('/api/v1/public/config').then(r=>r.json()).catch(()=>({}));
     $('stores').innerHTML=(cfg.iosAppUrl?`<a class="store" href="${cfg.iosAppUrl}" target="_blank" rel="noopener"><span style="font-size:24px"></span><span><small>Descargala en el</small>App Store</span></a> `:`<span class="store" style="opacity:.6"><span style="font-size:24px"></span><span><small>Muy pronto en el</small>App Store</span></span> `)+(cfg.androidAppUrl?`<a class="store" href="${cfg.androidAppUrl}" target="_blank" rel="noopener"><span style="font-size:22px">▶</span><span><small>Disponible en</small>Google Play</span></a>`:'');
     [1,2,3].forEach(i=>$('p'+i).classList.add('hidden'));$('ok').classList.remove('hidden');document.querySelector('.steps').classList.add('hidden');document.querySelector('.lbls').classList.add('hidden');

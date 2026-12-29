@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
 import { RefepsService } from './refeps.service';
 import { EmailService } from '../email/email.service';
+import { BLOQUEO_DESDE, sqlBloqueada, motivoBloqueo } from '../../common/matricula';
 
 export interface SolicitudVerificacion {
   dni: string;
@@ -45,7 +46,8 @@ export class VerificationService implements OnModuleInit {
               COALESCE(license_status, 'unverified') AS license_status, license_requested_at, license_verified_at,
               license_verified_by, license_verification_note, license_document IS NOT NULL AS has_document,
               signature_image IS NOT NULL AS has_signature, is_platform_admin,
-              title_prefix, dni_document IS NOT NULL AS has_dni_document, dni_document_back IS NOT NULL AS has_dni_document_back
+              title_prefix, dni_document IS NOT NULL AS has_dni_document, dni_document_back IS NOT NULL AS has_dni_document_back,
+              ${sqlBloqueada('doctors')} AS bloqueada
        FROM doctors WHERE id = $1`,
       [doctorId],
     );
@@ -55,6 +57,7 @@ export class VerificationService implements OnModuleInit {
       ...d,
       medical_license: pendienteMatricula ? '' : d.medical_license,
       puedeRecetar: d.license_status === 'verified',
+      motivoBloqueo: d.bloqueada ? motivoBloqueo(d.license_status, d.license_verification_note) : null,
       refepsAutomatico: this.refeps.disponible,
     };
   }
@@ -83,11 +86,13 @@ export class VerificationService implements OnModuleInit {
     if (dto.dniDocument) await this.db.query(`UPDATE doctors SET dni_document = $2 WHERE id = $1`, [doctorId, dto.dniDocument]);
     if (dto.dniDocumentBack) await this.db.query(`UPDATE doctors SET dni_document_back = $2 WHERE id = $1`, [doctorId, dto.dniDocumentBack]);
     // Para validar que quien se registra es el profesional, hacen falta las fotos del DNI y de la credencial
-    const docs = await this.db.queryOne<{ dni: boolean; cred: boolean }>(
+    const docs = await this.db.queryOne<{ dni: boolean; dorso: boolean; cred: boolean }>(
       `SELECT dni_document IS NOT NULL AS dni, dni_document_back IS NOT NULL AS dorso, license_document IS NOT NULL AS cred FROM doctors WHERE id = $1`, [doctorId]);
     if (!docs?.dni && !dto.dniDocument) throw new BadRequestException('Subí una foto clara del frente de tu DNI');
-    if (!(docs as any)?.dorso && !dto.dniDocumentBack) throw new BadRequestException('Subí una foto clara del dorso de tu DNI');
-    if (!docs?.cred && !dto.document) throw new BadRequestException('Subí una foto clara de tu credencial de matrícula');
+    // La app de iPhone no pide el dorso y la credencial es opcional: se acepta igual para que la solicitud
+    // le llegue al administrador, con el faltante anotado (la web sí exige las tres fotos)
+    const faltan = [!docs?.dorso && 'dorso del DNI', !docs?.cred && !dto.document && 'credencial de matrícula'].filter(Boolean);
+    const notaFaltan = faltan.length ? `Falta la foto: ${faltan.join(' y ')}.` : null;
     // La misma matrícula no puede estar verificada en otra cuenta
     const otra = await this.db.queryOne(
       `SELECT id FROM doctors WHERE id <> $1 AND license_status = 'verified'
@@ -102,10 +107,10 @@ export class VerificationService implements OnModuleInit {
               specialty = COALESCE(NULLIF($6, ''), specialty),
               license_document = COALESCE($7, license_document),
               license_status = 'pending', license_requested_at = NOW(),
-              license_verified_at = NULL, license_verified_by = NULL, license_verification_note = NULL,
+              license_verified_at = NULL, license_verified_by = NULL, license_verification_note = $8,
               is_verified = false, updated_at = NOW()
        WHERE id = $1`,
-      [doctorId, dni, matricula, dto.licenseType, dto.licenseType === 'MP' ? dto.province : null, dto.specialty || '', dto.document || null],
+      [doctorId, dni, matricula, dto.licenseType, dto.licenseType === 'MP' ? dto.province : null, dto.specialty || '', dto.document || null, notaFaltan],
     );
 
     // Verificación automática contra REFEPS si hay credenciales SISA
@@ -125,14 +130,14 @@ export class VerificationService implements OnModuleInit {
                 license_verified_at = CASE WHEN $3 THEN NOW() ELSE NULL END,
                 license_verified_by = CASE WHEN $3 THEN 'refeps' ELSE NULL END,
                 is_verified = $3,
-                license_verification_note = $4
+                license_verification_note = concat_ws(' ', $4::text, $5::text)
          WHERE id = $1`,
         [doctorId, JSON.stringify(r.raw || { error: r.error }), ok,
          refepsOk ? `✓ REFEPS: médico/a con matrícula vigente que coincide. Nombre ${coincideNombre ? 'coincide' : 'NO coincide'} con el registrado. Falta validar identidad con las fotos del DNI y la credencial.` :
            r.error ? `REFEPS no respondió (${r.error}); queda para revisión manual` :
            !r.encontrado ? 'DNI no encontrado en REFEPS; queda para revisión manual' :
            !r.esMedico ? 'En REFEPS no figura como médico/a ni odontólogo/a' :
-           !r.coincideMatricula ? 'La matrícula no coincide con las registradas en REFEPS' : 'Matrícula no vigente en REFEPS'],
+           !r.coincideMatricula ? 'La matrícula no coincide con las registradas en REFEPS' : 'Matrícula no vigente en REFEPS', notaFaltan],
       );
       this.logger.log(`Verificación REFEPS ${doctorId}: ${ok ? 'OK' : 'revisión manual'}`);
       if (ok) this.avisarResultado(doctorId, true).catch(() => {});
@@ -193,9 +198,30 @@ export class VerificationService implements OnModuleInit {
     );
     // Cuenta de prueba: queda verificada pero no aparece en el buscador público de médicos
     if (aprobar && prueba) await this.db.query(`UPDATE doctors SET en_directorio = false WHERE id = $1`, [doctorId]);
+    if (aprobar) await this.habilitar(doctorId);
     this.logger.log(`Matrícula de ${doctorId} ${aprobar ? 'aprobada' : 'rechazada'} por ${admin}`);
     this.avisarResultado(doctorId, aprobar, nota).catch((e) => this.logger.warn(`Aviso de verificación: ${e.message}`));
     return { ok: true };
+  }
+
+  /** Primera aprobación de una cuenta nueva: crea su página de turnos y arranca los 7 días de prueba */
+  private async habilitar(doctorId: string) {
+    const d = await this.db.queryOne<{ first_name: string; last_name: string }>(
+      `SELECT first_name, last_name FROM doctors WHERE id = $1 AND created_at >= $2::timestamptz`, [doctorId, BLOQUEO_DESDE]);
+    if (!d) return;
+    await this.db.query(`UPDATE doctors SET prueba_hasta = now() + interval '7 days' WHERE id = $1 AND prueba_hasta IS NULL`, [doctorId]);
+    const od = await this.db.queryOne<{ id: string }>(
+      `SELECT od.id FROM organization_doctors od LEFT JOIN booking_settings bs ON bs.org_doctor_id = od.id
+        WHERE od.doctor_id = $1 AND od.is_owner AND od.is_active AND bs.org_doctor_id IS NULL LIMIT 1`, [doctorId]);
+    if (!od) return;
+    const base = `${d.first_name}-${d.last_name}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'medico';
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? base : `${base}-${n}`;
+      if (await this.db.queryOne(`SELECT 1 FROM booking_settings WHERE public_slug = $1`, [slug])) continue;
+      await this.db.query(`INSERT INTO booking_settings (org_doctor_id, public_slug, is_enabled) VALUES ($1, $2, true)`, [od.id, slug]);
+      return;
+    }
   }
 
   /** Consulta previa para el alta: solo dice si el DNI figura como médico en REFEPS (sin datos personales) */

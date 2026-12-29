@@ -1,3 +1,4 @@
+import { sqlBloqueada, motivoBloqueo } from '../../common/matricula';
 import { Injectable, Logger, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AvisosAdminService } from '../../common/avisos-admin.service';
@@ -125,6 +126,12 @@ export class PlanesService {
   }
 
   /** Fin de la prueba gratis del médico (null si no hay dato: se trata como prueba vigente de 7 días). */
+  async bloqueoMatricula(doctorId: string): Promise<string | null> {
+    const d = await this.db.queryOne<any>(
+      `SELECT ${sqlBloqueada('doctors')} AS b, license_status AS s, license_verification_note AS n FROM doctors WHERE id = $1`, [doctorId]);
+    return d?.b ? motivoBloqueo(d.s, d.n) : null;
+  }
+
   async pruebaHasta(doctorId: string): Promise<Date> {
     const r = await this.db.queryOne<{ prueba_hasta: string | null; created_at: string }>(
       `SELECT prueba_hasta, created_at FROM doctors WHERE id = $1`, [doctorId]);

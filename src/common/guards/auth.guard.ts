@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { DatabaseService } from '../../database/database.service';
+import { sqlBloqueada, motivoBloqueo, permitidaBloqueada } from '../matricula';
 
 /** Marca una ruta como pública (sin token) */
 export const IS_PUBLIC = 'isPublic';
@@ -66,7 +67,7 @@ export class AuthGuard implements CanActivate {
     const userType = payload.userType || 'doctor';
 
     // 2. Buscar usuario en la tabla correspondiente
-    let userRecord: { id: string; email: string; is_active: boolean; is_platform_admin: boolean } | null = null;
+    let userRecord: { id: string; email: string; is_active: boolean; is_platform_admin: boolean; bloqueada?: boolean; license_status?: string; license_verification_note?: string } | null = null;
 
     if (userType === 'patient') {
       const patient = await this.db.queryOne<{
@@ -93,7 +94,8 @@ export class AuthGuard implements CanActivate {
       userRecord = await this.db.queryOne<{
         id: string; email: string; is_active: boolean; is_platform_admin: boolean;
       }>(
-        `SELECT id, email, is_active, COALESCE(is_platform_admin, false) AS is_platform_admin
+        `SELECT id, email, is_active, COALESCE(is_platform_admin, false) AS is_platform_admin,
+                ${sqlBloqueada('doctors')} AS bloqueada, license_status, license_verification_note
          FROM doctors WHERE id = $1`,
         [payload.sub],
       );
@@ -101,6 +103,14 @@ export class AuthGuard implements CanActivate {
 
     if (!userRecord?.is_active) {
       throw new UnauthorizedException('Cuenta inactiva');
+    }
+
+    // Médico nuevo sin matrícula aprobada: no puede usar nada, salvo completar la verificación
+    if (userRecord.bloqueada && !permitidaBloqueada(req.method, req.originalUrl || req.url)) {
+      throw new ForbiddenException({
+        code: 'matricula_en_revision',
+        message: motivoBloqueo(userRecord.license_status, userRecord.license_verification_note),
+      });
     }
 
     const user: AuthUser = {

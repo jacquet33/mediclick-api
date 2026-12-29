@@ -299,7 +299,7 @@ export class OAuthService {
 
         doctorId = result.doctorId;
         this.avisos.avisar('registro', `Nuevo médico: ${`${profile.firstName || ''} ${profile.lastName || ''}`.trim() || profile.email}`,
-          `Se registró con ${profile.provider === 'apple' ? 'Apple' : 'Google'} usando ${profile.email}. Empieza la prueba de 7 días.`);
+          `Se registró con ${profile.provider === 'apple' ? 'Apple' : 'Google'} usando ${profile.email}. La cuenta queda bloqueada hasta que apruebes su matrícula.`);
       }
 
       // Crear registro OAuth

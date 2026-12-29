@@ -289,28 +289,12 @@ export class AuthService {
         );
       }
 
-      // Auto-crear booking page con slug del nombre
-      const baseSlug = `${dto.firstName}-${dto.lastName}`.toLowerCase()
-        .normalize('NFD').replace(/[̀-ͯ]/g, '')
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      let slug = baseSlug;
-      let suffix = 1;
-      while (true) {
-        const taken = await client.query(
-          'SELECT 1 FROM booking_settings WHERE public_slug = $1', [slug]);
-        if (taken.rows.length === 0) break;
-        slug = `${baseSlug}-${++suffix}`;
-      }
-      await client.query(
-        `INSERT INTO booking_settings (org_doctor_id, public_slug, is_enabled) VALUES ($1, $2, true)`,
-        [orgDoctorId, slug],
-      );
-
-      this.logger.log(`Onboarding completo para ${doctor.email}: org=${orgId}, slug=${slug}`);
+      // La página de turnos NO se crea acá: recién cuando se aprueba la matrícula (VerificationService.resolver)
+      this.logger.log(`Onboarding completo para ${doctor.email}: org=${orgId} (en revisión)`);
       return doctor;
     });
     this.avisos.avisar('registro', `Nuevo médico: ${dto.firstName} ${dto.lastName}`,
-      `${dto.firstName} ${dto.lastName} se registró con ${dto.email.toLowerCase()}${dto.specialty ? ` (${dto.specialty})` : ''}${dto.phone ? ` · Tel. ${dto.phone}` : ''}. Empieza la prueba de 7 días.`);
+      `${dto.firstName} ${dto.lastName} se registró con ${dto.email.toLowerCase()}${dto.specialty ? ` (${dto.specialty})` : ''}${dto.phone ? ` · Tel. ${dto.phone}` : ''}. La cuenta queda bloqueada hasta que apruebes su matrícula.`);
 
     // Enviar email de bienvenida (fire-and-forget, no bloquea el registro)
     this.emailService.sendWelcome(

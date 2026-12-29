@@ -1,3 +1,4 @@
+import { sqlBloqueada } from '../../common/matricula';
 import { TurnoEmailService } from './turno-email.service';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
@@ -217,7 +218,7 @@ export class BookingService {
       JOIN organization_doctors od ON od.id = bs.org_doctor_id AND od.is_active = true
       JOIN doctors d ON d.id = od.doctor_id
       JOIN organizations o ON o.id = od.organization_id
-      WHERE bs.is_enabled = true
+      WHERE bs.is_enabled = true AND NOT ${sqlBloqueada('d')}
         AND EXISTS (
           SELECT 1 FROM booking_settings bs2
           JOIN organization_doctors od2 ON od2.id = bs2.org_doctor_id
@@ -256,6 +257,7 @@ export class BookingService {
         JOIN booking_settings bs ON bs.org_doctor_id = od.id AND bs.is_enabled = true
         JOIN organizations o ON o.id = od.organization_id
         WHERE LOWER(REPLACE(TRANSLATE(d.first_name || '-' || d.last_name, 'áéíóúñÁÉÍÓÚÑ', 'aeiounAEIOUN'), ' ', '-')) = $1
+          AND NOT ${sqlBloqueada('d')}
         ORDER BY o.name`,
         [doctorSlug.toLowerCase()],
       );
@@ -312,10 +314,11 @@ export class BookingService {
       [slug],
     );
     if (!profile) throw new NotFoundException('Página de reservas no encontrada');
-    const extra = await this.db.queryOne<{ campos_obligatorios: string[]; tema: any; verificada: boolean }>(
-      `SELECT bs.campos_obligatorios, bs.tema, d.license_status = 'verified' AS verificada
+    const extra = await this.db.queryOne<{ campos_obligatorios: string[]; tema: any; verificada: boolean; bloqueada: boolean }>(
+      `SELECT bs.campos_obligatorios, bs.tema, d.license_status = 'verified' AS verificada, ${sqlBloqueada('d')} AS bloqueada
          FROM booking_settings bs LEFT JOIN organization_doctors od ON od.id = bs.org_doctor_id LEFT JOIN doctors d ON d.id = od.doctor_id
         WHERE bs.public_slug = $1`, [slug]).catch(() => null);
+    if (extra?.bloqueada) throw new NotFoundException('Página de reservas no encontrada');
     profile.matricula_verificada = !!extra?.verificada;
     profile.campos_obligatorios = extra?.campos_obligatorios || [];
     profile.tema = extra?.tema || null;

@@ -999,9 +999,10 @@
     // Sin verificar o rechazada → asistente paso a paso. En revisión → resumen (con opción de corregir).
     if (editar === true || ['unverified', 'rejected'].includes(v.license_status || 'unverified')) return asistenteAlta(v, 0);
     const bloqueado = v.license_status === 'verified';
+    const enRevision = !!v.bloqueada; // cuenta nueva: todavía no puede usar nada más
     m.innerHTML = `<div class="topbar"><h1>Matrícula y firma</h1><span class="badge-sm ${cls}" style="font-size:13px;padding:6px 14px">${lbl}</span></div>
       <div class="card"><div class="card-title">📇 Verificación profesional</div>
-        ${v.license_status === 'pending' ? `<p style="margin-bottom:12px">Recibimos tus datos. Verificamos tu matrícula a mano en el registro oficial en <b>hasta 12 horas</b> y te avisamos por email. Cuando quede verificada vas a poder emitir recetas y aparecer en el buscador de turnos.</p>` : ''}
+        ${v.license_status === 'pending' ? `<p style="margin-bottom:12px">Recibimos tus datos. Verificamos tu matrícula a mano en el registro oficial en <b>hasta 12 horas</b>. ${enRevision ? 'Cuando la aprobemos se habilita tu cuenta: agenda, pacientes y página de turnos.' : 'Cuando quede verificada vas a poder emitir recetas y aparecer en el buscador de turnos.'}</p>` : ''}
         ${v.license_verification_note ? `<p style="font-size:13px;margin-bottom:10px"><b>Detalle:</b> ${e(v.license_verification_note)}</p>` : ''}
         <div class="kv"><div><span>Profesional</span><b>${e(v.title_prefix || '')} ${e(v.first_name)} ${e(v.last_name)}</b></div><div><span>DNI</span><b>${e(v.dni || '—')}${v.has_dni_document ? ' · frente ✓' : ''}${v.has_dni_document_back ? ' · dorso ✓' : ''}</b></div><div><span>Matrícula</span><b>${v.license_type === 'MN' ? 'M.N.' : 'M.P.'} ${e(v.medical_license || '—')}${v.license_type === 'MP' && v.medical_license_province ? ' (' + e(v.medical_license_province) + ')' : ''}${v.has_document ? ' · foto ✓' : ''}</b></div><div><span>Especialidad</span><b>${e(v.specialty || '—')}</b></div>${bloqueado ? `<div><span>Verificada</span><b>${v.license_verified_at ? fmtDate(v.license_verified_at) : ''}</b></div>` : ''}</div>
         ${bloqueado ? `<p class="muted" style="margin-top:10px;font-size:12px">Si cambiás de matrícula escribinos a support@tusrecetasmed.com.</p>` : `<button class="btn btn-sm btn-outline" style="margin-top:12px" onclick="abrirMatricula(true)">Corregir mis datos</button>`}
@@ -1016,6 +1017,11 @@
         <div id="certBox"><div class="spinner" style="margin:10px 0"></div></div>
       </div>
       ${v.is_platform_admin ? `<div class="card"><div class="card-title">🛡️ Administración</div><div class="flex" style="flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="abrirActividad()">📈 Altas y accesos</button><button class="btn btn-sm btn-outline" onclick="abrirVerificaciones()">Revisar matrículas pendientes</button><button class="btn btn-sm btn-outline" onclick="abrirFarmaciasAdmin()">Farmacias habilitadas</button><button class="btn btn-sm btn-outline" onclick="abrirPedidosDatos()">Pedidos de datos personales</button><button class="btn btn-sm btn-outline" onclick="abrirServicios()">⚙️ Servicios de la plataforma</button></div></div>` : ''}`;
+    if (enRevision) {
+      [...m.querySelectorAll('.card')].slice(1).forEach((x) => x.remove());
+      m.querySelector('.card').insertAdjacentHTML('beforeend', `<p class="flex" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="location.reload()">Revisar de nuevo</button><button class="btn btn-sm btn-outline" onclick="logout()">Cerrar sesión</button></p>`);
+      return;
+    }
     enlazarFirma();
     const c = await certificadoActual();
     const box = $('certBox');
@@ -1110,6 +1116,7 @@
           await apiFetch('/api/v1/verification', { method: 'POST', body: { dni: A.dni, licenseType: A.tipo, province: A.tipo === 'MP' ? A.prov : undefined, medicalLicense: A.mat, specialty: A.esp, document: A.credFoto || undefined, dniDocument: A.dniFoto || undefined, dniDocumentBack: A.dniDorso || undefined } });
           _verif = null; A.dniFoto = A.dniDorso = A.credFoto = null;
           const nv = await verificacion(true);
+          if (nv?.bloqueada) { _alta = null; return abrirMatricula(); }
           return asistenteAlta(nv || v, 2);
         } catch (ex) { btn.disabled = false; btn.textContent = 'Enviar para verificar'; return err(ex.message); }
       }

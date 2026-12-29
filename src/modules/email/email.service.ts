@@ -150,12 +150,12 @@ export class EmailService {
       subject: '¡Bienvenido a TusRecetasMed!',
       html: this.wrapTemplate(`
         <h2 style="color:#16233A;margin-bottom:16px;">¡Hola Dr/a. ${name}!</h2>
-        <p>Tu cuenta de TusRecetasMed fue creada exitosamente.</p>
-        <p>Ya tenés todo listo para empezar:</p>
+        <p>Tu cuenta de TusRecetasMed fue creada y está <b>en revisión</b>.</p>
+        <p>Antes de habilitarla verificamos tu matrícula (hasta 12 horas). Cuando esté aprobada:</p>
         <ul style="padding-left:20px;">
-          <li>📅 Tu agenda Lunes a Viernes de 9 a 18hs ya está configurada</li>
-          <li>🔗 Tu página de turnos online ya está activa</li>
-          <li>📱 Descargá la app para gestionar desde tu celular</li>
+          <li>📅 Vas a poder configurar tu agenda y cargar pacientes</li>
+          <li>🔗 Se activa tu página de turnos online</li>
+          <li>📱 Empiezan tus 7 días de prueba, en la web y en la app</li>
         </ul>
         <p style="margin-top:24px;">
           <a href="https://tusrecetasmed.com/para-medicos"

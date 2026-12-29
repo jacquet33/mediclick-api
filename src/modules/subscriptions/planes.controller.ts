@@ -43,6 +43,8 @@ export class PlanesController {
     const no = { permitido: false, motivo: 'Tu prueba gratis terminó. Tus datos siguen guardados: activá tu plan desde tu cuenta de TusRecetasMed y volvé a abrir la app.' };
     if (u.isPlatformAdmin) return { permitido: true };
     if (u.userType === 'doctor' && u.doctorId) {
+      const m = await this.planes.bloqueoMatricula(u.doctorId);
+      if (m) return { permitido: false, motivo: m, code: 'matricula_en_revision' };
       const e = await this.planes.estado(u.doctorId);
       // Plan pago, o los 7 días de prueba gratis desde que se registró (también desde la app)
       if (e.origen === 'pago') return { permitido: true, plan: e.plan };

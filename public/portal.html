@@ -740,7 +740,7 @@ async function apiFetch(path,opts={}){
 }
 
 // ─── App init ────────────────────────────────────────────
-function initApp(){
+function initApp(ok){
   document.getElementById('loginPage').classList.add('hidden');
   document.getElementById('appLayout').classList.remove('hidden');
   document.getElementById('userName').textContent=userData?.full_name||[userData?.first_name,userData?.last_name].filter(Boolean).join(' ')||userData?.email||'Usuario';
@@ -748,6 +748,12 @@ function initApp(){
   const roleLabels={doctor:'Médico',patient:'Paciente',staff:'Secretaría'};
   document.getElementById('userRole').textContent=roleLabels[userType]||userType;
 
+  // Cuenta nueva sin matrícula aprobada: solo ve el estado de su verificación
+  if(userType==='doctor'&&!ok){
+    const m=document.getElementById('navMenu');if(m)m.innerHTML='';
+    apiFetch('/api/v1/verification').then(v=>v&&v.bloqueada?abrirMatricula():token&&initApp(true)).catch(()=>initApp(true));
+    return;
+  }
   if(userType!=='patient') aplicarTemaPortal();
   buildNav();
   // Enlaces directos desde emails (ej. /portal#matricula)
