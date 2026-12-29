@@ -1,39 +1,24 @@
+# Consulta la web pública sin parar durante una publicación y cuenta fallas (solo lectura)
 name: Smoke test
-on:
-  workflow_dispatch:
+on: workflow_dispatch
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Probar endpoints públicos
-        run: |
-          set +e
-          B=https://tusrecetasmed.com
-          chk(){ code=$(curl -s -o /tmp/r -w "%{http_code}" "$@"); echo "SMOKE $code $(echo "$@" | sed -E 's#https://tusrecetasmed.com##' | cut -c1-80) :: $(head -c 140 /tmp/r | tr '\n' ' ' | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/***@***/g')"; }
-          chk $B/
-          chk $B/para-medicos
-          chk $B/portal
-          chk $B/login.html
-          chk $B/registro.html
-          chk $B/api/v1/health
-          chk $B/api/v1/public/config
-          chk -X POST $B/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"nadie-smoke@example.com","password":"incorrecta123"}'
-          chk -X POST $B/api/v1/auth/login -H 'Content-Type: application/json' -d '{}'
-          chk -X POST $B/api/v1/auth/refresh -H 'Content-Type: application/json' -d '{"refreshToken":"x"}'
-          chk $B/api/v1/subscriptions/me
-          chk -X POST $B/api/v1/payments/subscribe -H 'Content-Type: application/json' -d '{"plan":"pro"}'
-          chk -X POST "$B/api/v1/payments/webhooks/mercadopago?type=payment&data.id=1" -H 'Content-Type: application/json' -d '{"type":"payment","data":{"id":"1"}}'
-          chk "$B/payment-result?status=approved"
-          chk $B/api/v1/public/booking/doctor/alejandro-jacquet-1
-          chk $B/api/v1/public/planes
-          chk $B/api/v1/medicamentos/estado
-          chk $B/api/v1/cobertura/estado
-          chk "$B/api/v1/pedidos/farmacias?q=colon"
-          chk $B/pedido
-          chk $B/farmacia-tienda
-          chk $B/f/no-existe
-          chk $B/api/v1/tienda/no-existe
-          chk $B/api/v1/planes/mio
-          curl -s $B/portal | grep -c 'id="loginForm"' | sed 's/^/SMOKE login-form=/'
-          chk https://www.tusrecetasmed.com/ -I
-          for p in $(curl -s $B/ | grep -oE 'href="/[a-z0-9_-]+(\.html)?"' | sort -u | sed -E 's/href="|"//g' | head -20); do chk $B$p; done
+      - run: |
+          cat > v.py <<'P'
+          import urllib.request as u,time,collections
+          R=collections.Counter();mal=[];lento=0;fin=time.time()+840;i=0
+          U=['/api/v1/health','/portal','/para-medicos']
+          while time.time()<fin:
+              p=U[i%3];i+=1;t=time.time()
+              try:
+                  with u.urlopen(u.Request('https://tusrecetasmed.com'+p,headers={'User-Agent':'vigia'}),timeout=20) as r: s=r.status;r.read()
+              except Exception as e: s=getattr(e,'code',type(e).__name__)
+              d=time.time()-t;lento=max(lento,d);R[(p,s)]+=1
+              if s!=200: mal.append((time.strftime('%H:%M:%S'),p,s))
+              time.sleep(max(0,.5-d))
+          print('VIGIA',dict(R),'mas lento %.1fs'%lento);print('VIGIA fallas',len(mal),mal[:10],mal[-1:])
+          P
+          python3 v.py
