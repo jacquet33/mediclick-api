@@ -77,14 +77,14 @@ export class PrivacyController {
         WHERE mr.patient_id = $1 AND mr.deleted_at IS NULL
         ORDER BY 1 DESC, mr.created_at DESC LIMIT 200`, [auth.patient_id]);
     const contactos = await this.db.queryMany(
-      `SELECT DISTINCT ON (d.id) d.first_name || ' ' || d.last_name AS medico, d.specialty AS especialidad, o.name AS consultorio, bs.public_slug AS slug,
+      `SELECT DISTINCT ON (d.id) d.first_name || ' ' || d.last_name AS medico, d.is_active AS activo, d.specialty AS especialidad, o.name AS consultorio, bs.public_slug AS slug,
               regexp_replace(COALESCE(w.display_phone, ''), '\\D', '', 'g') AS whatsapp
          FROM medical_records mr
          JOIN doctors d ON d.id = mr.doctor_id
          JOIN organizations o ON o.id = mr.organization_id
          LEFT JOIN organization_doctors od ON od.doctor_id = d.id AND od.organization_id = o.id
-         LEFT JOIN booking_settings bs ON bs.org_doctor_id = od.id AND bs.is_enabled
-         LEFT JOIN doctor_whatsapp_accounts w ON w.doctor_id = d.id
+         LEFT JOIN booking_settings bs ON bs.org_doctor_id = od.id AND bs.is_enabled AND d.is_active
+         LEFT JOIN doctor_whatsapp_accounts w ON w.doctor_id = d.id AND d.is_active
         WHERE mr.patient_id = $1 AND mr.deleted_at IS NULL ORDER BY d.id, mr.created_at DESC`, [auth.patient_id]);
     return { consultas, contactos };
   }

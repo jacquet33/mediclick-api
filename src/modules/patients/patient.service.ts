@@ -41,9 +41,15 @@ export class PatientService {
     let idx = 2;
 
     if (query?.search) {
-      whereClause += ` AND (p.first_name ILIKE $${idx} OR p.last_name ILIKE $${idx} OR p.dni ILIKE $${idx})`;
-      params.push(`%${query.search}%`);
-      idx++;
+      // Cada palabra tiene que aparecer en el apellido, el nombre o el DNI (índice idx_patients_busqueda)
+      const palabras = String(query.search).trim().split(/\s+/).filter(Boolean).slice(0, 6);
+      for (const w of palabras) {
+        const limpia = /^[\d.]+$/.test(w) ? w.replace(/\./g, '') : w.replace(/,/g, '');
+        if (!limpia) continue;
+        whereClause += ` AND texto_busqueda(COALESCE(p.last_name, '') || ' ' || COALESCE(p.first_name, '') || ' ' || COALESCE(p.dni, '')) LIKE texto_busqueda($${idx})`;
+        params.push(`%${limpia.replace(/[\\%_]/g, '\\$&')}%`);
+        idx++;
+      }
     }
 
     if (query?.updatedSince) {
@@ -235,6 +241,8 @@ export class PatientService {
   async getFicha(orgId: string, patientId: string, clinico: boolean, doctorId?: string) {
     const patient = await this.findById(orgId, patientId);
     const q = (sql: string, p: any[] = [patientId, orgId]) => this.db.queryMany(sql, p).catch(() => []);
+    // Lo clínico nunca falla en silencio: una ficha vacía por un error parecería un paciente sin historia
+    const hc = (sql: string, p: any[] = [patientId, orgId]) => this.db.queryMany(sql, p);
     const [photo, appointments, stats, cuenta, records, prescriptions, consents] = await Promise.all([
       this.db.queryOne(`SELECT data_url FROM patient_photos WHERE patient_id = $1`, [patientId]).catch(() => null),
       q(`SELECT a.id, to_char(a.date, 'YYYY-MM-DD') AS date, a.start_time, a.end_time, a.status, a.reason,
@@ -255,27 +263,27 @@ export class PatientService {
         [patientId, orgId],
       ).catch(() => null),
       this.db.queryOne(`SELECT email, created_at, last_login_at FROM patient_auth WHERE patient_id = $1`, [patientId]).catch(() => null),
-      clinico ? q(`SELECT id, to_char(date, 'YYYY-MM-DD') AS date, record_type, chief_complaint, diagnosis, diagnosis_code,
+      clinico ? hc(`SELECT id, to_char(date, 'YYYY-MM-DD') AS date, record_type, chief_complaint, diagnosis, diagnosis_code,
                           allergies, current_medications, personal_history, family_history, habits, occupation, vital_signs,
                           doctor_full_name, present_illness, physical_exam, findings, treatment_plan, instructions, follow_up, systems_review,
                           other_symptoms, secondary_diagnoses, lab_orders, imaging_orders, referrals, prevention,
                           CASE WHEN doctor_id = $3 THEN private_notes END AS private_notes,
                           version, deleted_at, annulled_reason, created_at
                    FROM medical_records WHERE patient_id = $1 AND organization_id = $2
-                   ORDER BY date DESC, created_at DESC LIMIT 50`, [patientId, orgId, doctorId || null]) : Promise.resolve([]),
-      clinico ? q(`SELECT p.id, to_char(p.issued_at, 'YYYY-MM-DD') AS date, p.issued_at, p.diagnosis, p.status, p.verification_code,
+                   ORDER BY date DESC, created_at DESC LIMIT 1000`, [patientId, orgId, doctorId || null]) : Promise.resolve([]),
+      clinico ? hc(`SELECT p.id, to_char(p.issued_at, 'YYYY-MM-DD') AS date, p.issued_at, p.diagnosis, p.status, p.verification_code,
                           COALESCE(json_agg(json_build_object('name', i.medication_name, 'dosage', i.dosage, 'frequency', i.frequency)
                                    ORDER BY i.sort_order) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
                    FROM prescriptions p LEFT JOIN prescription_items i ON i.prescription_id = p.id
                    WHERE p.patient_id = $1 AND p.organization_id = $2
-                   GROUP BY p.id ORDER BY p.issued_at DESC LIMIT 30`) : Promise.resolve([]),
+                   GROUP BY p.id ORDER BY p.issued_at DESC LIMIT 500`) : Promise.resolve([]),
       clinico ? q(`SELECT id, consent_type, accepted, to_char(accepted_at, 'YYYY-MM-DD') AS date, revoked_at
                    FROM informed_consents WHERE patient_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 20`) : Promise.resolve([]),
     ]);
-    const documents = clinico ? await q(`SELECT id, kind, title, description, to_char(COALESCE(study_date, created_at::date),'YYYY-MM-DD') AS date, mime_type, file_name,
+    const documents = clinico ? await hc(`SELECT id, kind, title, description, to_char(COALESCE(study_date, created_at::date),'YYYY-MM-DD') AS date, mime_type, file_name,
                           size_bytes, (body_text IS NOT NULL) AS es_texto, shared_with_patient, created_at
                      FROM patient_documents WHERE patient_id = $1 AND organization_id = $2 AND deleted_at IS NULL
-                     ORDER BY COALESCE(study_date, created_at::date) DESC, created_at DESC LIMIT 100`) : [];
+                     ORDER BY COALESCE(study_date, created_at::date) DESC, created_at DESC LIMIT 1000`) : [];
     const hoy = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
     const proximos = appointments.filter((a: any) => a.date >= hoy && !['cancelled', 'no_show', 'completed'].includes(a.status)).reverse();
     // Último dato clínico cargado (lo más reciente de la historia)

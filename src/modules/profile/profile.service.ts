@@ -13,7 +13,7 @@ export class ProfileService {
   /**
    * Baja de la cuenta del médico (requisito de App Store y Ley 25.326).
    * Se cierra el acceso, se cancela la suscripción y se saca de la agenda online y del buscador.
-   * Las historias clínicas y recetas se conservan el plazo que exige la Ley 26.529 (10 años) y no vuelven a mostrarse.
+   * Las historias clínicas y recetas se conservan el plazo que exige la Ley 26.529 (10 años); el paciente puede seguir viendo la suya desde su cuenta.
    */
   async eliminarCuenta(doctorId: string, motivo?: string) {
     const d = await this.db.queryOne<{ email: string; first_name: string }>(`SELECT email, first_name FROM doctors WHERE id = $1`, [doctorId]);
@@ -31,7 +31,7 @@ export class ProfileService {
     if (d.email) {
       await this.email?.send({
         to: d.email, subject: 'Tu cuenta de TusRecetasMed fue dada de baja',
-        html: `<p>Hola ${String(d.first_name || '').replace(/</g, '&lt;')}:</p><p>Dimos de baja tu cuenta de TusRecetasMed: ya no podés ingresar, tu agenda online quedó desactivada y se canceló la renovación de tu plan.</p><p>Por la Ley 26.529, las historias clínicas y recetas que emitiste se conservan de forma segura durante el plazo legal y no se muestran a nadie. Si querés una copia o pedir su supresión al vencer el plazo, escribinos a support@tusrecetasmed.com.</p>`,
+        html: `<p>Hola ${String(d.first_name || '').replace(/</g, '&lt;')}:</p><p>Dimos de baja tu cuenta de TusRecetasMed: ya no podés ingresar, tu agenda online quedó desactivada y se canceló la renovación de tu plan.</p><p>Por la Ley 26.529, las historias clínicas y recetas que emitiste se conservan de forma segura durante el plazo legal. Tus pacientes pueden seguir consultando su propia historia desde su cuenta; nadie más las ve. Si querés una copia o pedir su supresión al vencer el plazo, escribinos a support@tusrecetasmed.com.</p>`,
       }).catch(() => false);
     }
     return { ok: true };

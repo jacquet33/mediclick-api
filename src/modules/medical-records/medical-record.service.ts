@@ -158,7 +158,8 @@ export class MedicalRecordService {
    * podría traer datos de un paciente a la historia de otro. El motivo tiene que repetirse en al menos 2 pacientes.
    */
   async sugerencias(doctorId: string) {
-    const base = `FROM medical_records WHERE doctor_id = $1 AND deleted_at IS NULL AND created_at > now() - interval '18 months'`;
+    // Sus últimas 1.000 consultas alcanzan para saber qué usa más
+    const base = `FROM (SELECT * FROM medical_records WHERE doctor_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1000) mr WHERE true`;
     const lista = (col: string) => this.db.queryMany<{ v: string }>(
       `SELECT min(trim(x)) AS v FROM (SELECT unnest(${col}) AS x ${base}) t WHERE length(trim(x)) BETWEEN 2 AND 60
         GROUP BY lower(trim(x)) ORDER BY count(*) DESC, 1 LIMIT 12`, [doctorId]);
@@ -201,8 +202,8 @@ export class MedicalRecordService {
     const pac = await this.db.queryOne(`SELECT id FROM patients WHERE id = $1 AND organization_id = $2`, [dto.patientId, orgId]);
     if (!pac) throw new NotFoundException('Paciente no encontrado');
     if (dto.appointmentId) {
-      const turno = await this.db.queryOne(`SELECT id FROM appointments WHERE id = $1 AND organization_id = $2`, [dto.appointmentId, orgId]);
-      if (!turno) throw new NotFoundException('Turno no encontrado');
+      const turno = await this.db.queryOne(`SELECT id FROM appointments WHERE id = $1 AND organization_id = $2 AND patient_id = $3`, [dto.appointmentId, orgId, dto.patientId]);
+      if (!turno) throw new NotFoundException('Ese turno no es de este paciente');
     }
     // Fetch doctor's professional data for firma electrónica (Ley 26.529)
     const doctor = await this.db.queryOne(

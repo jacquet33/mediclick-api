@@ -322,7 +322,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     // 1. Resúmenes pendientes (reintentos)
     const resumenes = await this.db.queryMany<{ id: string }>(
       `SELECT id FROM consulta_seguimientos
-        WHERE resumen_pendiente AND resumen_enviado_at IS NULL AND resumen_intentos < 15
+        WHERE resumen_pendiente AND EXISTS (SELECT 1 FROM doctors d WHERE d.id = consulta_seguimientos.doctor_id AND d.is_active) AND resumen_enviado_at IS NULL AND resumen_intentos < 15
           AND created_at > now() - interval '3 days'
           AND (resumen_error IS NULL OR resumen_error ~* 'aprobación|cupo')
           AND updated_at < now() - interval '20 minutes'
@@ -334,7 +334,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       const seg = await this.db.queryMany<{ id: string }>(
         `UPDATE consulta_seguimientos SET seguimiento_enviado_at = now()
           WHERE id IN (SELECT id FROM consulta_seguimientos
-                        WHERE seguimiento_at <= now() AND seguimiento_enviado_at IS NULL AND seguimiento_at > now() - interval '4 days'
+                        WHERE seguimiento_at <= now() AND EXISTS (SELECT 1 FROM doctors d WHERE d.id = consulta_seguimientos.doctor_id AND d.is_active) AND seguimiento_enviado_at IS NULL AND seguimiento_at > now() - interval '4 days'
                         LIMIT 40 FOR UPDATE SKIP LOCKED)
           RETURNING id`);
       for (const { id } of seg) {
@@ -356,7 +356,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       const ctl = await this.db.queryMany<{ id: string }>(
         `UPDATE consulta_seguimientos SET control_avisado_at = now()
           WHERE id IN (SELECT id FROM consulta_seguimientos
-                        WHERE control_aviso_at <= now() AND control_avisado_at IS NULL AND control_omitido IS NULL
+                        WHERE control_aviso_at <= now() AND EXISTS (SELECT 1 FROM doctors d WHERE d.id = consulta_seguimientos.doctor_id AND d.is_active) AND control_avisado_at IS NULL AND control_omitido IS NULL
                           AND (control_fecha >= (now() AT TIME ZONE '${TZ}')::date OR control_con_estudios)
                         LIMIT 40 FOR UPDATE SKIP LOCKED)
           RETURNING id`);
@@ -623,7 +623,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
     const c = await this.db.queryOne<any>(
       `SELECT cs.*, to_char(a.date,'YYYY-MM-DD') AS fecha_turno, to_char(cs.control_fecha,'YYYY-MM-DD') AS control_iso,
               p.first_name, p.dni, d.first_name || ' ' || d.last_name AS medico, d.specialty, o.name AS consultorio,
-              bs.public_slug, bs.tema, d.avatar_url
+              bs.public_slug, bs.tema, d.avatar_url, (d.is_active AND COALESCE(bs.is_enabled, false)) AS reserva_activa
          FROM consulta_seguimientos cs
          JOIN appointments a ON a.id = cs.appointment_id
          JOIN patients p ON p.id = cs.patient_id
@@ -667,7 +667,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       loQueVimos: c.lo_que_vimos, indicaciones: c.indicaciones,
       control: c.control_iso ? { fecha: c.control_iso, texto: this.cuandoControl(c.control_iso) }
         : c.control_con_estudios ? { fecha: null, conEstudios: true, estudios: c.control_estudios || null, texto: 'cuando tengas los resultados de los estudios' + (c.control_estudios ? ` (${c.control_estudios})` : '') } : null,
-      reservar: c.public_slug ? `${this.base}/reservar/${c.public_slug}` : null,
+      reservar: c.public_slug && c.reserva_activa ? `${this.base}/reservar/${c.public_slug}` : null,
       foto: c.avatar_url || null,
       whatsapp: await this.whatsappConsultorio(c.doctor_id),
       // Acceso a su historia: 'crear' si todavía no tiene cuenta, 'ingresar' si ya la tiene
@@ -678,7 +678,7 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
 
   /** Número del consultorio para que el paciente escriba si tiene dudas (y así quede abierta la ventana de 24 h) */
   private async whatsappConsultorio(doctorId: string): Promise<string | null> {
-    const propio = await this.db.queryOne<any>(`SELECT display_phone FROM doctor_whatsapp_accounts WHERE doctor_id = $1`, [doctorId]).catch(() => null);
+    const propio = await this.db.queryOne<any>(`SELECT w.display_phone FROM doctor_whatsapp_accounts w JOIN doctors d ON d.id = w.doctor_id WHERE w.doctor_id = $1 AND d.is_active`, [doctorId]).catch(() => null);
     const n = String((propio || await this.cuentas.cuentaCompartida(doctorId))?.display_phone || '').replace(/\D/g, '');
     return n.length >= 10 ? n : null;
   }

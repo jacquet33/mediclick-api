@@ -254,6 +254,10 @@ jobs:
             for f in arca.key arca.crt; do [ -s /opt/arca/$f ] && cp /opt/arca/$f /opt/mediclick/arca-api/$f; done
             chown -R 1001:1001 /opt/mediclick/arca-api && chmod 700 /opt/mediclick/arca-api && chmod 600 /opt/mediclick/arca-api/* 2>/dev/null || true
             docker compose $FILES pull api
+            # Copia de la base antes de publicar (puede haber migraciones): sin copia completa no se publica
+            /opt/mediclick/backup-diario.sh || { echo "SIN COPIA: no se publica"; exit 1; }
+            zcat "$(ls -t /opt/mediclick/backups/tuconsultorio_*.sql.gz | head -1)" | tail -5 | grep -q "dump complete" || { echo "COPIA INCOMPLETA: no se publica"; exit 1; }
+            echo "COPIA OK"
             # Worker primero. Sus variables base (base de datos, Redis, claves) se copian de la API en marcha;
             # las del overlay vienen del mismo bloque que la API.
             export ROL_API=todo
