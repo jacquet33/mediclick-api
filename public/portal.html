@@ -173,6 +173,10 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .appt-detail .place{font-size:12px;color:var(--text-muted)}
 
 /* Responsive */
+/* Sugerencias de la historia clínica */
+.sg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}.sg:empty{display:none}
+.sg-b{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:10px;border:1px solid #C9D6E8;background:#EEF4FB;color:#1E3A5F;cursor:pointer}.sg-b small{opacity:.7;font-weight:500}
+.sg-b.sg-1{background:#1E3A5F;color:#fff;border-color:#1E3A5F}.sg-t{font-size:11px;color:var(--text-soft)}
 /* Datos del paciente, siempre a la vista en la historia clínica */
 .pac-fijo{position:sticky;top:0;z-index:20;background:#fff;border:1px solid #D5DEEA;border-left:5px solid var(--primary);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:0 6px 18px -8px rgba(20,41,74,.28)}
 .pf-n{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pf-n b{font-size:16px}.pf-n button{margin-left:auto}
@@ -3403,7 +3407,7 @@ function waSlotReleasedBtn(phone,contactName,date,time,doctorName){
 // ─── Boot ────────────────────────────────────────────────
 if(token&&userData) initApp();
 </script>
-<script src="/js/clinica.js?v=20261229"></script>
+<script src="/js/clinica.js?v=20261229b"></script>
 <script src="/js/odontologia.js?v=20261229"></script>
 <script src="/js/seguimiento.js?v=20261223"></script>
 <script src="/js/cobros.js"></script>

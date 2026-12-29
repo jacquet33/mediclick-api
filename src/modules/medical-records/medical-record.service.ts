@@ -153,6 +153,28 @@ export class MedicalRecordService {
     );
   }
 
+  /**
+   * Valores más usados por el médico en campos cortos. No incluye texto libre (enfermedad actual, indicaciones, notas):
+   * podría traer datos de un paciente a la historia de otro. El motivo tiene que repetirse en al menos 2 pacientes.
+   */
+  async sugerencias(doctorId: string) {
+    const base = `FROM medical_records WHERE doctor_id = $1 AND deleted_at IS NULL AND created_at > now() - interval '18 months'`;
+    const lista = (col: string) => this.db.queryMany<{ v: string }>(
+      `SELECT min(trim(x)) AS v FROM (SELECT unnest(${col}) AS x ${base}) t WHERE length(trim(x)) BETWEEN 2 AND 60
+        GROUP BY lower(trim(x)) ORDER BY count(*) DESC, 1 LIMIT 12`, [doctorId]);
+    const [motivos, diagnosticos, lab, img, der] = await Promise.all([
+      this.db.queryMany<{ v: string }>(
+        `SELECT min(trim(chief_complaint)) AS v ${base} AND length(trim(chief_complaint)) BETWEEN 2 AND 60
+          GROUP BY lower(trim(chief_complaint)) HAVING count(DISTINCT patient_id) > 1 ORDER BY count(*) DESC, 1 LIMIT 12`, [doctorId]),
+      this.db.queryMany<{ v: string; c: string }>(
+        `SELECT min(trim(diagnosis)) AS v, COALESCE(diagnosis_code, '') AS c ${base} AND length(trim(diagnosis)) BETWEEN 2 AND 60
+          GROUP BY lower(trim(diagnosis)), 2 HAVING count(DISTINCT patient_id) > 1 OR COALESCE(diagnosis_code, '') <> '' ORDER BY count(*) DESC, 1 LIMIT 12`, [doctorId]),
+      lista('lab_orders'), lista('imaging_orders'), lista('referrals'),
+    ]);
+    const v = (r: { v: string }[]) => r.map((x) => x.v);
+    return { chiefComplaint: v(motivos), diagnosis: diagnosticos.map((x) => [x.v, x.c]), labOrders: v(lab), imagingOrders: v(img), referrals: v(der) };
+  }
+
   async findPatientBasic(orgId: string, patientId: string) {
     return this.db.queryOne(
       `SELECT first_name, last_name, dni, insurance_provider, insurance_number, insurance_plan
