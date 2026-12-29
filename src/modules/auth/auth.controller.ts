@@ -7,6 +7,7 @@ import { ActivityService } from '../activity/activity.service';
 import { Public } from '../../common/guards/auth.guard';
 import { StrictThrottle } from '../../common/decorators/throttle.decorator';
 import { AuthService } from './auth.service';
+import { CuentaDesdeConsultaDto } from '../../common/dto/auth.dto';
 import {
   LoginDto, RegisterDto, RegisterPatientDto, RegisterStaffDto,
   RefreshTokenDto, ChangePasswordDto,
@@ -82,6 +83,15 @@ export class AuthController {
       this.act.registrar({ kind: 'register_fail', userType: 'patient', email: dto.email, detail: e?.message, ...this.ctx(req) });
       throw e;
     }
+  }
+
+  /** El paciente crea su acceso a la historia clínica desde el link de indicaciones que recibió por WhatsApp */
+  @Post('register/patient/consulta')
+  @StrictThrottle()
+  async registerPatientConsulta(@Body() dto: CuentaDesdeConsultaDto, @Req() req: Request) {
+    const r: any = await this.authService.registerPatientDesdeConsulta(dto);
+    this.act.registrar({ kind: 'register_patient', userType: 'patient', email: dto.email, ...this.ctx(req) });
+    return r;
   }
 
   /** Registro de staff (admin, secretaria, enfermero, etc.) */

@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { AvisosAdminService } from '../../common/avisos-admin.service';
@@ -386,6 +386,35 @@ export class AuthService {
       password_hash: passwordHash, user_type: 'patient',
       first_name: dto.firstName, last_name: dto.lastName,
     });
+  }
+
+  /**
+   * Cuenta creada desde el link de indicaciones. Se vincula con la ficha solo si tiene el link (llegó al WhatsApp del
+   * paciente), pone el DNI completo que figura en la ficha y esa ficha todavía no tiene cuenta. Nunca crea otra ficha.
+   */
+  async registerPatientDesdeConsulta(dto: { consultaToken: string; dni: string; email: string; password: string }): Promise<AuthSession> {
+    const c = await this.db.queryOne<any>(
+      `SELECT cs.id, cs.accesos_fallidos, cs.created_at < now() - interval '60 days' AS vencido, p.id AS patient_id, p.dni, p.phone, p.first_name, p.last_name,
+              EXISTS (SELECT 1 FROM patient_auth pa WHERE pa.patient_id = p.id) AS tiene
+         FROM consulta_seguimientos cs JOIN patients p ON p.id = cs.patient_id WHERE cs.token = $1`, [String(dto.consultaToken || '')]);
+    if (!c) throw new BadRequestException('Link inválido');
+    if (c.accesos_fallidos >= 5) throw new ForbiddenException('Se bloqueó el link por intentos fallidos. Pedile al consultorio que te lo reenvíe.');
+    if (c.vencido) throw new BadRequestException('Este link es de hace más de 60 días. Pedile uno nuevo al consultorio.');
+    const dni = String(c.dni || '').replace(/\D/g, '');
+    if (dni.length < 6) throw new BadRequestException('Tu ficha no tiene el DNI cargado. Pedile al consultorio que lo complete.');
+    if (String(dto.dni || '').replace(/\D/g, '') !== dni) {
+      await this.db.query(`UPDATE consulta_seguimientos SET accesos_fallidos = accesos_fallidos + 1 WHERE id = $1`, [c.id]);
+      throw new BadRequestException('El DNI no coincide con el de tu ficha');
+    }
+    if (c.tiene) throw new ConflictException('Ya tenés una cuenta. Ingresá con tu email y contraseña.');
+    const email = dto.email.toLowerCase().trim();
+    if (await this.db.queryOne('SELECT id FROM patient_auth WHERE email = $1', [email])) throw new ConflictException('Ya hay una cuenta con ese email. Ingresá con tu contraseña o usá otro.');
+    exigirClaveSegura(dto.password);
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const auth = await this.db.queryOne(
+      `INSERT INTO patient_auth (patient_id, email, password_hash, phone) VALUES ($1,$2,$3,$4) RETURNING id`, [c.patient_id, email, passwordHash, c.phone]);
+    await this.db.query(`UPDATE patients SET email = COALESCE(NULLIF(email, ''), $1) WHERE id = $2`, [email, c.patient_id]);
+    return this.buildPatientSession({ user_id: auth.id, email, patient_id: c.patient_id, password_hash: passwordHash, user_type: 'patient', first_name: c.first_name, last_name: c.last_name });
   }
 
   // ═══════════════════════════════════════════════════════════

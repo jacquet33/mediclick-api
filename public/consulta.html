@@ -55,6 +55,9 @@ h2{font-size:18px;font-weight:700;margin-bottom:8px;letter-spacing:-.2px}
 .acc [aria-pressed=true]{background:var(--lavanda);color:#fff}
 .btn-2{background:none;color:var(--lavanda);border:1.5px solid var(--arena);margin-top:10px}
 :focus-visible{outline:3px solid var(--lavanda);outline-offset:3px;border-radius:8px}
+#hcForm{margin-top:14px}
+#hcForm label{display:block;font-size:13px;font-weight:600;margin-bottom:12px}
+#hcForm input{display:block;width:100%;margin-top:6px;padding:14px;border:1.5px solid #C5CEDD;border-radius:12px;font:500 16px Inter,system-ui,sans-serif;color:var(--tinta);background:#fff}
 .foot{margin-top:auto;text-align:center;font-size:11px;color:var(--soft);padding:18px 8px 6px;line-height:1.5}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
@@ -157,6 +160,13 @@ function escuchar(b,texto){
   const v=s.getVoices().find(x=>x.lang==='es-AR')||s.getVoices().find(x=>/^es/.test(x.lang));if(v)u.voice=v;
   u.onend=u.onerror=fin;s.cancel();s.speak(u);hablando=true;lab.textContent='Detener';b.setAttribute('aria-pressed','true');
 }
+// Contacto del consultorio para la agenda del celular
+function contacto(d){
+  const q=x=>String(x||'').replace(/([,;\\])/g,'\\$1').replace(/\n/g,' ');
+  const v=['BEGIN:VCARD','VERSION:3.0','N:'+q(d.medico)+';;;Dr/a.;','FN:'+q('Dr/a. '+d.medico),'ORG:'+q(d.consultorio||'Consultorio'),'TITLE:'+q(d.especialidad),'TEL;TYPE=CELL:+'+d.whatsapp];
+  if(d.reservar)v.push('URL:'+d.reservar,'NOTE:'+q('Turnos: '+d.reservar));v.push('END:VCARD');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v.join('\r\n')],{type:'text/vcard'}));a.download='consultorio.vcf';a.click();
+}
 function agendar(d){
   const f=d.control.fecha.replace(/-/g,''),n=new Date(d.control.fecha+'T12:00:00Z');n.setUTCDate(n.getUTCDate()+1);
   const q=x=>String(x||'').replace(/([,;\\])/g,'\\$1').replace(/\n/g,' ');
@@ -184,11 +194,36 @@ function mostrar(d,dig){
     ${d.control.fecha?`<button type="button" class="btn btn-2" id="cal">${svg('cal')}Agregar a mi calendario</button>`:''}</div>`;
   if(d.loQueVimos) h+=`<div class="card"><h2>Lo que vimos en la consulta</h2><div class="txt">${esc(d.loQueVimos)}</div></div>`;
   if(!h) h='<div class="card"><p class="txt">El consultorio todavía no cargó el detalle de esta consulta.</p></div>';
+  if(d.historia) h+=`<div class="card"><h2>Tu historia clínica, siempre con vos</h2>
+    <p class="muted">Tus consultas, diagnósticos e indicaciones con el consultorio, para verlos cuando quieras.</p>
+    ${d.historia==='ingresar'?'<a class="btn" style="margin-top:14px" href="/portal#mi-historial">Ver mi historia clínica</a>':`<button type="button" class="btn" style="margin-top:14px" id="hcAbrir">Crear mi acceso</button>
+    <form id="hcForm" hidden><label>DNI completo<input name="dni" inputmode="numeric" autocomplete="off" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Elegí una contraseña<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="err" id="hcErr" role="alert"></p><button class="btn" type="submit">Ver mi historia clínica</button>
+      <p class="muted" style="margin-top:10px;font-size:12px">Al crear tu acceso aceptás los <a href="/terminos.html">Términos</a> y la <a href="/privacidad.html">Política de privacidad</a>.</p></form>`}</div>`;
+  if(d.whatsapp||(d.reservar&&!d.control)) h+=`<div class="card"><h2>Cuando nos necesites</h2>
+    <p class="muted">Guardá el contacto del consultorio para escribir o pedir otro turno.</p>
+    ${d.reservar&&!d.control?`<a class="btn btn-ok" style="margin-top:14px" href="${esc(d.reservar)}">Pedir un turno</a>`:''}
+    ${d.whatsapp?'<button type="button" class="btn btn-2" id="vcf">Guardar contacto</button>':''}</div>`;
   if(!d.whatsapp) h+=`<div class="card"><p class="muted">¿Dudas sobre las indicaciones? Comunicate con el consultorio. ${esc(d.consultorio||'')}</p></div>`;
   app.innerHTML=h;
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>tildar(b,+b.dataset.p));
   const o=document.getElementById('oir');if(o)o.onclick=()=>escuchar(o,'Indicaciones de Doctor o Doctora '+d.medico+'. '+p.join(' '));
   const c=document.getElementById('cal');if(c)c.onclick=()=>agendar(d);
+  const vc=document.getElementById('vcf');if(vc)vc.onclick=()=>contacto(d);
+  const ab=document.getElementById('hcAbrir'),fo=document.getElementById('hcForm');
+  if(ab)ab.onclick=()=>{ab.hidden=true;ab.style.display='none';fo.hidden=false;fo.dni.focus()};
+  if(fo)fo.onsubmit=async e=>{
+    e.preventDefault();const b=fo.querySelector('button'),er=document.getElementById('hcErr');er.textContent='';b.disabled=true;
+    try{
+      const r=await fetch('/api/v1/auth/register/patient/consulta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consultaToken:token,dni:fo.dni.value,email:fo.email.value.trim(),password:fo.password.value})});
+      const x=await r.json().catch(()=>({}));if(!r.ok)throw new Error(Array.isArray(x.message)?x.message[0]:(x.message||'No se pudo crear el acceso'));
+      const L=localStorage;Object.keys(L).filter(k=>k.startsWith('mediclick_')).forEach(k=>L.removeItem(k));
+      const u=x.user||{};L.setItem('mediclick_token',x.accessToken);L.setItem('mediclick_refreshToken',x.refreshToken||'');L.setItem('mediclick_userId',u.id||u.user_id||'');L.setItem('mediclick_userType','patient');L.setItem('mediclick_user',JSON.stringify(u));
+      location.href='/portal#mi-historial';
+    }catch(x){er.textContent=x.message;b.disabled=false}
+  };
   scrollTo(0,0);
 }
 addEventListener('pagehide',()=>{try{speechSynthesis.cancel()}catch{}});

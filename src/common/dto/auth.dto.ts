@@ -111,6 +111,21 @@ export class RegisterPatientDto {
   bookingToken?: string;
 }
 
+// ─── Cuenta del paciente desde el link de sus indicaciones ─
+export class CuentaDesdeConsultaDto {
+  @IsString() @IsNotEmpty() @MaxLength(80)
+  consultaToken: string;
+
+  @IsString() @IsNotEmpty() @MaxLength(20)
+  dni: string;
+
+  @IsEmail({}, { message: 'Email inválido' }) @IsNotEmpty()
+  email: string;
+
+  @IsString() @MinLength(6, { message: 'La contraseña debe tener al menos 6 caracteres' }) @MaxLength(128)
+  password: string;
+}
+
 // ─── Register staff ─────────────────────────────────────
 
 export class RegisterStaffDto {

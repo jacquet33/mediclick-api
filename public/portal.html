@@ -179,6 +179,7 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .pf-al{background:#FDECEA;color:#A32A1C;font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px}
 .pf-d{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px;font-size:14px;font-weight:600}
 .pf-d small{display:block;font-size:11px;font-weight:500;color:var(--text-soft)}.pf-d em{font-style:normal;color:#A32A1C;font-weight:600}
+@media(max-width:768px){.topbar.hc-pac{min-height:46px;margin-top:-36px;padding-left:64px}.topbar.hc-pac h1{font-size:20px}}
 @media(max-width:768px){.pac-fijo{padding:8px 10px 8px 66px;min-height:62px}.pf-n b{font-size:14px}.pf-d{font-size:12px;gap:2px 12px}.pf-d small{display:inline;margin-right:4px}.pf-n button{display:none}}
 @media print{.pac-fijo{position:static;box-shadow:none}.pf-n button{display:none}}
 @media(max-width:768px){
@@ -829,7 +830,7 @@ function buildNav(){
       {section:'Mi salud',items:[
         {id:'mis-turnos',icon:'📅',label:'Mis turnos'},
         {id:'reservar-turno',icon:'🗓️',label:'Reservar turno'},
-        {id:'mi-historial',icon:'📋',label:'Mi historial'},
+        {id:'mi-historial',icon:'📋',label:'Mi historia clínica'},
         {id:'mis-recetas',icon:'💊',label:'Mis recetas'},
         {id:'mis-documentos',icon:'📎',label:'Tratamiento y estudios'},
         {id:'mensajes',icon:'💬',label:'Mensajes'},
@@ -3220,39 +3221,22 @@ async function confirmBooking(slug,doctorName,date,time,specialty){
 async function loadMiHistorial(){
   const main=document.getElementById('mainContent');
   main.innerHTML='<div class="spinner"></div>';
-  const patientId=userData?.id||userData?.patient_id||'';
-  if(!patientId){main.innerHTML='<div class="card"><p class="muted center" style="padding:30px">No se pudo cargar tu historial</p></div>';return}
   try{
-    const [records,timeline]=await Promise.all([
-      apiFetch(`/api/v1/medical-records?patient_id=${patientId}`).catch(()=>[]),
-      apiFetch(`/api/v1/patients/${patientId}/timeline`).catch(()=>[]),
-    ]);
-    const recs=(records.data||records)||[];
-    const tl=(timeline.data||timeline)||[];
-    main.innerHTML=`
-      <div class="topbar"><h1>Mi historial médico</h1></div>
-      ${recs.length?recs.map(r=>`
-        <div class="card" style="border-left:3px solid var(--primary)">
-          <div class="flex-between">
-            <strong>${r.record_type||r.type||'Consulta'}</strong>
-            <span class="muted">${fmtDate(r.created_at||r.date)}</span>
-          </div>
-          ${r.doctor_name?`<p style="margin-top:4px;font-size:13px;color:var(--text-soft)">Dr/a. ${r.doctor_name}</p>`:''}
-          ${r.diagnosis?`<p style="margin-top:6px"><strong>Diagnóstico:</strong> ${r.diagnosis}</p>`:''}
-          ${r.notes||r.clinical_notes?`<p style="margin-top:4px;font-size:13px;color:var(--text-soft)">${r.notes||r.clinical_notes}</p>`:''}
-          ${r.treatment?`<p style="margin-top:4px;font-size:13px"><strong>Tratamiento:</strong> ${r.treatment}</p>`:''}
-        </div>`).join('')
-      :'<div class="card center" style="padding:40px"><p style="font-size:30px">📋</p><p class="muted mt-8">Tu historial médico va a aparecer acá a medida que te atiendas</p></div>'}
-
-      ${tl.length?`<div class="card">
-        <div class="card-title">📅 Timeline</div>
-        ${tl.slice(0,15).map(e=>`
-          <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid #FAFBFD">
-            <span class="muted" style="min-width:80px;font-size:12px">${fmtDate(e.date||e.created_at)}</span>
-            <div><strong style="font-size:13px">${e.type||e.event_type||''}</strong><br><span class="muted">${e.description||e.summary||''}</span></div>
-          </div>`).join('')}
-      </div>`:''}`;
-  }catch(e){main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
+    const h=await apiFetch('/api/v1/me/historia');
+    const lista=x=>Array.isArray(x)?x.filter(Boolean).join(', '):String(x||'');
+    const dato=(t,v)=>v&&String(v).trim()?`<div style="margin-top:12px"><div class="muted" style="font-size:12px;font-weight:600">${t}</div><div style="white-space:pre-wrap;font-size:15px;line-height:1.5;margin-top:2px">${esc(v)}</div></div>`:'';
+    main.innerHTML=`<div class="topbar hc-pac"><h1>Mi historia clínica</h1></div>
+      ${(h.contactos||[]).map(c=>`<div class="card">
+        <b style="font-size:16px">Dr/a. ${esc(c.medico)}</b><p class="muted" style="font-size:13px">${esc([c.especialidad,c.consultorio].filter(Boolean).join(' · '))}</p>
+        <div class="flex" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+          ${c.slug?`<a class="btn btn-primary" style="text-decoration:none;justify-content:center;text-align:center" href="/reservar/${esc(c.slug)}">Pedir un turno</a>`:''}
+          ${c.whatsapp?`<a class="btn btn-outline" style="text-decoration:none;justify-content:center;text-align:center" target="_blank" rel="noopener" href="https://wa.me/${esc(c.whatsapp)}">Escribir al consultorio</a>`:''}</div></div>`).join('')}
+      ${(h.consultas||[]).map((r,i)=>`<details class="card" ${i===0?'open':''}><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:baseline">
+          <b style="font-size:16px">${esc(r.motivo||r.diagnostico||'Consulta')}</b><span class="muted" style="white-space:nowrap;font-size:13px">${fmtDate(r.fecha)}</span></summary>
+          <p class="muted" style="font-size:13px;margin-top:2px">Dr/a. ${esc(r.medico)}</p>
+          ${dato('Diagnóstico',r.diagnostico)}${dato('Indicaciones',r.indicaciones)}${dato('Tratamiento',r.tratamiento)}${dato('Laboratorio pedido',lista(r.laboratorio))}${dato('Imágenes pedidas',lista(r.imagenes))}${dato('Derivaciones',lista(r.derivaciones))}
+        </details>`).join('')||'<div class="card center" style="padding:40px"><p class="muted">Tu historia va a aparecer acá a medida que te atiendas.</p></div>'}`;
+  }catch(e){main.innerHTML=`<div class="card"><p class="error">${esc(e.message)}</p></div>`}
 }
 
 async function loadMisDocumentos(){

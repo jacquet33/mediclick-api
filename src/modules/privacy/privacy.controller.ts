@@ -60,6 +60,35 @@ export class PrivacyController {
     return { generado: new Date(), responsable: 'TusRecetasMed — support@tusrecetasmed.com', paciente: paciente[0] || null, turnos, consultas, recetas };
   }
 
+  /** Historia clínica del paciente logueado: sus consultas, sin las notas privadas del médico */
+  @Get('me/historia')
+  async miHistoria(@CurrentUser() u: AuthUser) {
+    if (u.userType !== 'patient') throw new ForbiddenException('Disponible para pacientes');
+    const auth = await this.db.queryOne(`SELECT patient_id FROM patient_auth WHERE id = $1`, [u.doctorId]);
+    if (!auth?.patient_id) throw new ForbiddenException();
+    const consultas = await this.db.queryMany(
+      `SELECT to_char(COALESCE(a.date, mr.date::date), 'YYYY-MM-DD') AS fecha, d.first_name || ' ' || d.last_name AS medico, d.specialty AS especialidad,
+              mr.chief_complaint AS motivo, mr.diagnosis AS diagnostico, COALESCE(NULLIF(trim(mr.instructions), ''), cs.indicaciones) AS indicaciones,
+              mr.treatment_plan AS tratamiento, mr.lab_orders AS laboratorio, mr.imaging_orders AS imagenes, mr.referrals AS derivaciones
+         FROM medical_records mr
+         JOIN doctors d ON d.id = mr.doctor_id
+         LEFT JOIN appointments a ON a.id = mr.appointment_id
+         LEFT JOIN consulta_seguimientos cs ON cs.appointment_id = mr.appointment_id
+        WHERE mr.patient_id = $1 AND mr.deleted_at IS NULL
+        ORDER BY 1 DESC, mr.created_at DESC LIMIT 200`, [auth.patient_id]);
+    const contactos = await this.db.queryMany(
+      `SELECT DISTINCT ON (d.id) d.first_name || ' ' || d.last_name AS medico, d.specialty AS especialidad, o.name AS consultorio, bs.public_slug AS slug,
+              regexp_replace(COALESCE(w.display_phone, ''), '\\D', '', 'g') AS whatsapp
+         FROM medical_records mr
+         JOIN doctors d ON d.id = mr.doctor_id
+         JOIN organizations o ON o.id = mr.organization_id
+         LEFT JOIN organization_doctors od ON od.doctor_id = d.id AND od.organization_id = o.id
+         LEFT JOIN booking_settings bs ON bs.org_doctor_id = od.id AND bs.is_enabled
+         LEFT JOIN doctor_whatsapp_accounts w ON w.doctor_id = d.id
+        WHERE mr.patient_id = $1 AND mr.deleted_at IS NULL ORDER BY d.id, mr.created_at DESC`, [auth.patient_id]);
+    return { consultas, contactos };
+  }
+
   /** Recetas del paciente logueado (para mostrarlas en la farmacia desde el celular) */
   @Get('me/prescriptions')
   async misRecetas(@CurrentUser() u: AuthUser) {

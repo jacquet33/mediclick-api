@@ -670,6 +670,9 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       reservar: c.public_slug ? `${this.base}/reservar/${c.public_slug}` : null,
       foto: c.avatar_url || null,
       whatsapp: await this.whatsappConsultorio(c.doctor_id),
+      // Acceso a su historia: 'crear' si todavía no tiene cuenta, 'ingresar' si ya la tiene
+      historia: String(c.dni || '').replace(/\D/g, '').length < 6 ? null
+        : (await this.db.queryOne(`SELECT 1 FROM patient_auth WHERE patient_id = $1`, [c.patient_id])) ? 'ingresar' : 'crear',
     };
   }
 
