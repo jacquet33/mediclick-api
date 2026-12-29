@@ -1442,7 +1442,7 @@ async function cambiarEstado(id,status){
 
 // ─── Ficha del paciente ──────────────────────────────────
 const GENERO={male:'Masculino',female:'Femenino',other:'Otro',not_specified:'—'};
-function edad(f){if(!f)return '';const d=new Date(String(f).slice(0,10)+'T12:00:00'),h=new Date();let e=h.getFullYear()-d.getFullYear();if(h<new Date(h.getFullYear(),d.getMonth(),d.getDate()))e--;return e>=0?e+' años':''}
+function edad(f){if(!diaAR(f))return '';const d=new Date(String(f).slice(0,10)+'T12:00:00'),h=new Date();let e=h.getFullYear()-d.getFullYear();if(h<new Date(h.getFullYear(),d.getMonth(),d.getDate()))e--;return e>=0?e+' años':''}
 function kv(label,val){return val!=null&&val!==''&&val!=='—'?`<div><span>${label}</span><b>${esc(val)}</b></div>`:''}
 function lista(v){if(!v)return [];if(Array.isArray(v))return v.filter(Boolean);return String(v).split(/[,;\n]/).map(x=>x.trim()).filter(Boolean)}
 let _fichaVolver=null;
@@ -1952,7 +1952,7 @@ async function borrarExcepcion(id){try{await apiFetch(`/api/v1/schedules/excepti
 
 async function loadWaitingRoom(){
   const main=document.getElementById('mainContent');
-  const today=new Date().toISOString().split('T')[0];
+  const today=todayAR();
   try{
     const _appts=await apiFetch(`/api/v1/appointments?date=${today}`);
     const appts=asList(_appts);
@@ -2809,7 +2809,7 @@ async function loadReportes(){
     const today=new Date();
     const weekAgo=new Date(today);weekAgo.setDate(today.getDate()-7);
     const monthAgo=new Date(today);monthAgo.setDate(today.getDate()-30);
-    const fmt=d=>d.toISOString().split('T')[0];
+    const fmt=d=>diaAR(d.toISOString());
 
     // Contadores agregados en la base (antes se bajaban 30 días de turnos y la lista de pacientes para contar)
     const [_wc,_mc,_pa]=await Promise.all([
@@ -3166,13 +3166,12 @@ async function searchDoctors(){
 
 async function selectDoctor(slug,name,specialty){
   const box=document.getElementById('bookSlots');
-  const today=new Date().toISOString().split('T')[0];
+  const today=todayAR();
   box.innerHTML='<div class="spinner"></div>';
   // Buscar slots para los próximos 5 días
   let allSlots=[];
   for(let i=0;i<5;i++){
-    const d=new Date();d.setDate(d.getDate()+i);
-    const dateStr=d.toISOString().split('T')[0];
+    const dateStr=addDays(todayAR(),i);
     try{
       const slots=await apiFetch(`/api/v1/public/booking/${slug}/slots?date=${dateStr}`);
       const sl=slots.data||slots;
@@ -3320,7 +3319,7 @@ async function pedirSobreMisDatos(kind){
 
 async function loadAdminDashboard(){
   const main=document.getElementById('mainContent');
-  const today=new Date().toISOString().split('T')[0];
+  const today=todayAR();
   try{
     const _appts=await apiFetch(`/api/v1/appointments?date=${today}`);
     const appts=asList(_appts);
@@ -3360,8 +3359,10 @@ async function changeStatus(id,status){
 
 function statusLabel(s){return{pending_approval:'Por aprobar',pending_payment:'Esperando seña',confirmed:'Confirmado',checked_in:'En sala',pending:'Pendiente',completed:'Atendido',cancelled:'Cancelado',in_progress:'En curso',no_show:'Ausente'}[s]||s}
 function initials(name){return(name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}
-function fmtDate(d){if(!d)return'—';const p=(d+'').substring(0,10).split('-');return`${p[2]}/${p[1]}/${p[0]}`}
-function fmtDateLong(d){const dt=new Date(String(d).slice(0,10)+'T12:00:00');return dt.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}
+// Día calendario: una fecha sola no se corre; un instante (…T23:40:00Z) se pasa a hora argentina
+function diaAR(d){if(d==null||d==='')return'';const s=String(d);if(/^\d{4}-\d{2}-\d{2}$/.test(s)||/^\d{4}-\d{2}-\d{2}T0[03]:00:00(\.000)?Z$/.test(s))return s.slice(0,10);const t=new Date(s);return isNaN(t)?'':new Date(t.getTime()-3*3600e3).toISOString().slice(0,10)}
+function fmtDate(d){const s=diaAR(d);return s?s.split('-').reverse().join('/'):'—'}
+function fmtDateLong(d){const s=diaAR(d);if(!s)return'—';const dt=new Date(s+'T12:00:00');return dt.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}
 
 // WhatsApp helpers
 function waLink(phone,msg){
@@ -3394,7 +3395,7 @@ if(token&&userData) initApp();
 <script src="/js/clinica.js?v=20261229b"></script>
 <script src="/js/odontologia.js?v=20261229"></script>
 <script src="/js/estudios.js?v=20261229"></script>
-<script src="/js/seguimiento.js?v=20261229"></script>
+<script src="/js/seguimiento.js?v=20261229c"></script>
 <script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>
 </body>

@@ -1,3 +1,4 @@
+import { edadAR, fechaAR } from '../../common/fecha';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
@@ -103,11 +104,7 @@ export class AiService {
   }
 
   private edad(f: any) {
-    if (!f) return null;
-    const d = new Date(f), h = new Date();
-    let a = h.getFullYear() - d.getFullYear();
-    if (h.getMonth() < d.getMonth() || (h.getMonth() === d.getMonth() && h.getDate() < d.getDate())) a--;
-    return a >= 0 && a < 130 ? a : null;
+    return edadAR(f);
   }
 
   private lista(x: any): string[] {
@@ -196,7 +193,7 @@ export class AiService {
       [recordId],
     );
     const l: string[] = [];
-    l.push(`Hola ${r.first_name || ''}, estas son las indicaciones de tu consulta del ${new Date(r.date).toLocaleDateString('es-AR')}:`);
+    l.push(`Hola ${r.first_name || ''}, estas son las indicaciones de tu consulta del ${fechaAR(r.date)}:`);
     if (r.diagnosis) l.push(`\n• Diagnóstico: ${r.diagnosis}.`);
     if (meds.length) {
       l.push('\n💊 Medicación:');

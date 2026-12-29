@@ -1,3 +1,4 @@
+import { fechaAR, fechaHoraAR, hoyAR } from '../../common/fecha';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 
@@ -118,7 +119,7 @@ export class MedicalRecordPdfService {
     );
 
     const patientName = `${patient.first_name} ${patient.last_name}`;
-    const filename = `HC_${patientName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    const filename = `HC_${patientName.replace(/\s+/g, '_')}_${hoyAR()}.pdf`;
 
     const buffer = await this.buildPdf(patient, doctor, records, prescriptions, appointments, auditAccess);
 
@@ -857,18 +858,9 @@ export class MedicalRecordPdfService {
     }
   }
 
-  private fmtDate(d: Date | string): string {
-    const dt = new Date(d);
-    return dt.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  }
+  private fmtDate(d: Date | string): string { return fechaAR(d); }
 
-  private fmtDateTime(d: Date | string): string {
-    const dt = new Date(d);
-    return dt.toLocaleDateString('es-AR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    });
-  }
+  private fmtDateTime(d: Date | string): string { return fechaHoraAR(d); }
 
   private getDateRange(records: any[]): string {
     if (records.length === 0) return '';

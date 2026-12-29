@@ -1,3 +1,4 @@
+import { hoyAR } from '../../common/fecha';
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Put } from '@nestjs/common';
 import { AppointmentService } from './appointment.service';
 import { CreateAppointmentDto, UpdateAppointmentStatusDto } from '../../common/dto/appointment.dto';
@@ -50,12 +51,12 @@ export class AppointmentController {
     if (user.userType === 'staff' || filterDoctor) {
       const ids = await this.apptService.visibleOrgDoctorIds(orgId, user, filterDoctor);
       if (from && to) return (await this.apptService.listByStatus(orgId, ids, { from, to, limit: 500 })).appointments;
-      return this.apptService.getOrgDailyAgenda(orgId, ids, date || new Date().toISOString().split('T')[0]);
+      return this.apptService.getOrgDailyAgenda(orgId, ids, date || hoyAR());
     }
     if (from && to) {
       return this.apptService.getByDateRange(orgId, doctorId, from, to);
     }
-    return this.apptService.getDailyAgenda(orgId, doctorId, date || new Date().toISOString().split('T')[0]);
+    return this.apptService.getDailyAgenda(orgId, doctorId, date || hoyAR());
   }
 
   /**
@@ -101,7 +102,7 @@ export class AppointmentController {
     @DoctorId() doctorId: string,
     @Query('date') date: string,
   ) {
-    return this.apptService.getDoctorFullDay(doctorId, date || new Date().toISOString().split('T')[0]);
+    return this.apptService.getDoctorFullDay(doctorId, date || hoyAR());
   }
 
   /**

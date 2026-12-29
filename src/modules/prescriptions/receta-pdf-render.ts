@@ -1,3 +1,4 @@
+import { fechaAR } from '../../common/fecha';
 // Dibujo del PDF de la receta. Es una función pura (datos → PDF): corre en un hilo aparte
 // (receta-pdf.worker) para no frenar el hilo principal de la API mientras se genera.
 import { BUSCADOR_MEDICAMENTOS, NOMBRE_CONDICION } from './condicion-expendio';
@@ -80,10 +81,7 @@ export function renderRecetaPdf(rx: PrescriptionData, qrDataUrl: string | null, 
     const LEFT = doc.page.margins.left;
     const RIGHT = LEFT + W;
 
-    const fmtDate = (d: Date | string) => {
-      const dt = new Date(d);
-      return dt.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    };
+    const fmtDate = (d: Date | string) => fechaAR(d);
 
     const doctorName = `${rx.doctor_first_name} ${rx.doctor_last_name}`;
     const patientName = `${rx.patient_first_name} ${rx.patient_last_name}`.toUpperCase();

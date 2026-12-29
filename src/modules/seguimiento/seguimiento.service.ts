@@ -1,3 +1,4 @@
+import { hoyAR } from '../../common/fecha';
 import { correTareas } from '../../common/rol';
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -148,10 +149,9 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dto.controlFecha)) throw new BadRequestException('Fecha de control inválida');
       control = dto.controlFecha;
     } else if (dto.controlEnDias && Number(dto.controlEnDias) > 0) {
-      const d = new Date(Date.now() + Math.min(Number(dto.controlEnDias), 730) * 86400_000);
-      control = d.toISOString().slice(0, 10);
+      control = hoyAR(Math.min(Math.round(Number(dto.controlEnDias)), 730));
     }
-    if (control && control <= new Date().toISOString().slice(0, 10)) throw new BadRequestException('El control tiene que ser una fecha futura');
+    if (control && control <= hoyAR()) throw new BadRequestException('El control tiene que ser una fecha futura');
     const conEstudios = !!dto.controlConEstudios;
     if (conEstudios) control = null;
     const estudios = String(dto.estudios || '').trim().slice(0, 500) || null;

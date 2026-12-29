@@ -1,3 +1,4 @@
+import { diaAR, hoyAR, listaTextos, nacimientoValido, textoONulo } from '../../common/fecha';
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 
@@ -25,6 +26,8 @@ export interface CreatePatientDto {
   currentMedications?: string[];
   notes?: string;
 }
+
+const GENEROS: Record<string, string> = { male: 'male', female: 'female', other: 'other', not_specified: 'not_specified', M: 'male', F: 'female', X: 'other' };
 
 @Injectable()
 export class PatientService {
@@ -91,33 +94,46 @@ export class PatientService {
     const firstName = dto.firstName || dto.first_name;
     const lastName = dto.lastName || dto.last_name;
     
-    if (!firstName || !lastName) {
-      throw new Error('firstName and lastName are required');
-    }
+    if (!textoONulo(firstName) || !textoONulo(lastName)) throw new BadRequestException('Completá nombre y apellido');
+    const t = textoONulo;
     
     const patient = await this.db.queryOne(
       `INSERT INTO patients (
         organization_id, first_name, last_name, dni, cuil, email, phone,
         date_of_birth, address, city, province,
         insurance_provider, insurance_number, insurance_plan,
-        primary_doctor_id, notes
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,$12,$13,$14,$15,$16)
+        primary_doctor_id, notes, allergies, chronic_conditions, current_medications, gender,
+        emergency_contact_name, emergency_contact_phone
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,COALESCE($20,'not_specified')::gender_type,$21,$22)
       RETURNING *`,
       [
-        orgId, firstName, lastName,
-        dto.dni || null, dto.cuil || (dto as any).cuil || null,
-        dto.email || null, dto.phone || null,
-        dto.dateOfBirth || dto.date_of_birth || null,
-        dto.address || null, dto.city || null, dto.province || null,
-        dto.insuranceProvider || dto.insurance_provider || null,
-        dto.insuranceNumber || dto.insurance_number || null,
-        dto.insurancePlan || dto.insurance_plan || null,
-        dto.primaryDoctorId || dto.primary_doctor_id || null,
-        dto.notes || null,
+        orgId, t(firstName), t(lastName),
+        t(dto.dni), t(dto.cuil),
+        t(dto.email), t(dto.phone),
+        nacimientoValido(dto.dateOfBirth ?? dto.date_of_birth),
+        t(dto.address), t(dto.city), t(dto.province),
+        t(dto.insuranceProvider ?? dto.insurance_provider),
+        t(dto.insuranceNumber ?? dto.insurance_number),
+        t(dto.insurancePlan ?? dto.insurance_plan),
+        t(dto.primaryDoctorId ?? dto.primary_doctor_id),
+        t(dto.notes),
+        listaTextos(dto.allergies), listaTextos(dto.chronicConditions ?? dto.chronic_conditions), listaTextos(dto.currentMedications ?? dto.current_medications),
+        GENEROS[dto.gender] || null,
+        t(dto.emergencyContactName ?? dto.emergency_contact_name), t(dto.emergencyContactPhone ?? dto.emergency_contact_phone),
       ],
     );
     this.logger.log(`Patient created: ${firstName} ${lastName} in org ${orgId}`);
     return patient;
+  }
+
+  /** Valor listo para guardar: sin textos "null", fechas verificadas y listas sin vacíos */
+  private valor(campo: string, v: any): any {
+    if (campo === 'dateOfBirth') return nacimientoValido(v);
+    if (['allergies', 'chronicConditions', 'currentMedications'].includes(campo)) return listaTextos(v);
+    if (campo === 'gender') return GENEROS[v] || 'not_specified';
+    const t = textoONulo(v);
+    if (!t && (campo === 'firstName' || campo === 'lastName')) throw new BadRequestException('Completá nombre y apellido');
+    return t;
   }
 
   async update(orgId: string, id: string, dto: Partial<CreatePatientDto>) {
@@ -144,7 +160,7 @@ export class PatientService {
     for (const [key, col] of Object.entries(mapping)) {
       if (dto[key] !== undefined) {
         fields.push(`${col} = $${idx}`);
-        values.push(dto[key]);
+        values.push(this.valor(key, dto[key]));
         idx++;
       }
     }
@@ -284,7 +300,7 @@ export class PatientService {
                           size_bytes, (body_text IS NOT NULL) AS es_texto, shared_with_patient, created_at
                      FROM patient_documents WHERE patient_id = $1 AND organization_id = $2 AND deleted_at IS NULL
                      ORDER BY COALESCE(study_date, created_at::date) DESC, created_at DESC LIMIT 1000`) : [];
-    const hoy = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const hoy = hoyAR();
     const proximos = appointments.filter((a: any) => a.date >= hoy && !['cancelled', 'no_show', 'completed'].includes(a.status)).reverse();
     // Último dato clínico cargado (lo más reciente de la historia)
     const ultima = records.find((r: any) => !r.deleted_at) || null;
@@ -405,7 +421,7 @@ export class PatientService {
       add('control', 'turno', s.control_reservado_at, 'Reservó el turno de control');
     }
     for (const w of espera) {
-      add('espera', 'turno', w.created_at, 'Se anotó en la lista de espera', w.desired_date ? 'Para el ' + ddmm(new Date(w.desired_date).toISOString().slice(0, 10)) : '');
+      add('espera', 'turno', w.created_at, 'Se anotó en la lista de espera', w.desired_date ? 'Para el ' + ddmm(diaAR(w.desired_date) || '') : '');
       add('espera', 'whatsapp', w.notified_at, 'Avisado: se liberó un turno');
     }
     for (const x of prestaciones) {

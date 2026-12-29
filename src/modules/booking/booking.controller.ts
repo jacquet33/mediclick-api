@@ -1,3 +1,4 @@
+import { hoyAR } from '../../common/fecha';
 const PDFDocument = require('pdfkit');
 import { join } from 'path';
 const QRCode = require('qrcode');
@@ -117,9 +118,7 @@ export class PublicBookingController {
   @Get(':slug/days')
   async getDays(@Param('slug') slug: string) {
     const p: any = await this.bookingService.getPublicProfile(slug);
-    const hoy = new Date();
-    const hasta = new Date(hoy.getTime() + (Number(p.max_days_in_advance) || 60) * 86400000);
-    return this.schedules.diasConAtencion(p.org_doctor_id, hoy.toISOString().slice(0, 10), hasta.toISOString().slice(0, 10));
+    return this.schedules.diasConAtencion(p.org_doctor_id, hoyAR(), hoyAR(Number(p.max_days_in_advance) || 60));
   }
 
   /** GET /public/booking/:slug/slots?date=2026-09-01 */

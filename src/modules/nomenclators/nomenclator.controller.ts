@@ -1,3 +1,4 @@
+import { hoyAR } from '../../common/fecha';
 import {
   Controller, Get, Post, Body, Param, Query, BadRequestException,
 } from '@nestjs/common';
@@ -21,7 +22,7 @@ export class NomenclatorController {
     @Query('date') date?: string,
   ) {
     return this.nomenclators.search(
-      insurerId, q, date ?? new Date().toISOString().slice(0, 10), orgId,
+      insurerId, q, date ?? hoyAR(), orgId,
     );
   }
 
@@ -33,7 +34,7 @@ export class NomenclatorController {
     @Query('date') date?: string,
   ) {
     return this.nomenclators.lookupCode(
-      insurerId, code, date ?? new Date().toISOString().slice(0, 10), orgId,
+      insurerId, code, date ?? hoyAR(), orgId,
     );
   }
 

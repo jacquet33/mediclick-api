@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const masDias = (n) => { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); };
+  const masDias = (n) => { const d = new Date(Date.now() - 3 * 3600e3 + n * 86400000); return d.toISOString().slice(0, 10); };
   const CONTROLES = [['', 'Sin control'], ['estudios', '🧪 Con los estudios hechos'], [30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año']];
 
   /**

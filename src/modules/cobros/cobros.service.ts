@@ -1,3 +1,4 @@
+import { hoyAR } from '../../common/fecha';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 
@@ -59,7 +60,7 @@ export class CobrosService {
 
   /** Datos para precargar el formulario desde un turno o un paciente */
   async borrador(orgId: string, doctorId: string, patientId?: string, appointmentId?: string) {
-    let pid = patientId, fecha = new Date().toISOString().slice(0, 10), dx: string | null = null;
+    let pid = patientId, fecha = hoyAR(), dx: string | null = null;
     if (appointmentId) {
       const a = await this.db.queryOne<any>(`SELECT patient_id, to_char(date,'YYYY-MM-DD') AS fecha FROM appointments WHERE id = $1 AND organization_id = $2`, [appointmentId, orgId]);
       if (!a) throw new NotFoundException('Turno no encontrado');
@@ -86,7 +87,7 @@ export class CobrosService {
     if (!p) throw new NotFoundException('Paciente no encontrado');
     const importe = Math.round(Number(b.importe) * 100) / 100;
     if (!(importe > 0) || importe > 100_000_000) throw new BadRequestException('Ingresá el importe cobrado');
-    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(b.fecha || '')) ? b.fecha : new Date().toISOString().slice(0, 10);
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(b.fecha || '')) ? b.fecha : hoyAR();
     const medio = MEDIOS[String(b.medioPago)] ? b.medioPago : 'efectivo';
     const fiscales = await this.datosFiscales(doctorId);
     if (!fiscales.completos) throw new BadRequestException('Cargá tu CUIT y condición fiscal antes de emitir el comprobante');
@@ -118,7 +119,7 @@ export class CobrosService {
   }
 
   async listar(orgId: string, doctorIds: string[], q: { desde?: string; hasta?: string; patientId?: string }) {
-    const desde = /^\d{4}-\d{2}-\d{2}$/.test(String(q.desde)) ? q.desde : new Date(Date.now() - 31 * 86400_000).toISOString().slice(0, 10);
+    const desde = /^\d{4}-\d{2}-\d{2}$/.test(String(q.desde)) ? q.desde : hoyAR(-31);
     const hasta = /^\d{4}-\d{2}-\d{2}$/.test(String(q.hasta)) ? q.hasta : '2999-12-31';
     const filas = await this.db.queryMany<any>(
       `SELECT c.id, c.numero, to_char(c.fecha,'YYYY-MM-DD') AS fecha, c.prestacion, c.importe::float AS importe, c.medio_pago, c.obra_social,

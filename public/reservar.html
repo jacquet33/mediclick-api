@@ -920,7 +920,7 @@ function renderCalendar(){
   const daysInMonth=new Date(y,m+1,0).getDate();
   const today=new Date();today.setHours(0,0,0,0);
   const maxDate=new Date(today.getTime()+(profile?.max_days_in_advance||60)*86400000);
-  const todayISO=today.toISOString().split('T')[0];
+  const todayISO=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
 
   let html=['D','L','M','M','J','V','S'].map(d=>`<div class="cal-head">${d}</div>`).join('');
   for(let i=0;i<firstDay;i++) html+='<div class="cal-day empty"></div>';

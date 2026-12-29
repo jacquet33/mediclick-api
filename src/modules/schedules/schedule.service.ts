@@ -1,3 +1,4 @@
+import { hoyAR } from '../../common/fecha';
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 
@@ -33,10 +34,9 @@ export class ScheduleService {
    * para mostrar en gris los días sin atención.
    */
   async diasConAtencion(orgDoctorId: string, from?: string, to?: string) {
-    const iso = (d: Date) => d.toISOString().slice(0, 10);
     const ok = (x?: string) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x);
-    const desde = ok(from) ? from! : iso(new Date());
-    const hasta = ok(to) ? to! : iso(new Date(Date.now() + 120 * 86400000));
+    const desde = ok(from) ? from! : hoyAR();
+    const hasta = ok(to) ? to! : hoyAR(120);
     const dias = await this.db.queryMany<{ day_of_week: number }>(
       `SELECT DISTINCT day_of_week FROM doctor_schedules WHERE org_doctor_id = $1 AND is_active = true ORDER BY day_of_week`,
       [orgDoctorId],

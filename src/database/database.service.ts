@@ -38,6 +38,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     this.pool = new Pool({
       connectionString: this.config.get<string>('DATABASE_URL'),
+      // CURRENT_DATE, now()::date y to_char() en hora argentina: con UTC, desde las 21 la base decía que ya era mañana
+      options: '-c timezone=America/Argentina/Buenos_Aires',
       // Conexiones abiertas: se reusan 5 minutos (antes 30 s: cada ráfaga de pedidos tenía que reabrirlas)
       max: Math.max(5, Number(this.config.get('PG_POOL_MAX')) || 20),
       idleTimeoutMillis: Number(this.config.get('PG_IDLE_MS')) || 300_000,
