@@ -20,5 +20,10 @@ jobs:
           SCRIPT: ${{ inputs.script }}
         run: |
           install -m 600 /dev/null k && printf '%s\n' "$KEY" > k
+          if [ "$SCRIPT" = "horarios-control.js" ]; then
+            # Solo lectura: pedidos recientes de la app (metodo, ruta sin ids ni parametros, codigo)
+            ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=20 "$USER@$HOST" 'docker logs --since 80m mediclick-api 2>&1' | sed -E 's/\x1b\[[0-9;]*m//g' | grep "\[HTTP\]" | grep -E "/api/v1/(patients|appointments|app/acceso|auth/login|auth/refresh|widget)" | sed -E 's/\?[^ ]*//; s/[0-9a-f]{8}-[0-9a-f-]{27}/ID/g; s/.*, ([0-9:]+ [AP]M).*\[HTTP\] /\1 /' | cut -c1-90 | tail -60 | while IFS= read -r l; do echo "ALTA $l"; done
+            rm -f k; exit 0
+          fi
           ssh -i k -o StrictHostKeyChecking=no -o ConnectTimeout=20 "$USER@$HOST" 'docker exec -i -w /app mediclick-api node -' < "scripts/altas/$SCRIPT" | grep -E "^ALTA" | while IFS= read -r l; do echo "::notice::$l"; done
           rm -f k
