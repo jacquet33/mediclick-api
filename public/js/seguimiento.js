@@ -104,7 +104,7 @@
           const m = r.manual;
           sheet.innerHTML = m
             ? `<h2>Falta enviarlo</h2><p class="muted" style="margin:8px 0 14px">La consulta y las indicaciones quedaron guardadas. Tocá el botón: se abre WhatsApp con el mensaje escrito para el paciente y solo tenés que enviarlo.</p>
-              <a class="btn btn-primary" data-wa target="_blank" rel="noopener" style="width:100%;justify-content:center;text-decoration:none" href="https://wa.me/${e(m.telefono)}?text=${encodeURIComponent(m.texto)}">Enviar por WhatsApp</a>
+              <a class="btn btn-primary" data-wa target="_blank" rel="noopener" style="display:flex;justify-content:center;text-align:center;text-decoration:none" href="https://wa.me/${e(m.telefono)}?text=${encodeURIComponent(m.texto)}">Enviar por WhatsApp</a>
               <p class="muted" style="font-size:12px;margin:10px 0">Por qué no salió solo: ${e(r.error || '')}.</p><button class="btn btn-outline" style="width:100%">Listo</button>`
             : `<h2>Consulta cerrada</h2><p class="muted" style="margin:8px 0 14px">El resumen quedó guardado pero el WhatsApp no salió: ${e(r.error || 'se reintenta automáticamente')}.</p><button class="btn btn-primary" style="width:100%">Listo</button>`;
           sheet.querySelector('button').onclick = () => cerrar(true);
