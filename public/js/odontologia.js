@@ -169,6 +169,7 @@
       ]);
       O.od = { piezas: od.piezas || {}, denticion: od.denticion || 'adulto', notas: od.notas || '' };
       O.pend = (od.prestaciones || []).filter((x) => x.estado === 'pendiente');
+      O.pac = pac;
       if (pac && !O.nombre) O.nombre = `${pac.first_name || ''} ${pac.last_name || ''}`.trim();
       const j = (x) => (Array.isArray(x) ? x.join(', ') : x || '');
       if (rec) Object.assign(O, { motivo: rec.chief_complaint || '', diagnostico: rec.diagnosis || '', alertas: rec.personal_history || '', alergias: rec.allergies || '', medicacion: rec.current_medications || '', indicaciones: rec.instructions || '', notas: rec.private_notes || '' });
@@ -206,6 +207,7 @@
       <div class="topbar"><button class="btn btn-sm btn-outline" onclick="odCancelar()">Cancelar</button>
         <h1 style="font-size:18px;text-align:center">Ficha odontológica<br><small class="muted" style="font-weight:500">${e(O.nombre)}</small></h1>
         <button class="btn btn-sm btn-primary" onclick="odGuardar()" ${O.saving ? 'disabled' : ''}>${O.saving ? 'Guardando…' : 'Guardar'}</button></div>
+      ${window.encabezadoPaciente ? encabezadoPaciente(O.pac) : ''}
       ${O.error ? `<div class="card" style="color:var(--danger)">${e(O.error)}</div>` : ''}
       <div class="card">
         ${campo('motivo', 'Motivo de consulta *', 0, 'Ej: Dolor en molar superior derecho, control, limpieza…')}

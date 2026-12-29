@@ -173,6 +173,14 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .appt-detail .place{font-size:12px;color:var(--text-muted)}
 
 /* Responsive */
+/* Datos del paciente, siempre a la vista en la historia clínica */
+.pac-fijo{position:sticky;top:0;z-index:20;background:#fff;border:1px solid #D5DEEA;border-left:5px solid var(--primary);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:0 6px 18px -8px rgba(20,41,74,.28)}
+.pf-n{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pf-n b{font-size:16px}.pf-n button{margin-left:auto}
+.pf-al{background:#FDECEA;color:#A32A1C;font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px}
+.pf-d{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px;font-size:14px;font-weight:600}
+.pf-d small{display:block;font-size:11px;font-weight:500;color:var(--text-soft)}.pf-d em{font-style:normal;color:#A32A1C;font-weight:600}
+@media(max-width:768px){.pac-fijo{padding:8px 10px 8px 66px;min-height:62px}.pf-n b{font-size:14px}.pf-d{font-size:12px;gap:2px 12px}.pf-d small{display:inline;margin-right:4px}.pf-n button{display:none}}
+@media print{.pac-fijo{position:static;box-shadow:none}.pf-n button{display:none}}
 @media(max-width:768px){
   /* Sidebar & layout */
   .sidebar{transform:translateX(-100%)}
@@ -1481,6 +1489,7 @@ async function abrirPaciente(id){
         <div class="stat-card danger"><div class="stat-value">${st.ausentes||0}</div><div class="stat-label">Ausente</div></div>
         <div class="stat-card"><div class="stat-value" style="color:var(--deep);font-size:18px;padding-top:8px">${st.ultima?fmtDate(st.ultima):'—'}</div><div class="stat-label">Última visita${st.primera?' · paciente desde '+fmtDate(st.primera):''}</div></div>
       </div>
+      ${encabezadoPaciente(p)}
       <div class="ficha-grid">
         <div>
           <div class="card"><div class="card-title">👤 Datos personales</div><div class="kv">
@@ -2900,13 +2909,15 @@ async function viewPatientHistory(patientId,name){
   const box=document.getElementById('histDetail');
   box.innerHTML='<div class="spinner"></div>';
   try{
-    const [records,timeline]=await Promise.all([
+    const [records,timeline,pac]=await Promise.all([
       (userType==="staff"?Promise.resolve([]):apiFetch(`/api/v1/medical-records?patient_id=${patientId}`)),
       apiFetch(`/api/v1/patients/${patientId}/timeline`).catch(()=>[]),
+      apiFetch(`/api/v1/patients/${patientId}`).catch(()=>null),
     ]);
     const recs=records.data||records;
     const tl=timeline.data||timeline;
     box.innerHTML=`
+      ${encabezadoPaciente(pac)}
       <div class="card" style="margin-top:16px">
         <div class="card-title">📋 Historia clínica — ${name}</div>
         <div style="display:flex;gap:8px;margin-bottom:16px">
@@ -3387,8 +3398,8 @@ function waSlotReleasedBtn(phone,contactName,date,time,doctorName){
 // ─── Boot ────────────────────────────────────────────────
 if(token&&userData) initApp();
 </script>
-<script src="/js/clinica.js?v=20261223b"></script>
-<script src="/js/odontologia.js?v=20261223"></script>
+<script src="/js/clinica.js?v=20261229"></script>
+<script src="/js/odontologia.js?v=20261229"></script>
 <script src="/js/seguimiento.js?v=20261223"></script>
 <script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>

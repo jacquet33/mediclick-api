@@ -175,6 +175,29 @@
     }
   }
 
+  // ─── Encabezado del paciente: queda fijo arriba mientras se escribe la historia ───
+  const datosPaciente = (p) => {
+    const particular = !p.insurance_provider || /^particular$/i.test(p.insurance_provider);
+    return [
+      ['DNI', p.dni],
+      ['Nacimiento', p.date_of_birth ? `${fmtDate(p.date_of_birth)} (${edad(p.date_of_birth)})` : ''],
+      ['Cobertura', particular ? 'Particular' : [p.insurance_provider, p.insurance_plan].filter(Boolean).join(' · ')],
+      ...(particular ? [] : [['N° de afiliado', p.insurance_number]]),
+      ['Teléfono', p.phone],
+    ];
+  };
+  window.encabezadoPaciente = function (p) {
+    if (!p) return '';
+    const nombre = `${p.last_name || ''}, ${p.first_name || ''}`.replace(/^, |, $/g, '');
+    const alergias = Array.isArray(p.allergies) ? p.allergies.filter(Boolean).join(', ') : p.allergies || '';
+    const datos = datosPaciente(p);
+    const copia = [`Paciente: ${nombre}`, ...datos.filter(([k, v]) => v && k !== 'Teléfono').map(([k, v]) => `${k}: ${v}`)].join('\n');
+    return `<div class="pac-fijo" role="region" aria-label="Datos del paciente">
+      <div class="pf-n"><b>${e(nombre)}</b>${alergias ? `<span class="pf-al">⚠️ Alergias: ${e(alergias)}</span>` : ''}
+        <button type="button" class="btn btn-sm btn-outline" data-copia="${e(copia)}" onclick="navigator.clipboard.writeText(this.dataset.copia).then(()=>{this.textContent='✓ Copiado';setTimeout(()=>{this.textContent='Copiar datos'},1500)})">Copiar datos</button></div>
+      <div class="pf-d">${datos.map(([k, v]) => `<span><small>${k}</small>${v ? e(v) : '<em>sin cargar</em>'}</span>`).join('')}</div></div>`;
+  };
+
   // ─── Historia rápida: todo en una sola pantalla, solo lo esencial ───
   const modoHC = () => { try { return localStorage.getItem('trm_hc_modo') || 'rapida'; } catch { return 'rapida'; } };
   function seccionRapida() {
@@ -253,6 +276,7 @@
       <div class="topbar"><button class="btn btn-sm btn-outline" onclick="hcCancelar()">Cancelar</button>
         <h1 style="font-size:18px;text-align:center">Historia clínica<br><small class="muted" style="font-weight:500">${e(F.patientName || '')}</small></h1>
         <button class="btn btn-sm btn-primary" id="hcGuardar" onclick="hcGuardar()" ${!F.saving ? '' : 'disabled style="opacity:.5"'} title="${puede ? 'Guardar la consulta' : 'Para guardar: Motivo de consulta (Consulta) y Diagnóstico principal (Diagnóstico)'}">${F.saving ? 'Guardando…' : 'Guardar'}</button></div>
+      ${window.encabezadoPaciente(F.pac)}
       ${!puede ? `<p class="muted" style="font-size:12px;margin:-4px 0 8px;text-align:right">Para guardar hacen falta <b>Motivo de consulta</b> y <b>Diagnóstico principal</b>${(F.chiefComplaint || '').trim() ? ' (falta el diagnóstico)' : (F.diagnosis || '').trim() ? ' (falta el motivo)' : ''}.</p>` : ''}
       <div class="tags" style="margin-bottom:8px"><button type="button" class="chip ${F.modo === 'rapida' ? 'active' : ''}" data-modo="rapida">⚡ Rápida</button><button type="button" class="chip ${F.modo !== 'rapida' ? 'active' : ''}" data-modo="completa">📋 Completa</button></div>
       ${F.modo === 'rapida' ? '' : `<div class="chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">${SECCIONES.map((s, i) => `<button type="button" class="chip ${F.section === i ? 'active' : ''}" data-sec="${i}">${s}</button>`).join('')}</div>`}
@@ -357,10 +381,8 @@
     };
     main().innerHTML = '<div class="spinner"></div>';
     try {
-      if (!F.patientName) {
-        const p = await apiFetch(`/api/v1/patients/${patientId}`).catch(() => null);
-        if (p) F.patientName = `${p.first_name || ''} ${p.last_name || ''}`.trim();
-      }
+      const pp = F.pac = await apiFetch(`/api/v1/patients/${patientId}`).catch(() => null);
+      if (!F.patientName && pp) F.patientName = `${pp.first_name || ''} ${pp.last_name || ''}`.trim();
       if (F.recordId) {
         const r = await apiFetch(`/api/v1/medical-records/${F.recordId}`);
         const d = H(), v = r.vital_signs || {};
@@ -386,7 +408,6 @@
           currentMedications: u.current_medications || '', allergies: u.allergies || '', habits: u.habits || '',
         });
         // Resumen clínico de la ficha (alergias, medicación y antecedentes cargados a nivel paciente)
-        const pp = await apiFetch(`/api/v1/patients/${patientId}`).catch(() => null);
         if (pp) {
           const j = (x) => (Array.isArray(x) ? x.join(', ') : x || '');
           if (!F.allergies) F.allergies = j(pp.allergies);
