@@ -31,6 +31,11 @@ interface VitalSigns {
   shoulderWidth?: number;
 }
 
+const ESTADO_TURNO: Record<string, string> = {
+  pending: 'Pendiente', pending_approval: 'A confirmar', pending_payment: 'Falta el pago', confirmed: 'Confirmado',
+  checked_in: 'En espera', in_progress: 'En consulta', completed: 'Atendido', cancelled: 'Cancelado', no_show: 'Ausente',
+};
+
 @Injectable()
 export class MedicalRecordPdfService {
   private readonly logger = new Logger(MedicalRecordPdfService.name);
@@ -248,26 +253,24 @@ export class MedicalRecordPdfService {
     doc.fontSize(22).font('Helvetica-Bold').fillColor(TINTA)
       .text('TusRecetasMed', LEFT, y);
     doc.fontSize(9).font('Helvetica').fillColor(LAVANDA)
-      .text('HISTORIA CLÍNICA DIGITAL', LEFT + 115, y + 8);
+      .text('HISTORIA CLÍNICA DIGITAL', LEFT, y + 25);
 
-    // Organization info (right)
+    // Organization info (right): cada línea va debajo de la anterior, aunque una ocupe dos renglones
+    let yOrg = y;
     if (patient.org_name) {
-      doc.fontSize(10).font('Helvetica-Bold').fillColor(TINTA)
-        .text(patient.org_name, LEFT + W / 2, y, { width: W / 2, align: 'right' });
-      const addr = [patient.org_address, patient.org_city, patient.org_province].filter(Boolean).join(', ');
-      if (addr) {
-        doc.fontSize(7.5).font('Helvetica').fillColor(TEXT_SOFT)
-          .text(addr, LEFT + W / 2, y + 14, { width: W / 2, align: 'right' });
-      }
-      if (patient.org_phone) {
-        doc.fontSize(7.5).text(`Tel: ${patient.org_phone}`, LEFT + W / 2, y + 24, { width: W / 2, align: 'right' });
-      }
-      if (patient.org_cuit) {
-        doc.fontSize(7.5).text(`CUIT: ${patient.org_cuit}`, LEFT + W / 2, y + 34, { width: W / 2, align: 'right' });
-      }
+      const derecha = { width: W / 2, align: 'right' };
+      doc.fontSize(10).font('Helvetica-Bold').fillColor(TINTA).text(patient.org_name, LEFT + W / 2, y, derecha);
+      const lineas = [
+        [patient.org_address, patient.org_city, patient.org_province].filter(Boolean).join(', '),
+        patient.org_phone ? `Tel: ${patient.org_phone}` : '',
+        patient.org_cuit ? `CUIT: ${patient.org_cuit}` : '',
+      ].filter(Boolean);
+      doc.fontSize(7.5).font('Helvetica').fillColor(TEXT_SOFT);
+      for (const l of lineas) doc.text(l, LEFT + W / 2, doc.y + 1.5, derecha);
+      yOrg = doc.y;
     }
 
-    y += 50;
+    y = Math.max(y + 46, yOrg + 8);
 
     // Separator
     doc.moveTo(LEFT, y).lineTo(LEFT + W, y).lineWidth(1).strokeColor(ARENA).stroke();
@@ -292,7 +295,7 @@ export class MedicalRecordPdfService {
     y += 20;
 
     // Card background
-    const cardH = 95;
+    const cardH = 112;
     doc.roundedRect(LEFT, y, W, cardH, 6).fill(CREMA);
     y += 10;
 
@@ -303,30 +306,29 @@ export class MedicalRecordPdfService {
     // Row 1
     this.labelValue(doc, col1, y, colW, 'Nombre completo', `${patient.first_name} ${patient.last_name}`);
     this.labelValue(doc, col2, y, colW, 'DNI', patient.dni || '—');
-    y += 20;
+    y += 27;
 
     // Row 2
-    const gender = patient.gender === 'female' ? 'Femenino' : patient.gender === 'male' ? 'Masculino' : patient.gender || '—';
+    const gender = patient.gender === 'female' ? 'Femenino' : patient.gender === 'male' ? 'Masculino' : patient.gender === 'other' ? 'Otro' : '—';
     this.labelValue(doc, col1, y, colW, 'Sexo', gender);
     this.labelValue(doc, col2, y, colW, 'Fecha de nacimiento', patient.date_of_birth ? this.fmtDate(patient.date_of_birth) : '—');
-    y += 20;
+    y += 27;
 
     // Row 3
-    this.labelValue(doc, col1, y, colW, 'Telefono', patient.phone || '—');
+    this.labelValue(doc, col1, y, colW, 'Teléfono', patient.phone || '—');
     this.labelValue(doc, col2, y, colW, 'Email', patient.email || '—');
-    y += 20;
+    y += 27;
 
     // Row 4 — Insurance
-    y += 10;
     if (patient.insurance_provider) {
-      doc.roundedRect(LEFT, y, W, 30, 6).fill('#E3EDFA');
-      y += 8;
+      doc.roundedRect(LEFT, y, W, 34, 6).fill('#E3EDFA');
+      y += 7;
       this.labelValue(doc, col1, y, colW * 0.6, 'Obra Social', patient.insurance_provider);
       this.labelValue(doc, col1 + colW * 0.6 + 10, y, colW * 0.4, 'Plan', patient.insurance_plan || '—');
-      this.labelValue(doc, col2, y, colW, 'N Afiliado', patient.insurance_number || '—');
+      this.labelValue(doc, col2, y, colW, 'N.º de afiliado', patient.insurance_number || '—');
       y += 30;
     } else {
-      y += 5;
+      y += 21;
     }
 
     doc.y = y + 10;
@@ -350,9 +352,9 @@ export class MedicalRecordPdfService {
       { label: 'Antecedentes personales', value: latest.personal_history },
       { label: 'Antecedentes familiares', value: latest.family_history },
       { label: 'Alergias', value: latest.allergies },
-      { label: 'Habitos', value: latest.habits },
-      { label: 'Medicacion habitual', value: latest.current_medications },
-      { label: 'Ocupacion', value: latest.occupation },
+      { label: 'Hábitos', value: latest.habits },
+      { label: 'Medicación habitual', value: latest.current_medications },
+      { label: 'Ocupación', value: latest.occupation },
     ];
 
     for (const sec of sections) {
@@ -379,9 +381,9 @@ export class MedicalRecordPdfService {
     // Info box
     doc.roundedRect(LEFT, y, W, 22, 4).fill('#E3EDFA');
     doc.fontSize(7.5).font('Helvetica').fillColor(LAVANDA)
-      .text(`Periodo: ${this.fmtDate(records[0].date)} - ${this.fmtDate(records[records.length - 1].date)}   |   Total: ${records.length} registro(s)`,
+      .text(`Período: ${this.fmtDate(records[0].date)} - ${this.fmtDate(records[records.length - 1].date)}   |   Total: ${records.length} registro(s)`,
         LEFT + 10, y + 6, { width: W - 20 });
-    y += 30;
+    doc.y = y + 30;
 
     // Timeline entries
     for (let i = 0; i < records.length; i++) {
@@ -473,7 +475,7 @@ export class MedicalRecordPdfService {
     if (record.updated_at && record.created_at &&
         new Date(record.updated_at).getTime() - new Date(record.created_at).getTime() > 60000) {
       doc.fontSize(7).font('Helvetica-Oblique').fillColor(TEXT_MUTED)
-        .text(`Ultima modificacion: ${this.fmtDateTime(record.updated_at)}`, LEFT + 5, y);
+        .text(`Última modificación: ${this.fmtDateTime(record.updated_at)}`, LEFT + 5, y);
       y += 10;
     }
 
@@ -502,7 +504,8 @@ export class MedicalRecordPdfService {
       y += 13;
       doc.fontSize(9).font('Helvetica').fillColor(TINTA)
         .text(record.chief_complaint, LEFT + 15, y, { width: W - 30 });
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Present illness
@@ -514,7 +517,8 @@ export class MedicalRecordPdfService {
       y += 13;
       doc.fontSize(9).font('Helvetica').fillColor(TINTA)
         .text(record.present_illness, LEFT + 15, y, { width: W - 30 });
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Vital signs
@@ -533,7 +537,7 @@ export class MedicalRecordPdfService {
         const vitals: string[] = [];
         if (vs.bloodPressure) vitals.push(`TA: ${vs.bloodPressure} mmHg`);
         if (vs.heartRate) vitals.push(`FC: ${vs.heartRate} lpm`);
-        if (vs.temperature) vitals.push(`T: ${vs.temperature} C`);
+        if (vs.temperature) vitals.push(`T: ${vs.temperature} °C`);
         if (vs.respiratoryRate) vitals.push(`FR: ${vs.respiratoryRate} rpm`);
         if (vs.spO2) vitals.push(`SpO2: ${vs.spO2}%`);
         if (vs.weight) vitals.push(`Peso: ${vs.weight} kg`);
@@ -541,7 +545,8 @@ export class MedicalRecordPdfService {
 
         doc.fontSize(8.5).font('Helvetica').fillColor(TINTA)
           .text(vitals.join('   |   '), LEFT + 15, y, { width: W - 30 });
-        y = doc.y + 6;
+        doc.y += 6;
+      y = doc.y;
       }
     }
 
@@ -550,11 +555,12 @@ export class MedicalRecordPdfService {
       this.checkPage(doc, 30);
       y = doc.y;
       doc.fontSize(9).font('Helvetica-Bold').fillColor(TEXT_SOFT)
-        .text('Examen fisico:', LEFT + 5, y);
+        .text('Examen físico:', LEFT + 5, y);
       y += 13;
       doc.fontSize(9).font('Helvetica').fillColor(TINTA)
         .text(record.physical_exam, LEFT + 15, y, { width: W - 30 });
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Findings
@@ -566,7 +572,8 @@ export class MedicalRecordPdfService {
       y += 13;
       doc.fontSize(9).font('Helvetica').fillColor(TINTA)
         .text(record.findings, LEFT + 15, y, { width: W - 30 });
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Diagnosis
@@ -576,10 +583,11 @@ export class MedicalRecordPdfService {
       doc.roundedRect(LEFT + 5, y, W - 10, 2, 1).fill(ARENA);
       y += 6;
       doc.fontSize(9).font('Helvetica-Bold').fillColor(TINTA)
-        .text('Diagnostico:', LEFT + 5, y, { continued: true })
+        .text('Diagnóstico:', LEFT + 5, y, { continued: true })
         .font('Helvetica')
         .text(` ${record.diagnosis_code ? `${record.diagnosis_code} - ` : ''}${record.diagnosis}`);
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Secondary diagnoses
@@ -591,10 +599,11 @@ export class MedicalRecordPdfService {
       if (Array.isArray(secondary) && secondary.length > 0) {
         y = doc.y;
         doc.fontSize(8).font('Helvetica').fillColor(TEXT_SOFT)
-          .text('Diagnosticos secundarios: ' + secondary.map((d: any) =>
+          .text('Diagnósticos secundarios: ' + secondary.map((d: any) =>
             d.code ? `${d.code} - ${d.diagnosis}` : d.diagnosis).join('; '),
             LEFT + 15, y, { width: W - 30 });
-        y = doc.y + 6;
+        doc.y += 6;
+      y = doc.y;
       }
     }
 
@@ -607,7 +616,8 @@ export class MedicalRecordPdfService {
       y += 13;
       doc.fontSize(9).font('Helvetica').fillColor(TINTA)
         .text(record.treatment_plan, LEFT + 15, y, { width: W - 30 });
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Instructions
@@ -619,13 +629,14 @@ export class MedicalRecordPdfService {
       y += 13;
       doc.fontSize(9).font('Helvetica').fillColor(TINTA)
         .text(record.instructions, LEFT + 15, y, { width: W - 30 });
-      y = doc.y + 6;
+      doc.y += 6;
+      y = doc.y;
     }
 
     // Lab / imaging / referrals
     const orders = [
       { label: 'Laboratorio', value: record.lab_orders },
-      { label: 'Imagenes', value: record.imaging_orders },
+      { label: 'Imágenes', value: record.imaging_orders },
       { label: 'Derivaciones', value: record.referrals },
     ];
     for (const order of orders) {
@@ -696,7 +707,7 @@ export class MedicalRecordPdfService {
       .text('Doctor/a', LEFT + 138, y + 4, { width: 150 })
       .text('Motivo', LEFT + 288, y + 4, { width: 120 })
       .text('Estado', LEFT + W - 70, y + 4, { width: 65, align: 'right' });
-    y += 20;
+    doc.y = y + 18;
 
     for (const apt of appointments) {
       this.checkPage(doc, 16);
@@ -705,16 +716,13 @@ export class MedicalRecordPdfService {
       const bg = appointments.indexOf(apt) % 2 === 0 ? CREMA : '#FFFFFF';
       doc.rect(LEFT, y, W, 15).fill(bg);
 
-      const statusLbl = apt.status === 'completed' ? 'Atendido' :
-        apt.status === 'cancelled' ? 'Cancelado' :
-        apt.status === 'no_show' ? 'Ausente' :
-        apt.status === 'confirmed' ? 'Confirmado' : apt.status;
+      const statusLbl = ESTADO_TURNO[apt.status] || '—';
 
       doc.fontSize(7.5).font('Helvetica').fillColor(TINTA)
         .text(this.fmtDate(apt.date), LEFT + 8, y + 4, { width: 80 })
         .text(apt.start_time ? String(apt.start_time).slice(0, 5) : '—', LEFT + 88, y + 4, { width: 50 })
-        .text(apt.doctor_name || '—', LEFT + 138, y + 4, { width: 150 })
-        .text(apt.reason || '—', LEFT + 288, y + 4, { width: 120 });
+        .text(apt.doctor_name || '—', LEFT + 138, y + 4, { width: 142, height: 8, ellipsis: true })
+        .text(String(apt.reason || '—').replace(/\s+/g, ' '), LEFT + 288, y + 4, { width: 130, height: 8, ellipsis: true });
 
       doc.fontSize(7).font('Helvetica-Bold')
         .fillColor(apt.status === 'completed' ? '#2D6CB5' : apt.status === 'cancelled' ? '#EF4444' : TEXT_MUTED)
@@ -732,21 +740,21 @@ export class MedicalRecordPdfService {
     let y = doc.y;
 
     doc.fontSize(7.5).font('Helvetica-Oblique').fillColor(TEXT_MUTED)
-      .text('Registro de accesos a esta historia clinica (Ley 26.529 - trazabilidad)', LEFT + 5, y);
+      .text('Registro de accesos a esta historia clínica (Ley 26.529 - trazabilidad)', LEFT + 5, y);
     y += 14;
 
     // Table header
     doc.roundedRect(LEFT, y, W, 14, 2).fill(ARENA);
     doc.fontSize(7).font('Helvetica-Bold').fillColor(TINTA)
       .text('Fecha y hora', LEFT + 8, y + 3, { width: 130 })
-      .text('Accion', LEFT + 140, y + 3, { width: 160 })
+      .text('Acción', LEFT + 140, y + 3, { width: 160 })
       .text('Usuario', LEFT + 300, y + 3, { width: W - 310 });
-    y += 18;
+    doc.y = y + 18;
 
     const actionLabels: Record<string, string> = {
       'VIEW_PATIENT_RECORDS': 'Consulta de registros',
-      'VIEW_RECORD': 'Visualizacion de registro',
-      'EXPORT_PATIENT_HC_PDF': 'Exportacion PDF',
+      'VIEW_RECORD': 'Visualización de registro',
+      'EXPORT_PATIENT_HC_PDF': 'Exportación PDF',
       'EMAIL_PATIENT_HC_PDF': 'Envio por email',
     };
 
@@ -774,7 +782,7 @@ export class MedicalRecordPdfService {
     y += 15;
 
     doc.fontSize(8).font('Helvetica').fillColor(TEXT_MUTED)
-      .text('CONSTANCIA DE GENERACION', LEFT, y, { width: W, align: 'center' });
+      .text('CONSTANCIA DE GENERACIÓN', LEFT, y, { width: W, align: 'center' });
     y += 16;
 
     // Signature image
@@ -803,10 +811,10 @@ export class MedicalRecordPdfService {
         .text(`Dr/a. ${doctor.first_name} ${doctor.last_name}`, LEFT, y, { width: W, align: 'center' });
       y += 14;
       doc.fontSize(9).font('Helvetica').fillColor(TEXT_SOFT)
-        .text(doctor.specialty || 'Medico/a', LEFT, y, { width: W, align: 'center' });
+        .text(doctor.specialty || 'Médico/a', LEFT, y, { width: W, align: 'center' });
       y += 13;
       doc.fontSize(9)
-        .text(`MP ${doctor.medical_license_province || ''} ${doctor.medical_license || 'S/N'}`, LEFT, y, { width: W, align: 'center' });
+        .text(['MP', doctor.medical_license_province, doctor.medical_license || 'S/N'].filter(Boolean).join(' '), LEFT, y, { width: W, align: 'center' });
       y += 16;
       doc.fontSize(7.5).font('Helvetica').fillColor(TEXT_MUTED)
         .text('FIRMA Y SELLO', LEFT, y, { width: W, align: 'center' });
@@ -817,10 +825,10 @@ export class MedicalRecordPdfService {
     // Legal notice
     doc.fontSize(7).font('Helvetica-Oblique').fillColor(TEXT_MUTED)
       .text(
-        'Historia Clinica generada digitalmente por TusRecetasMed. ' +
-        'Conforme Ley 26.529 de Derechos del Paciente en su Relacion con los Profesionales e Instituciones de la Salud. ' +
-        'Ley 25.326 de Proteccion de los Datos Personales. ' +
-        'Este documento incluye trazabilidad completa de cada registro: fecha, hora, profesional interviniente y matricula.',
+        'Historia Clínica generada digitalmente por TusRecetasMed. ' +
+        'Conforme Ley 26.529 de Derechos del Paciente en su Relación con los Profesionales e Instituciones de la Salud. ' +
+        'Ley 25.326 de Protección de los Datos Personales. ' +
+        'Este documento incluye trazabilidad completa de cada registro: fecha, hora, profesional interviniente y matrícula.',
         LEFT, y, { width: W, align: 'center' },
       );
 
@@ -831,15 +839,16 @@ export class MedicalRecordPdfService {
 
   private renderFooter(doc: any, LEFT: number, W: number, patientName: string, page: number, total: number) {
     const footerY = doc.page.height - 45;
+    doc.page.margins.bottom = 0; // el pie va dentro del margen: sin esto se agregan hojas vacías
 
     doc.rect(LEFT, footerY, W, 0.5).fill(ARENA);
 
     doc.fontSize(7).font('Helvetica').fillColor(TEXT_MUTED)
       .text(`HC - ${patientName}`, LEFT, footerY + 6)
-      .text(`Pagina ${page} de ${total}`, LEFT + W - 80, footerY + 6, { width: 80, align: 'right' });
+      .text(`Página ${page} de ${total}`, LEFT + W - 80, footerY + 6, { width: 80, align: 'right' });
 
     doc.fontSize(6).fillColor(TEXT_MUTED)
-      .text('TusRecetasMed - Historia Clinica Digital - Documento confidencial', LEFT, footerY + 18, { width: W, align: 'center' });
+      .text('TusRecetasMed - Historia Clínica Digital - Documento confidencial', LEFT, footerY + 18, { width: W, align: 'center' });
   }
 
   // ─── Helpers ─────────────────────────────────────────────
@@ -847,8 +856,12 @@ export class MedicalRecordPdfService {
   private labelValue(doc: any, x: number, y: number, w: number, label: string, value: string) {
     doc.fontSize(7.5).font('Helvetica').fillColor(TEXT_MUTED)
       .text(label, x, y, { width: w });
-    doc.fontSize(9).font('Helvetica-Bold').fillColor(TINTA)
-      .text(value || '—', x, y + 10, { width: w });
+    // Un dato largo (correo, plan) se achica para que entre completo
+    const texto = String(value || '—').replace(/\s+/g, ' ');
+    let t = 9;
+    doc.font('Helvetica-Bold').fillColor(TINTA).fontSize(t);
+    while (t > 5 && doc.widthOfString(texto) > w - 2) doc.fontSize((t -= 0.5));
+    doc.text(texto, x, y + 10, { width: w, height: 10, ellipsis: true });
   }
 
   private checkPage(doc: any, needed: number) {
@@ -875,7 +888,7 @@ export class MedicalRecordPdfService {
       case 'control': return 'CONTROL';
       case 'urgencia': return 'URGENCIA';
       case 'interconsulta': return 'INTERCONSULTA';
-      case 'cirugia': return 'CIRUGIA';
+      case 'cirugia': return 'CIRUGÍA';
       case 'primera_consulta': return 'PRIMERA CONSULTA';
       case 'seguimiento': return 'SEGUIMIENTO';
       case 'odontologia': return 'CONSULTA ODONTOLÓGICA';
