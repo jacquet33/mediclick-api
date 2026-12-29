@@ -206,6 +206,10 @@ jobs:
                   file: docker-compose.yml
                   service: api
                 container_name: mediclick-api-2
+                # Si el worker no arranca, las tareas las toma solo la primera (nunca las dos)
+                environment:
+                  <<: *trmenv
+                  ROL: api
                 # El puerto local 3100 queda en la primera
                 ports: !reset []
               # Worker: misma imagen, sin HTTP. Tareas programadas (recordatorios, facturas, repositorio,
@@ -319,7 +323,8 @@ jobs:
             volver() {
               echo "PUBLICACION FALLIDA en $1: se vuelve a la versión anterior"; docker logs --tail 30 "$2" 2>&1 | cut -c1-200
               docker tag alejacquet33/mediclick-api:anterior alejacquet33/mediclick-api:latest
-              cambiar "$1" "$2"; docker compose $FILES up -d --force-recreate --no-deps worker; exit 1
+              docker compose $FILES up -d --force-recreate --no-deps worker; export ROL_API=api
+              cambiar "$1" "$2"; exit 1
             }
             cambiar api-2 mediclick-api-2 || volver api-2 mediclick-api-2
             echo "API 2 OK"
