@@ -1,18 +1,17 @@
-// SOLO LECTURA. Integridad general: cantidades y cruces entre consultorios o pacientes. Sin datos personales.
+// SOLO LECTURA. Zona horaria y datos incompletos: solo cantidades.
 const { Pool } = require('pg');
 (async () => {
   const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   await db.query('BEGIN TRANSACTION READ ONLY');
-  const n = async (t, q) => { try { await db.query('SAVEPOINT s'); console.log(`ALTA ${t}=${(await db.query(q)).rows[0].n}`); } catch (e) { await db.query('ROLLBACK TO s'); console.log(`ALTA ${t}=no_aplica`); } };
-  for (const t of ['doctors', 'organizations', 'patients', 'appointments', 'medical_records', 'patient_documents', 'whatsapp_events', 'audit_logs']) await n('filas_' + t, `SELECT count(*)::int n FROM ${t}`);
-  for (const t of ['medical_records', 'appointments', 'prescriptions', 'patient_documents', 'consulta_seguimientos'])
-    await n('cruce_consultorio_' + t, `SELECT count(*)::int n FROM ${t} x JOIN patients p ON p.id = x.patient_id WHERE p.organization_id <> x.organization_id`);
-  for (const t of ['medical_records', 'consulta_seguimientos']) await n('cruce_paciente_turno_' + t, `SELECT count(*)::int n FROM ${t} x JOIN appointments a ON a.id = x.appointment_id WHERE a.patient_id <> x.patient_id`);
-  await n('turno_de_medico_de_otro_consultorio', `SELECT count(*)::int n FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id WHERE od.organization_id <> a.organization_id`);
-  await n('receta_con_historia_de_otro', `SELECT count(*)::int n FROM prescriptions x JOIN medical_records m ON m.id = x.medical_record_id WHERE m.patient_id <> x.patient_id`);
-  await n('base_MB', `SELECT (pg_database_size(current_database())/1048576)::int n`);
-  await n('version_pg', `SELECT current_setting('server_version_num')::int n`);
-  const k = await db.query(`SELECT conrelid::regclass::text t, conname, confdeltype d FROM pg_constraint WHERE contype='f' AND confrelid='patients'::regclass AND conrelid::regclass::text IN ('medical_records','patient_auth','consulta_seguimientos','appointments','prescriptions')`);
-  for (const x of k.rows) console.log(`ALTA fk ${x.t} ${x.conname} al_borrar=${x.d}`);
+  const v = async (t, q) => { try { await db.query('SAVEPOINT s'); console.log(`ALTA ${t}=${(await db.query(q)).rows[0].n}`); } catch (e) { await db.query('ROLLBACK TO s'); console.log(`ALTA ${t}=no_aplica`); } };
+  console.log(`ALTA proceso_tz=${process.env.TZ || '-'} real=${Intl.DateTimeFormat().resolvedOptions().timeZone} ROL=${process.env.ROL || '-'}`);
+  await v('base_tz', `SELECT current_setting('timezone') n`);
+  for (const c of ['dni', 'date_of_birth', 'phone', 'insurance_provider', 'last_name', 'gender', 'email']) await v('pacientes_sin_' + c, `SELECT count(*)::int n FROM patients WHERE ${c} IS NULL OR trim(${c}::text) = ''`);
+  await v('texto_null_en_pacientes', `SELECT count(*)::int n FROM patients WHERE lower(concat_ws('|', first_name, last_name, dni, phone, email, insurance_provider, insurance_number)) ~ '(^|\\|)(null|undefined|nan|none)(\\||$)'`);
+  await v('nacimiento_imposible', `SELECT count(*)::int n FROM patients WHERE date_of_birth > current_date OR date_of_birth < '1900-01-01'`);
+  await v('historia_fecha_futura', `SELECT count(*)::int n FROM medical_records WHERE date::date > (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`);
+  await v('historia_fecha_distinta_al_dia', `SELECT count(*)::int n FROM medical_records WHERE abs(date::date - (created_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date) = 1`);
+  await v('turno_termina_antes_de_empezar', `SELECT count(*)::int n FROM appointments WHERE end_time <= start_time`);
+  await v('texto_null_en_historias', `SELECT count(*)::int n FROM medical_records WHERE lower(trim(concat_ws('|', chief_complaint, diagnosis, instructions, findings))) ~ '(^|\\|)(null|undefined|nan)(\\||$)'`);
   await db.query('ROLLBACK'); await db.end();
 })().catch(() => { console.log('ALTA error de consulta'); process.exit(1); });
