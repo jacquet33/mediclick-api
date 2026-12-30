@@ -61,6 +61,7 @@ import { HilosPdf } from './modules/prescriptions/hilos-pdf';
 import { PrescriptionTemplateController } from './modules/prescriptions/prescription-template.controller';
 import { PrescriptionTemplateService } from './modules/prescriptions/prescription-template.service';
 import { MedicalRecordController } from './modules/medical-records/medical-record.controller';
+import { BorradorService } from './modules/medical-records/borrador.service';
 import { MedicalRecordService } from './modules/medical-records/medical-record.service';
 import { MedicalRecordPdfService } from './modules/medical-records/medical-record-pdf.service';
 import { ChatController } from './modules/chat/chat.controller';
@@ -287,7 +288,7 @@ class HealthController {
     HilosPdf,
     PrescriptionTemplateService,
     ChatbotService,
-    MedicalRecordService,
+    BorradorService, MedicalRecordService,
     MedicalRecordPdfService,
     ChatService,
     ScheduleService,

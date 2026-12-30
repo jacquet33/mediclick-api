@@ -299,8 +299,9 @@
   let _rec = null;
   function enlazarDictado() {
     const ta = $('dicTxt'); if (!ta) return;
+    const f = F;  // el dictado es siempre de esta consulta: si mientras tanto se abre otro paciente, no se le mezcla
     ta.oninput = () => { F.dictado = ta.value; for (const id of ['dicOrdenar', 'dicOrdenarIA']) { const b = $(id); if (b) b.disabled = ta.value.trim().length < 10; } };
-    if (F.iaModelo === undefined && window.iaEstado) { F.iaModelo = false; window.iaEstado().then((x) => { if (F && x && x.modelo) { F.iaModelo = true; pintar(); } }); }
+    if (F.iaModelo === undefined && window.iaEstado) { F.iaModelo = false; window.iaEstado().then((x) => { if (F === f && x && x.modelo && $('dicTxt')) { f.iaModelo = true; pintar(); } }); }
     const mic = $('dicMic');
     if (mic) mic.onclick = () => {
       if (F.grabando) { try { _rec && _rec.stop(); } catch {} F.grabando = false; pintar(); return; }
@@ -309,31 +310,32 @@
       const base = (F.dictado || '').trim();
       let final = '';
       _rec.onresult = (ev) => {
+        if (F !== f) { try { _rec.stop(); } catch {} return; }
         let interim = '';
         for (let k = ev.resultIndex; k < ev.results.length; k++) { const t = ev.results[k][0].transcript; if (ev.results[k].isFinal) final += t + ' '; else interim += t; }
         F.dictado = (base ? base + ' ' : '') + final + interim;
         const t2 = $('dicTxt'); if (t2) { t2.value = F.dictado; t2.scrollTop = t2.scrollHeight; }
         const b = $('dicOrdenar'); if (b) b.disabled = F.dictado.trim().length < 10;
       };
-      _rec.onerror = (ev) => { F.grabando = false; F.dicMsg = ev.error === 'not-allowed' ? 'Permití el micrófono en el navegador para dictar.' : 'Se cortó el dictado: ' + ev.error; pintar(); };
-      _rec.onend = () => { if (F.grabando) { F.grabando = false; pintar(); } };
+      _rec.onerror = (ev) => { if (F !== f || !$('dicTxt')) { f.grabando = false; return; } F.grabando = false; F.dicMsg = ev.error === 'not-allowed' ? 'Permití el micrófono en el navegador para dictar.' : 'Se cortó el dictado: ' + ev.error; pintar(); };
+      _rec.onend = () => { if (f.grabando) { f.grabando = false; if (F === f && $('dicTxt')) pintar(); } };
       try { _rec.start(); F.grabando = true; F.dicMsg = 'Escuchando… El navegador transcribe la voz (Chrome usa el servicio de Google).'; pintar(); } catch (err) { F.dicMsg = err.message; pintar(); }
     };
     const ordenar = (ord, ia) => async () => {
       if (F.grabando) { try { _rec && _rec.stop(); } catch {} F.grabando = false; }
       ord.disabled = true; ord.textContent = ia ? 'La IA está ordenando… (hasta 1 min)' : 'Ordenando…';
       try {
-        const r = await apiFetch('/api/v1/ai/dictation' + (ia ? '?ia=1' : ''), { method: 'POST', body: { text: F.dictado, patientId: F.patientId } });
+        const r = await apiFetch('/api/v1/ai/dictation' + (ia ? '?ia=1' : ''), { method: 'POST', body: { text: f.dictado, patientId: f.patientId } });
         const n = [];
         for (const [k, v] of Object.entries(r.campos || {})) {
           if (!v) continue;
-          const actual = String(F[k] || '').trim();
-          if (!actual) F[k] = v; else if (!actual.includes(v)) F[k] = actual + (['bloodPressure', 'heartRate', 'temperature', 'respiratoryRate', 'spO2', 'weight', 'height'].includes(k) ? '' : '. ' + v);
+          const actual = String(f[k] || '').trim();
+          if (!actual) f[k] = v; else if (!actual.includes(v)) f[k] = actual + (['bloodPressure', 'heartRate', 'temperature', 'respiratoryRate', 'spO2', 'weight', 'height'].includes(k) ? '' : '. ' + v);
           n.push(k);
         }
-        F.dicMsg = n.length ? `Se completaron ${n.length} campos (${n.map((k) => ETIQ[k] || k).join(', ')})${r.fuente !== 'reglas' ? ' con IA local' : ''}. ${r.aviso}` : 'No se reconocieron campos: revisá el texto.';
-      } catch (err) { F.dicMsg = err.message; }
-      pintar();
+        f.dicMsg = n.length ? `Se completaron ${n.length} campos (${n.map((k) => ETIQ[k] || k).join(', ')})${r.fuente !== 'reglas' ? ' con IA local' : ''}. ${r.aviso}` : 'No se reconocieron campos: revisá el texto.';
+      } catch (err) { f.dicMsg = err.message; }
+      if (F === f && $('dicTxt')) pintar(); else if (F !== f) guardarBorrador(f);
     };
     const ord = $('dicOrdenar'); if (ord) ord.onclick = ordenar(ord, false);
     const ordIa = $('dicOrdenarIA'); if (ordIa) ordIa.onclick = ordenar(ordIa, true);
@@ -343,10 +345,12 @@
   function pintar() {
     const puede = (F.chiefComplaint || '').trim() && (F.diagnosis || '').trim();
     main().innerHTML = `
-      <div class="topbar"><button class="btn btn-sm btn-outline" onclick="hcCancelar()">Cancelar</button>
+      <div class="topbar"><button class="btn btn-sm btn-outline" onclick="hcCancelar()">${F.b ? '← Salir' : 'Cancelar'}</button>
         <h1 style="font-size:18px;text-align:center">Historia clínica<br><small class="muted" style="font-weight:500">${e(F.patientName || '')}</small></h1>
         <button class="btn btn-sm btn-primary" id="hcGuardar" onclick="hcGuardar()" ${!F.saving ? '' : 'disabled style="opacity:.5"'} title="${puede ? 'Guardar la consulta' : 'Para guardar: Motivo de consulta (Consulta) y Diagnóstico principal (Diagnóstico)'}">${F.saving ? 'Guardando…' : 'Guardar'}</button></div>
       ${window.encabezadoPaciente(F.pac)}
+      ${F.b ? `<p id="hcEstado" class="muted" role="status" style="font-size:12px;margin:-4px 0 8px"></p>` : ''}
+      ${avisoOtros()}
       ${!puede ? `<p class="muted" style="font-size:12px;margin:-4px 0 8px;text-align:right">Para guardar hacen falta <b>Motivo de consulta</b> y <b>Diagnóstico principal</b>${(F.chiefComplaint || '').trim() ? ' (falta el diagnóstico)' : (F.diagnosis || '').trim() ? ' (falta el motivo)' : ''}.</p>` : ''}
       <div class="tags" style="margin-bottom:8px"><button type="button" class="chip ${F.modo === 'rapida' ? 'active' : ''}" data-modo="rapida">⚡ Rápida</button><button type="button" class="chip ${F.modo !== 'rapida' ? 'active' : ''}" data-modo="completa">📋 Completa</button><button type="button" class="btn btn-sm btn-soft solo-recetas" style="margin-left:auto" onclick="hcReceta()">💊 Hacer receta ahora</button></div>
       ${F.modo === 'rapida' ? '' : `<div class="chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">${SECCIONES.map((s, i) => `<button type="button" class="chip ${F.section === i ? 'active' : ''}" data-sec="${i}">${s}</button>`).join('')}</div>`}
@@ -358,13 +362,92 @@
         ${F.dicMsg ? `<p class="muted" style="font-size:12px;margin-top:6px">${e(F.dicMsg)}</p>` : ''}
       </div>
       <div id="hcBody">${F.modo === 'rapida' ? seccionRapida() : seccion()}</div>
-      ${F.modo === 'rapida' ? `<div style="margin:8px 0 30px;text-align:right"><button class="btn btn-primary" onclick="hcGuardar()" ${F.saving ? 'disabled' : ''}>${F.saving ? 'Guardando…' : 'Guardar consulta'}</button></div>` : `<div class="flex-between" style="margin:8px 0 30px">
+      ${F.modo === 'rapida' ? `<div class="flex" style="margin:8px 0 30px;justify-content:flex-end;flex-wrap:wrap">${F.b ? '<button class="btn btn-outline" onclick="hcCancelar()">Completar después</button>' : ''}<button class="btn btn-primary" onclick="hcGuardar()" ${F.saving ? 'disabled' : ''}>${F.saving ? 'Guardando…' : 'Guardar consulta'}</button></div>` : `<div class="flex-between" style="margin:8px 0 30px">
         <button class="btn btn-sm btn-outline" ${F.section === 0 ? 'disabled style="opacity:.4"' : ''} data-sec="${F.section - 1}">← ${SECCIONES[F.section - 1] || ''}</button>
         ${F.section < SECCIONES.length - 1 ? `<button class="btn btn-sm btn-primary" data-sec="${F.section + 1}">${SECCIONES[F.section + 1]} →</button>` : ''}
       </div>`}`;
     enlazar();
     enlazarDictado();
+    estadoBorrador();
   }
+
+  // ─── Lo que se va escribiendo se guarda solo, para poder completar la historia después ───
+  const NO_VA = new Set(['patientId', 'recordId', 'appointmentId', 'patientName', 'volver', 'section', 'modo', 'pac', 'b', 'otros', 'saving', 'error', 'grabando', 'dicMsg', 'iaModelo']);
+  const vaAlBorrador = (k) => !NO_VA.has(k) && k[0] !== '_' && !(k.startsWith('fam') && k !== 'familyHistory');
+  const foto = (f) => { const d = {}; Object.keys(f).filter(vaAlBorrador).sort().forEach((k) => { const v = f[k]; if (typeof v !== 'function' && v !== undefined && v !== '') d[k] = v; }); return JSON.stringify(d); };
+  const nuevoBorrador = () => ({ id: crypto.randomUUID(), rev: 0, n: 0, sesion: crypto.randomUUID(), base: '', prev: '', desde: Date.now(), hora: null, falla: false, vuelo: null, fin: false });
+  const cuerpoBorrador = (f, s) => ({ patientId: f.patientId, appointmentId: f.appointmentId || undefined, sesion: f.b.sesion, rev: f.b.rev, n: ++f.b.n, datos: JSON.parse(s) });
+
+  function estadoBorrador() {
+    const el = $('hcEstado'), b = F && F.b; if (!el || !b) return;
+    const sucio = foto(F) !== b.base;
+    const deAntes = b.creado && hoyAR(b.creado) !== hoyAR(new Date()) ? ` · Consulta del <b>${cuando(b.creado)}</b>: se guarda con esa fecha` : '';
+    el.innerHTML = b.falla ? '<span style="color:var(--danger)">⚠️ Lo último que escribiste todavía no se guardó. Seguimos intentando: no cierres esta pantalla.</span>'
+      : sucio ? 'Guardando lo que escribís…' + deAntes : b.hora ? `✓ Se guardó a las ${b.hora}. Podés salir y completarla después` + deAntes
+        : 'Lo que escribas se guarda solo. Si no llegás a terminar, la completás después.';
+  }
+  const hoyAR = (d) => new Date(d).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const horaAR = (d) => new Date(d).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' });
+  const cuando = (d) => `${hoyAR(d)} ${horaAR(d)}`;
+
+  /** Guarda el borrador de esa consulta. Trabaja sobre la consulta recibida, no sobre la que esté en pantalla. */
+  async function guardarBorrador(f) {
+    const b = f && f.b; if (!b || b.fin) return true;
+    if (b.vuelo) await b.vuelo;
+    const s = foto(f); if (b.fin || s === b.base) return true;
+    b.desde = Date.now();
+    b.vuelo = (async () => {
+      try {
+        const r = await apiFetch(`/api/v1/medical-records/borradores/${b.id}`, { method: 'PUT', body: cuerpoBorrador(f, s) });
+        if (!r) throw new Error('sin sesión');
+        // La misma consulta se está escribiendo en otra pantalla, o ya se cerró: no se pisa, se sigue aparte
+        if (r.conflicto) { Object.assign(b, nuevoBorrador(), { creado: null }); return false; }
+        b.rev = r.rev; b.base = s; b.creado = b.creado || r.created_at; b.hora = horaAR(r.updated_at); b.falla = false; return true;
+      } catch { b.falla = true; return false; }
+    })();
+    const ok = await b.vuelo; b.vuelo = null;
+    if (F === f) estadoBorrador();
+    return ok;
+  }
+  setInterval(() => {
+    if (!F || !F.b || F.saving || F.b.vuelo) return;
+    const b = F.b, s = foto(F);
+    if (s !== b.base) { if (s === b.prev || Date.now() - b.desde > 6000) guardarBorrador(F); else estadoBorrador(); } else b.desde = Date.now();
+    b.prev = s;
+  }, 2000);
+  // Al cambiar de pestaña, bloquear el teléfono o cerrar: último guardado, que el navegador termina aunque la página se cierre
+  const alIrse = () => {
+    if (!F || !F.b || F.b.fin || F.saving || typeof token === 'undefined' || !token) return;
+    const s = foto(F); if (s === F.b.base) return;
+    fetch(`${API}/api/v1/medical-records/borradores/${F.b.id}`, { method: 'PUT', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...(orgIdActual() ? { 'x-organization-id': orgIdActual() } : {}) },
+      body: JSON.stringify(cuerpoBorrador(F, s)) }).catch(() => {});
+  };
+  window.addEventListener('pagehide', alIrse);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') alIrse(); });
+
+  const filaBorrador = (x, conNombre) => `<div class="appt-row" style="flex-wrap:wrap;gap:8px"><div class="who" style="min-width:160px"><strong>${conNombre ? e(x.paciente) : e(x.motivo || 'Sin motivo todavía')}</strong>
+      <small>${cuando(x.created_at)}${conNombre && x.motivo ? ' · ' + e(x.motivo) : ''}${x.falta?.length ? ` · falta ${e(x.falta.join(' y '))}` : ''}</small></div>
+      <span class="flex" style="gap:6px"><button type="button" class="btn btn-sm btn-primary" onclick="abrirFormularioHC('${x.patient_id}',{borradorId:'${x.id}'})">Completar</button><button type="button" class="btn btn-sm btn-outline" onclick="descartarBorrador('${x.id}',this)">Descartar</button></span></div>`;
+  const avisoOtros = () => !F.otros?.length ? '' : `<div class="card" data-borradores style="border:1.5px solid #E9C27A;background:#FFF6E5"><b>📝 Este paciente tiene ${F.otros.length === 1 ? 'una consulta' : F.otros.length + ' consultas'} sin terminar</b>${F.otros.map((x) => filaBorrador(x)).join('')}</div>`;
+  /** Lista de consultas a medio escribir: en el inicio (todas) o en la ficha (las de ese paciente) */
+  window.renderBorradores = async function (dest, patientId) {
+    if (userType !== 'doctor') return;
+    const l = await apiFetch(`/api/v1/medical-records/borradores${patientId ? `?patient_id=${patientId}` : ''}`).catch(() => null);
+    const el = $(dest); if (!el || !Array.isArray(l)) return;
+    el.innerHTML = l.length ? `<div class="card" data-borradores style="border:1.5px solid #E9C27A"><div class="card-title">📝 ${patientId ? 'Consultas sin terminar' : 'Historias por completar'} (${l.length})</div>
+      <p class="muted" style="font-size:12px;margin-bottom:6px">Solo las ves vos. Pasan a la historia clínica cuando las completás y guardás.</p>
+      ${l.slice(0, 5).map((x) => filaBorrador(x, !patientId)).join('')}${l.length > 5 ? `<details><summary class="muted" style="cursor:pointer;margin-top:8px">Ver ${l.length - 5} más</summary>${l.slice(5).map((x) => filaBorrador(x, !patientId)).join('')}</details>` : ''}</div>` : '';
+  };
+  window.descartarBorrador = async function (id, boton) {
+    if (!confirm('¿Descartar esta consulta sin terminar? Lo que escribiste se borra y no se puede recuperar.')) return;
+    try {
+      await apiFetch(`/api/v1/medical-records/borradores/${id}`, { method: 'DELETE' });
+      if (F?.otros) F.otros = F.otros.filter((x) => x.id !== id);
+      const caja = boton?.closest('[data-borradores]'), fila = boton?.closest('.appt-row');
+      fila?.remove(); if (caja && !caja.querySelector('.appt-row')) caja.remove();
+    } catch (err) { alert(err.message); }
+  };
 
   function actualizarBoton() {
     const b = $('hcGuardar'); if (!b) return;
@@ -446,10 +529,12 @@
   }
 
   window.abrirFormularioHC = async function (patientId, opts = {}) {
-    F = {
+    if (F) { guardarBorrador(F); if (F.grabando) { try { _rec && _rec.stop(); } catch {} } }  // si había otra consulta abierta sin guardar, no se pierde
+    const f = F = {
       patientId, recordId: opts.recordId || null, appointmentId: opts.appointmentId || null, patientName: opts.nombre || '', volver: opts.volver,
       section: 0, recordType: 'primera_consulta', revSel: {}, revNotes: {}, exSel: {}, exNotes: {}, modo: modoHC(),
     };
+    window.scrollTo(0, 0);
     main().innerHTML = '<div class="spinner"></div>';
     traerMias().then((x) => { _miasVal = x || {}; });
     try {
@@ -488,8 +573,29 @@
           if (!F.familyHistory) F.familyHistory = pp.family_history || '';
           if (!F.habits) F.habits = pp.habits || '';
         }
+        f.b = nuevoBorrador();
+        const pend = await apiFetch(`/api/v1/medical-records/borradores?patient_id=${patientId}`).catch(() => []);
+        const mio = (Array.isArray(pend) ? pend : []).find((x) => (opts.borradorId ? x.id === opts.borradorId : opts.appointmentId && x.appointment_id === opts.appointmentId));
+        const bid = opts.borradorId || mio?.id;
+        if (bid) {
+          const g = await apiFetch(`/api/v1/medical-records/borradores/${bid}`);
+          if (g.patient_id !== patientId) throw new Error('Esa consulta es de otro paciente.');
+          // Se arma solo con lo guardado: lo que la doctora borró tiene que seguir borrado
+          Object.keys(f).filter(vaAlBorrador).forEach((k) => delete f[k]);
+          Object.assign(f, { recordType: 'consulta', revSel: {}, revNotes: {}, exSel: {}, exNotes: {} });
+          Object.keys(g.datos).filter(vaAlBorrador).forEach((k) => { f[k] = g.datos[k]; });
+          f.appointmentId = g.appointment_id || null;
+          Object.assign(f.b, { id: g.id, rev: g.rev, creado: g.created_at, hora: horaAR(g.updated_at) });
+        }
+        f.otros = (Array.isArray(pend) ? pend : []).filter((x) => x.id !== bid);
+        f.b.base = f.b.prev = foto(f);
       }
-    } catch (err) { F.error = err.message; }
+    } catch (err) {
+      if (F !== f) return;
+      if (opts.borradorId) { F = null; alert(err.message); return navigateTo('dashboard'); }
+      F.error = err.message;
+    }
+    if (F !== f) return;  // mientras cargaba se abrió otra consulta
     pintar();
   };
 
@@ -497,7 +603,10 @@
   window.hcReceta = () => F && abrirNuevaReceta({ patientId: F.patientId, medicalRecordId: F.recordId || null, diagnosis: F.diagnosis || '', diagnosisCode: F.diagnosisCode || '', desdeConsulta: true });
   window.hcRetomar = () => { if (F) { pintar(); window.scrollTo(0, 0); } else navigateTo('historial'); };
 
-  window.hcCancelar = function () {
+  window.hcCancelar = async function () {
+    const f = F;
+    if (f?.b && !(await guardarBorrador(f)) && !(await guardarBorrador(f)) && !confirm('No pudimos guardar lo último que escribiste (revisá la conexión). Si salís ahora se pierde. ¿Salir igual?')) return;
+    if (F !== f) return;
     const v = F?.volver, id = F?.patientId; F = null;
     if (typeof v === 'function') return v();
     if (id && window.abrirPaciente) return abrirPaciente(id);
@@ -507,26 +616,32 @@
   window.hcGuardar = async function () {
     if (!F || F.saving) return;
     if (!(F.chiefComplaint || '').trim() || !(F.diagnosis || '').trim()) {
+      const luego = F.b ? ' Si no llegás ahora, tocá «Completar después»: no se pierde nada.' : '';
       const faltaMotivo = !(F.chiefComplaint || '').trim();
-      F.error = faltaMotivo ? 'Para guardar, completá el Motivo de consulta.' : 'Para guardar, completá el Diagnóstico principal.';
+      F.error = faltaMotivo ? 'Para guardar, completá el Motivo de consulta.' + luego : 'Para guardar, completá el Diagnóstico principal.' + luego;
       if (F.modo !== 'rapida') F.section = faltaMotivo ? 0 : SECCIONES.indexOf('Diagnóstico');
       pintar();
       setTimeout(() => { const el = document.querySelector(faltaMotivo ? '[data-k="chiefComplaint"],#hc_chiefComplaint' : '[data-k="diagnosis"],#hc_diagnosis'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 50);
       return;
     }
     F.saving = true; F.error = null; actualizarBoton();
+    const f = F, b = f.b;
     try {
+      if (b?.vuelo) { await b.vuelo; if (F !== f) { f.saving = false; return; } }
       const body = payload();
+      if (b) body.borradorId = b.id;
       if (F.recordId) {
         const motivo = prompt('Motivo de la modificación (queda registrado junto a la versión anterior):', '');
         if (motivo === null) { F.saving = false; actualizarBoton(); return; }
         body.changeReason = motivo || 'Corrección';
       }
-      F.recordId
-        ? await apiFetch(`/api/v1/medical-records/${F.recordId}`, { method: 'PUT', body })
+      f.recordId
+        ? await apiFetch(`/api/v1/medical-records/${f.recordId}`, { method: 'PUT', body })
         : await apiFetch('/api/v1/medical-records', { method: 'POST', body });
-      const id = F.patientId, dx = F.diagnosis, appt = F.appointmentId, nuevo = !F.recordId;
-      const ind = F.instructions || '', est = [F.labOrders, F.imagingOrders].map((x) => String(x || '').trim()).filter(Boolean).join(' · ');
+      if (b) b.fin = true;
+      const id = f.patientId, dx = f.diagnosis, appt = f.appointmentId, nuevo = !f.recordId;
+      const ind = f.instructions || '', est = [f.labOrders, f.imagingOrders].map((x) => String(x || '').trim()).filter(Boolean).join(' · ');
+      if (F !== f) return;  // mientras se guardaba se abrió otra consulta: no se toca
       F = null;
       // Consulta de un turno: cierre con resumen e indicaciones para el paciente (seguimiento por WhatsApp)
       if (appt && nuevo && window.abrirCierreConsulta) {
@@ -534,7 +649,7 @@
       }
       if (window.abrirPaciente) abrirPaciente(id); else navigateTo('historial');
     } catch (err) {
-      F.saving = false; F.error = err.message || 'No se pudo guardar. Intentá de nuevo.'; pintar();
+      f.saving = false; f.error = err.message || 'No se pudo guardar. Intentá de nuevo.'; if (F === f) pintar();
     }
   };
 

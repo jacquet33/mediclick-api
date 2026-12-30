@@ -39,6 +39,8 @@ export interface CreateMedicalRecordDto {
   prevention?: string;
   occupation?: string;
   privateNotes?: string;
+  /** Consulta que quedó a medio escribir y ahora se completa */
+  borradorId?: string;
 }
 
 @Injectable()
@@ -234,7 +236,18 @@ export class MedicalRecordService {
       `SELECT * FROM medical_records WHERE patient_id = $1 AND doctor_id = $2 AND organization_id = $3 AND deleted_at IS NULL
           AND created_at > now() - interval '2 minutes' ORDER BY created_at DESC LIMIT 5`, [dto.patientId, doctorId, orgId])).rows;
     const previa = recientes.find((r: any) => this.mismaConsulta(r, dto));
-    if (previa) return { record: previa, repetida: true };
+    // Si venía de una consulta a medio escribir: queda con la fecha en que se atendió (cuándo se registró va aparte) y se cierra junto con el guardado
+    const b = dto.borradorId ? (await tx.query(
+      `SELECT patient_id, created_at, cerrado_at, record_id FROM historia_borradores WHERE id = $1 AND doctor_id = $2 AND organization_id = $3 FOR UPDATE`,
+      [dto.borradorId, doctorId, orgId])).rows[0] : null;
+    if (b && b.patient_id !== dto.patientId) throw new NotFoundException('Esa consulta a completar es de otro paciente');
+    const cerrar = (recordId: string) => b && !b.cerrado_at && tx.query(
+      `UPDATE historia_borradores SET cerrado_at = now(), updated_at = now(), datos_cifrados = NULL, record_id = $2 WHERE id = $1`, [dto.borradorId, recordId]);
+    if (b?.record_id) {
+      const ya = (await tx.query(`SELECT * FROM medical_records WHERE id = $1 AND deleted_at IS NULL`, [b.record_id])).rows[0];
+      if (ya && this.mismaConsulta(ya, dto)) return { record: ya, repetida: true };
+    }
+    if (previa) { await cerrar(previa.id); return { record: previa, repetida: true }; }
     const record = (await tx.query(
       `INSERT INTO medical_records (
         patient_id, doctor_id, organization_id, appointment_id,
@@ -245,8 +258,8 @@ export class MedicalRecordService {
         diagnosis, diagnosis_code, secondary_diagnoses,
         treatment_plan, instructions, lab_orders, imaging_orders,
         referrals, follow_up, prevention, occupation, private_notes,
-        doctor_license, doctor_license_province, doctor_specialty, doctor_full_name
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)
+        doctor_license, doctor_license_province, doctor_specialty, doctor_full_name, date
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,COALESCE($34::timestamptz, now()))
       RETURNING *`,
       [
         dto.patientId, doctorId, orgId, dto.appointmentId,
@@ -262,8 +275,10 @@ export class MedicalRecordService {
         doctor?.medical_license_province || null,
         doctor?.specialty || null,
         doctorFullName,
+        b && !b.cerrado_at ? b.created_at : null,
       ],
     )).rows[0];
+    await cerrar(record.id);
 
     if (dto.appointmentId) {
       await tx.query(

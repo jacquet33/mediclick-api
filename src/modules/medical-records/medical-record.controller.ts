@@ -1,10 +1,12 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Req, Res, BadRequestException } from '@nestjs/common';
+import { ForbiddenException, Controller, Get, Post, Put, Delete, Body, Param, Query, Req, Res, BadRequestException } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { MedicalRecordService, CreateMedicalRecordDto } from './medical-record.service';
 import { MedicalRecordPdfService } from './medical-record-pdf.service';
 import { AuditService } from '../audit/audit.service';
 import { EmailService } from '../email/email.service';
-import { OrgId, DoctorId } from '../../common/decorators/current-user.decorator';
+import { Throttle } from '@nestjs/throttler';
+import { BorradorService } from './borrador.service';
+import { CurrentUser, OrgId, DoctorId } from '../../common/decorators/current-user.decorator';
 
 @Controller('api/v1/medical-records')
 export class MedicalRecordController {
@@ -13,6 +15,7 @@ export class MedicalRecordController {
     private pdfService: MedicalRecordPdfService,
     private auditService: AuditService,
     private emailService: EmailService,
+    private borradores: BorradorService,
   ) {}
 
   @Get()
@@ -82,6 +85,35 @@ export class MedicalRecordController {
   @Get('sugerencias')
   sugerencias(@DoctorId() doctorId: string) {
     return this.recordService.sugerencias(doctorId);
+  }
+
+  // ─── Consultas a medio escribir (solo las ve quien las escribe). Van antes de ':id' ───
+  private soloMedico(tipo: string) { if (tipo !== 'doctor') throw new ForbiddenException('Solo para profesionales'); }
+
+  @Get('borradores')
+  listarBorradores(@OrgId() orgId: string, @DoctorId() doctorId: string, @CurrentUser('userType') tipo: string, @Query('patient_id') patientId?: string) {
+    this.soloMedico(tipo);
+    return this.borradores.listar(orgId, doctorId, patientId);
+  }
+
+  @Get('borradores/:bid')
+  leerBorrador(@OrgId() orgId: string, @DoctorId() doctorId: string, @CurrentUser('userType') tipo: string, @Param('bid') bid: string) {
+    this.soloMedico(tipo);
+    return this.borradores.leer(orgId, doctorId, bid);
+  }
+
+  // Se guarda solo mientras se escribe, y en un policonsultorio todos salen por la misma conexión: necesita más margen
+  @Throttle({ default: { limit: 600, ttl: 60000 } })
+  @Put('borradores/:bid')
+  guardarBorrador(@OrgId() orgId: string, @DoctorId() doctorId: string, @CurrentUser('userType') tipo: string, @Param('bid') bid: string, @Body() body: any) {
+    this.soloMedico(tipo);
+    return this.borradores.guardar(orgId, doctorId, bid, body);
+  }
+
+  @Delete('borradores/:bid')
+  descartarBorrador(@OrgId() orgId: string, @DoctorId() doctorId: string, @CurrentUser('userType') tipo: string, @Param('bid') bid: string) {
+    this.soloMedico(tipo);
+    return this.borradores.descartar(orgId, doctorId, bid);
   }
 
   @Get(':id')

@@ -1346,10 +1346,11 @@ async function loadDoctorDashboard(){
     const d=await apiFetch('/api/v1/dashboard'+(q?'?'+q:''));
     const t=d.today, sched=t.schedule||[];
     const max=Math.max(1,...(d.last14||[]).map(x=>x.total));
-    setTimeout(()=>{renderLinkPacientes('linkPac');renderRecordatorios('recWa');renderCrecimiento('crecimiento');if(window.renderSeguimiento)renderSeguimiento('segPac')},0);
+    setTimeout(()=>{renderLinkPacientes('linkPac');renderRecordatorios('recWa');if(window.renderBorradores)renderBorradores('borrPac');renderCrecimiento('crecimiento');if(window.renderSeguimiento)renderSeguimiento('segPac')},0);
     main.innerHTML=`
       <div class="topbar"><h1>Dashboard</h1><div class="flex">${sel?`<div class="filters" style="margin:0">${sel}</div>`:''}<div class="badge">${fmtDateLong(t.date)}</div></div></div>
       <div id="linkPac"></div>
+      <div id="borrPac"></div>
       <div class="stats">
         <div class="stat-card warning" style="cursor:pointer" onclick="turnosTab='pendientes';navigateTo('turnos')"><div class="stat-value">${d.pending}</div><div class="stat-label">Pendientes de aprobar</div></div>
         <div class="stat-card primary"><div class="stat-value">${t.total}</div><div class="stat-label">Turnos hoy</div></div>
@@ -1492,6 +1493,7 @@ async function abrirPaciente(id){
         </div>
         ${p.photo_url?`<p style="margin-top:8px"><button class="btn btn-sm" style="background:none;color:var(--text-muted);padding:0" onclick="subirFotoPaciente('${p.id}',null)">Quitar foto</button></p>`:''}
       </div>
+      <div id="borrFicha"></div>
       <div class="stats">
         <div class="stat-card primary"><div class="stat-value">${st.total||0}</div><div class="stat-label">Turnos</div></div>
         <div class="stat-card success"><div class="stat-value">${st.atendidos||0}</div><div class="stat-label">Atendido</div></div>
@@ -1532,6 +1534,7 @@ async function abrirPaciente(id){
         </div>
       </div>`;
     window._fichaPaciente=p; window._ficha=f;
+    if(window.renderBorradores&&!(window.esOdontologo&&esOdontologo())) renderBorradores('borrFicha',p.id);
     if(window.pintarOdontoFicha&&document.getElementById('odontoFicha')) pintarOdontoFicha(p.id,nombre,tel);
   }catch(e){main.innerHTML=`<div class="card"><p class="error">${esc(e.message)}</p><button class="btn btn-sm btn-outline" onclick="navigateTo(_fichaVolver||'pacientes')">← Volver</button></div>`}
 }
@@ -3410,7 +3413,7 @@ function waSlotReleasedBtn(phone,contactName,date,time,doctorName){
 // ─── Boot ────────────────────────────────────────────────
 if(token&&userData) initApp();
 </script>
-<script src="/js/clinica.js?v=20261230"></script>
+<script src="/js/clinica.js?v=20261230b"></script>
 <script src="/js/odontologia.js?v=20261230"></script>
 <script src="/js/estudios.js?v=20261229"></script>
 <script src="/js/equipo.js?v=20261229"></script>
