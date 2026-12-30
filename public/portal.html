@@ -406,6 +406,8 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .st-pending,.st-pending_approval,.st-pending_payment{--st:#B7791F;--stbg:#FEF3C7}
 .st-checked_in{--st:#2D6CB5;--stbg:#ECFDF5}
 #mainContent{min-width:0}
+/* Receta electrónica: se prende y apaga desde Servicios de la plataforma */
+body:not(.con-recetas) .solo-recetas,body:not(.con-recetas) .nav-item[data-id="recetas"]{display:none!important}
 #mainContent .table-wrap{max-width:100%;overflow-x:auto}
 .st-in_progress{--st:#1E3A5F;--stbg:#EBF0F8}
 .st-completed{--st:#8A8F9C;--stbg:#F3F4F6}
@@ -1465,7 +1467,7 @@ async function abrirPaciente(id){
     const tel=(p.phone||'').replace(/\D/g,'');
     main.innerHTML=`
       <div class="topbar"><button class="btn btn-sm btn-outline" onclick="navigateTo(_fichaVolver||'pacientes')">← Volver</button>
-        <div class="flex" style="flex-wrap:wrap;justify-content:flex-end">${userType==='doctor'?`<button class="btn btn-sm btn-primary" onclick="abrirFormularioHC('${p.id}',{nombre:'${esc(nombre)}'})">+ Nueva consulta</button><button class="btn btn-sm btn-soft" onclick="abrirNuevaReceta({patientId:'${p.id}'})">💊 Nueva receta</button>`:''}<button class="btn btn-sm btn-outline" onclick="editarPaciente('${p.id}')">✏️ Editar datos</button></div></div>
+        <div class="flex" style="flex-wrap:wrap;justify-content:flex-end">${userType==='doctor'?`<button class="btn btn-sm btn-primary" onclick="abrirFormularioHC('${p.id}',{nombre:'${esc(nombre)}'})">+ Nueva consulta</button><button class="btn btn-sm btn-soft solo-recetas" onclick="abrirNuevaReceta({patientId:'${p.id}'})">💊 Nueva receta</button>`:''}<button class="btn btn-sm btn-outline" onclick="editarPaciente('${p.id}')">✏️ Editar datos</button></div></div>
       <div class="card">
         <div class="ficha-head">
           <label class="ficha-foto" title="Cambiar foto">
@@ -1665,7 +1667,7 @@ function hsBody(x,p,nombre){
       ${camposConsulta(r)}
       <div id="iaInd_${r.id}"></div></details>`;
   if(x.t==='receta') return `<div class="tl-line"><b>Receta${r.diagnosis?' · '+esc(r.diagnosis):''}</b> ${r.status==='cancelled'?'<span class="badge-sm cancelled">Anulada</span>':''}<small>${(r.items||[]).map(i=>esc([i.name,i.dosage,i.frequency].filter(Boolean).join(' '))).join(' · ')||'—'}</small>
-      <div class="flex" style="margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm btn-soft" onclick="recetaPdf('${r.id}')">🖨️ PDF</button><button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${esc(r.verification_code)}','${esc(p.phone||'')}','${esc(p.first_name||'')}')">WhatsApp</button><button class="btn btn-sm btn-soft" onclick="abrirNuevaReceta({patientId:'${p.id}'})">↻ Repetir</button></div></div>`;
+      <div class="flex" style="margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm btn-soft" onclick="recetaPdf('${r.id}')">🖨️ PDF</button><button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${esc(r.verification_code)}','${esc(p.phone||'')}','${esc(p.first_name||'')}')">WhatsApp</button><button class="btn btn-sm btn-soft solo-recetas" onclick="abrirNuevaReceta({patientId:'${p.id}'})">↻ Repetir</button></div></div>`;
   if(x.t==='documento') return `<div class="tl-line"><b>${esc(r.title)}</b> <span class="muted">${esc(DOC_TIPOS[r.kind]||r.kind)}</span>${r.shared_with_patient?' <span class="badge-sm confirmed">Compartido</span>':''}<small>${esc(r.description||'')}</small>
       <div class="flex" style="margin-top:6px"><button class="btn btn-sm btn-soft" onclick="verDocumento('${p.id}','${r.id}')">Ver</button></div></div>`;
   return `<div class="tl-line"><b>Turno ${r.start_time?.slice(0,5)||''}</b> <span class="badge-sm ${r.status}">${statusLabel(r.status)}</span><small>${esc([r.reason,r.cancelled_reason,r.doctor_name&&(_medicos||[]).length>1?'Dr/a. '+r.doctor_name:''].filter(Boolean).join(' · '))}</small></div>`;
@@ -3408,8 +3410,8 @@ function waSlotReleasedBtn(phone,contactName,date,time,doctorName){
 // ─── Boot ────────────────────────────────────────────────
 if(token&&userData) initApp();
 </script>
-<script src="/js/clinica.js?v=20261229b"></script>
-<script src="/js/odontologia.js?v=20261229"></script>
+<script src="/js/clinica.js?v=20261230"></script>
+<script src="/js/odontologia.js?v=20261230"></script>
 <script src="/js/estudios.js?v=20261229"></script>
 <script src="/js/equipo.js?v=20261229"></script>
 <script src="/js/seguimiento.js?v=20261229c"></script>

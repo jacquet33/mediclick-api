@@ -333,7 +333,6 @@
       const vimos = hechasHoy.length ? 'Hoy hicimos: ' + txt(hechasHoy) : dx;
       O = null;
       if (appt && nuevo && window.abrirCierreConsulta) await new Promise((ok) => abrirCierreConsulta(appt, { status: 'completed', prefill: { loQueVimos: vimos, indicaciones: ind }, onDone: ok }));
-      if (confirm('Consulta guardada. ¿Querés hacer una receta para este paciente?')) return abrirNuevaReceta({ patientId: pid, medicalRecordId: recId, diagnosis: dx });
       if (window.abrirPaciente) abrirPaciente(pid); else navigateTo('historial');
     } catch (err) { if (O) { O.saving = false; O.error = err.message || 'No se pudo guardar.'; pintar(); } else alert(err.message); }
   };

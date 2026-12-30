@@ -348,7 +348,7 @@
         <button class="btn btn-sm btn-primary" id="hcGuardar" onclick="hcGuardar()" ${!F.saving ? '' : 'disabled style="opacity:.5"'} title="${puede ? 'Guardar la consulta' : 'Para guardar: Motivo de consulta (Consulta) y Diagnóstico principal (Diagnóstico)'}">${F.saving ? 'Guardando…' : 'Guardar'}</button></div>
       ${window.encabezadoPaciente(F.pac)}
       ${!puede ? `<p class="muted" style="font-size:12px;margin:-4px 0 8px;text-align:right">Para guardar hacen falta <b>Motivo de consulta</b> y <b>Diagnóstico principal</b>${(F.chiefComplaint || '').trim() ? ' (falta el diagnóstico)' : (F.diagnosis || '').trim() ? ' (falta el motivo)' : ''}.</p>` : ''}
-      <div class="tags" style="margin-bottom:8px"><button type="button" class="chip ${F.modo === 'rapida' ? 'active' : ''}" data-modo="rapida">⚡ Rápida</button><button type="button" class="chip ${F.modo !== 'rapida' ? 'active' : ''}" data-modo="completa">📋 Completa</button></div>
+      <div class="tags" style="margin-bottom:8px"><button type="button" class="chip ${F.modo === 'rapida' ? 'active' : ''}" data-modo="rapida">⚡ Rápida</button><button type="button" class="chip ${F.modo !== 'rapida' ? 'active' : ''}" data-modo="completa">📋 Completa</button><button type="button" class="btn btn-sm btn-soft solo-recetas" style="margin-left:auto" onclick="hcReceta()">💊 Hacer receta ahora</button></div>
       ${F.modo === 'rapida' ? '' : `<div class="chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">${SECCIONES.map((s, i) => `<button type="button" class="chip ${F.section === i ? 'active' : ''}" data-sec="${i}">${s}</button>`).join('')}</div>`}
       ${F.error ? `<div class="card" style="color:var(--danger)">${e(F.error)}</div>` : ''}
       <div class="card dictado">
@@ -493,6 +493,10 @@
     pintar();
   };
 
+  /** Receta en medio de la consulta: no hace falta tener la historia terminada. Lo escrito queda como está al volver. */
+  window.hcReceta = () => F && abrirNuevaReceta({ patientId: F.patientId, medicalRecordId: F.recordId || null, diagnosis: F.diagnosis || '', diagnosisCode: F.diagnosisCode || '', desdeConsulta: true });
+  window.hcRetomar = () => { if (F) { pintar(); window.scrollTo(0, 0); } else navigateTo('historial'); };
+
   window.hcCancelar = function () {
     const v = F?.volver, id = F?.patientId; F = null;
     if (typeof v === 'function') return v();
@@ -518,18 +522,16 @@
         if (motivo === null) { F.saving = false; actualizarBoton(); return; }
         body.changeReason = motivo || 'Corrección';
       }
-      const r = F.recordId
+      F.recordId
         ? await apiFetch(`/api/v1/medical-records/${F.recordId}`, { method: 'PUT', body })
         : await apiFetch('/api/v1/medical-records', { method: 'POST', body });
-      const id = F.patientId, recId = r?.id || F.recordId, dx = F.diagnosis, code = F.diagnosisCode, appt = F.appointmentId, nuevo = !F.recordId;
+      const id = F.patientId, dx = F.diagnosis, appt = F.appointmentId, nuevo = !F.recordId;
       const ind = F.instructions || '', est = [F.labOrders, F.imagingOrders].map((x) => String(x || '').trim()).filter(Boolean).join(' · ');
       F = null;
       // Consulta de un turno: cierre con resumen e indicaciones para el paciente (seguimiento por WhatsApp)
       if (appt && nuevo && window.abrirCierreConsulta) {
         await new Promise((ok) => abrirCierreConsulta(appt, { status: 'completed', prefill: { loQueVimos: dx || '', indicaciones: ind, estudios: est }, onDone: ok }));
       }
-      // Ofrece hacer la receta con el diagnóstico de la consulta
-      if (confirm('Consulta guardada. ¿Querés hacer una receta para este paciente?')) return abrirNuevaReceta({ patientId: id, medicalRecordId: recId, diagnosis: dx, diagnosisCode: code });
       if (window.abrirPaciente) abrirPaciente(id); else navigateTo('historial');
     } catch (err) {
       F.saving = false; F.error = err.message || 'No se pudo guardar. Intentá de nuevo.'; pintar();
@@ -636,7 +638,7 @@
   window.abrirNuevaReceta = async function (opts) {
     const v = await verificacion(true);
     R = { patientId: opts.patientId || '', patient: null, medicalRecordId: opts.medicalRecordId || null, diagnosis: opts.diagnosis || '', diagnosisCode: opts.diagnosisCode || '', expiresInDays: 30, notes: '', items: [], templates: [], frecuentes: [], recientes: [], inicio: Date.now(), confirmaAlertas: false,
-      tipo: opts.tipo === 'practica' ? 'practica' : 'medicamento', practicas: [], startsAt: hoyISO(), condicion: '', cobSel: 0 };
+      tipo: opts.tipo === 'practica' ? 'practica' : 'medicamento', practicas: [], startsAt: hoyISO(), condicion: '', cobSel: 0, desdeConsulta: !!opts.desdeConsulta };
     const [pac, tpls, frec] = await Promise.all([
       R.patientId ? apiFetch(`/api/v1/patients/${R.patientId}`).catch(() => null) : null,
       apiFetch('/api/v1/prescription-templates').catch(() => []),
@@ -824,7 +826,7 @@
     const p = R.patient;
     const sinDni = p && !String(p.dni || '').replace(/\D/g, '');
     main().innerHTML = `
-      <div class="topbar"><button class="btn btn-sm btn-outline" onclick="${R.patientId ? `abrirPaciente('${R.patientId}')` : "navigateTo('recetas')"}">Cancelar</button><h1>Nueva receta</h1><span></span></div>
+      <div class="topbar"><button class="btn btn-sm btn-outline" onclick="${R.desdeConsulta ? 'hcRetomar()' : R.patientId ? `abrirPaciente('${R.patientId}')` : "navigateTo('recetas')"}">${R.desdeConsulta ? '← Volver a la consulta' : 'Cancelar'}</button><h1>Nueva receta</h1><span></span></div>
       ${bannerVerificacion(v)}
       <div class="card"><div class="card-title">👤 Paciente</div>
         ${p ? `<div class="appt-row"><div class="who"><strong>${e(p.first_name)} ${e(p.last_name)}</strong><small>${e([p.dni ? 'DNI ' + p.dni : 'Sin DNI', p.date_of_birth ? edadDe(p.date_of_birth) : ''].filter(Boolean).join(' · '))}</small></div><button class="btn btn-sm btn-soft" id="rxCambiarPac">Cambiar</button></div>
@@ -1053,7 +1055,7 @@
             <button class="btn btn-sm btn-primary" onclick="recetaPdf('${r.id}')">🖨️ Imprimir / PDF</button>
             <button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="recetaWhatsApp('${e(r.verification_code)}','${e(p.phone || '')}','${e(p.first_name || '')}','${e(r.id)}')">Enviar por WhatsApp</button>
             <button class="btn btn-sm btn-soft" onclick="recetaEmail('${r.id}','${e(p.email || '')}')">✉️ Enviar por email</button>
-            <button class="btn btn-sm btn-outline" onclick="abrirPaciente('${R.patientId}')">Volver a la ficha</button>
+            ${R.desdeConsulta ? '<button class="btn btn-sm btn-primary" onclick="hcRetomar()">Seguir con la consulta</button>' : `<button class="btn btn-sm btn-outline" onclick="abrirPaciente('${R.patientId}')">Volver a la ficha</button>`}
           </div></div>`;
       } catch (ex) { emitir.disabled = false; emitir.textContent = '🔏 Firmar y emitir receta'; err.textContent = ex.message; err.classList.remove('hidden'); }
     };
@@ -1292,9 +1294,13 @@
       msg.textContent = `✓ ${r.medico}: plan ${r.plan} sin cargo por ${r.meses} mes(es).`;
     } catch (ex) { msg.textContent = '⚠️ ' + ex.message; }
   };
+  /** Interruptor de recetas: todo lo que lleva la clase solo-recetas y el menú Recetas aparecen solo con el servicio prendido */
+  window.aplicarServicios = () => fetch('/api/v1/public/config').then((r) => r.json()).then((c) => document.body.classList.toggle('con-recetas', c?.servicios?.recetas === true)).catch(() => {});
+  aplicarServicios();
+
   window.cambiarServicio = async function (id, activo) {
     if (!confirm(activo ? '¿Prender este servicio para todos los médicos?' : '¿Apagar este servicio para todos los médicos?')) return;
-    try { await apiFetch(`/api/v1/admin/servicios/${id}`, { method: 'PUT', body: { activo } }); abrirServicios(); } catch (ex) { alert(ex.message); }
+    try { await apiFetch(`/api/v1/admin/servicios/${id}`, { method: 'PUT', body: { activo } }); aplicarServicios(); abrirServicios(); } catch (ex) { alert(ex.message); }
   };
 
   window.abrirVerificaciones = async function (estado = 'pending') {
