@@ -1,3 +1,4 @@
+import { medicosDeSecretaria } from '../../common/secretaria';
 import { PushNotificationService } from '../push/push.service';
 import { bloquearAgenda } from '../../common/agenda';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, Logger, Inject, forwardRef } from '@nestjs/common';
@@ -714,9 +715,11 @@ export class AppointmentService {
     if (user.userType !== 'staff' && !ve_todo) {
       return [await this.orgService.getOrgDoctorId(orgId, user.doctorId)];
     }
+    const asignados = user.userType === 'staff' ? await medicosDeSecretaria(this.db, orgId, user.doctorId) : null;
     const rows = await this.db.queryMany<{ id: string }>(
-      `SELECT id FROM organization_doctors WHERE organization_id = $1 AND is_active = true ${doctorId ? 'AND doctor_id = $2' : ''}`,
-      doctorId ? [orgId, doctorId] : [orgId],
+      `SELECT id FROM organization_doctors WHERE organization_id = $1 AND is_active = true
+          AND ($2::uuid IS NULL OR doctor_id = $2) AND ($3::uuid[] IS NULL OR doctor_id = ANY($3))`,
+      [orgId, doctorId || null, asignados],
     );
     return rows.map((r) => r.id);
   }

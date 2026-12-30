@@ -207,8 +207,9 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
     let confirmacion: 'enviada' | 'error' | 'no_configurado' | 'limite' | 'por_whatsapp' = 'no_configurado';
     const medico = await this.db.queryOne(
       `SELECT od.doctor_id FROM appointments a JOIN organization_doctors od ON od.id = a.org_doctor_id WHERE a.id = $1`, [appt.id]);
-    const cred = await this.cuentas.credenciales(medico?.doctor_id);
-    const plantilla = cred ? 'confirmacion_turno' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
+    const aMano = await this.sinAutomaticos(medico?.doctor_id);
+    const cred = aMano ? null : await this.cuentas.credenciales(medico?.doctor_id);
+    const plantilla = aMano ? undefined : cred ? 'confirmacion_turno' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
     const sinCosto = !!cred && await this.soloGratis(medico?.doctor_id);
     let porWhatsapp: { numero: string; texto: string } | null = null;
     const cupo = (cred || this.centralMedicos) && plantilla ? await this.planes.puedeEnviarWaAuto(medico?.doctor_id) : { ok: true };
@@ -241,7 +242,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         }
       }
     }
-    return { ok: true, phone: nuevo, appointmentId: appt.id, confirmacion, automatico: !!cred || this.centralMedicos, whatsapp: porWhatsapp };
+    return { ok: true, phone: nuevo, appointmentId: appt.id, confirmacion, automatico: !aMano && (!!cred || this.centralMedicos), whatsapp: porWhatsapp };
   }
 
   /**
@@ -259,6 +260,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
         WHERE a.id = $1`, [appointmentId]);
     const numero = t?.whatsapp_reminder ? WhatsappReminderService.normalizarCelular(t.phone) : null;
     if (!numero) return 'sin_whatsapp';
+    if (await this.sinAutomaticos(t.doctor_id)) return 'manual';
     const cred = await this.cuentas.credenciales(t.doctor_id);
     const plantilla = cred ? 'turno_reprogramado' : this.config.get<string>('WHATSAPP_TEMPLATE_CONFIRM');
     if (!(cred || this.centralMedicos) || !plantilla) return 'manual';
@@ -289,6 +291,9 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
                -- Solo si hay por dónde enviarlo: el WhatsApp Business del médico o el número central de la plataforma
                AND ($1::boolean OR EXISTS (SELECT 1 FROM organization_doctors od2 JOIN doctor_whatsapp_accounts w ON w.doctor_id = od2.doctor_id
                                              WHERE od2.id = appointments.org_doctor_id))
+               -- El médico eligió que los envíe la secretaria a mano: no sale ninguno solo
+               AND NOT EXISTS (SELECT 1 FROM organization_doctors od3 JOIN doctor_reminder_settings rs3 ON rs3.doctor_id = od3.doctor_id
+                                WHERE od3.id = appointments.org_doctor_id AND rs3.wa_sin_automaticos)
                -- Lo pidió el paciente desde la confirmación (whatsapp_reminder_requested_at) o el médico tiene modo automático
                AND (whatsapp_reminder_requested_at IS NOT NULL
                     OR EXISTS (SELECT 1 FROM organization_doctors od JOIN doctor_reminder_settings rs ON rs.doctor_id = od.doctor_id
@@ -367,20 +372,28 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Modo manual: el consultorio envía el recordatorio desde su WhatsApp con un botón ───
 
+  /** ¿El médico eligió que los avisos de turno los envíe la secretaria? */
+  private async sinAutomaticos(doctorId?: string | null): Promise<boolean> {
+    return !!doctorId && !!(await this.db.queryOne(`SELECT 1 FROM doctor_reminder_settings WHERE doctor_id = $1 AND wa_sin_automaticos`, [doctorId]));
+  }
+
   async getModo(doctorId: string) {
     const r = await this.db.queryOne(
       `INSERT INTO doctor_reminder_settings (doctor_id) VALUES ($1)
        ON CONFLICT (doctor_id) DO UPDATE SET doctor_id = EXCLUDED.doctor_id
-       RETURNING whatsapp_reminder_mode, whatsapp_reminder_all, wa_respuestas_auto, wa_respuesta_texto, wa_solo_gratis`,
+       RETURNING whatsapp_reminder_mode, whatsapp_reminder_all, wa_respuestas_auto, wa_respuesta_texto, wa_solo_gratis, wa_sin_automaticos`,
       [doctorId],
     );
     const propio = !!(await this.cuentas.credenciales(doctorId));
-    return { modo: r.whatsapp_reminder_mode, todos: r.whatsapp_reminder_all, automaticoDisponible: this.centralMedicos || propio, whatsappPropio: propio,
+    return { modo: r.wa_sin_automaticos ? 'secretaria' : r.whatsapp_reminder_mode, todos: r.whatsapp_reminder_all, automaticoDisponible: this.centralMedicos || propio, whatsappPropio: propio,
       respuestasAuto: r.wa_respuestas_auto !== false, respuestaTexto: r.wa_respuesta_texto || '', soloGratis: !!r.wa_solo_gratis };
   }
 
   async setModo(doctorId: string, modo?: string, todos?: boolean, respuestasAuto?: boolean, respuestaTexto?: string, soloGratis?: boolean) {
-    if (modo && !['manual', 'auto'].includes(modo)) throw new BadRequestException('Modo inválido');
+    if (modo && !['manual', 'auto', 'secretaria'].includes(modo)) throw new BadRequestException('Modo inválido');
+    // 'secretaria' = manual y además no sale ningún aviso de turno solo (ni los que pide el paciente al reservar)
+    const sinAutomaticos = modo ? modo === 'secretaria' : null;
+    if (modo === 'secretaria') modo = 'manual';
     if (modo === 'auto' && !this.centralMedicos && !(await this.cuentas.credenciales(doctorId))) throw new BadRequestException('Para el envío automático conectá tu WhatsApp Business. Mientras tanto usá el modo manual.');
     await this.db.query(
       `INSERT INTO doctor_reminder_settings (doctor_id, whatsapp_reminder_mode, whatsapp_reminder_all) VALUES ($1, COALESCE($2,'manual'), COALESCE($3,true))
@@ -388,6 +401,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
          whatsapp_reminder_all = COALESCE($3, doctor_reminder_settings.whatsapp_reminder_all), updated_at = now()`,
       [doctorId, modo ?? null, typeof todos === 'boolean' ? todos : null],
     );
+    if (sinAutomaticos !== null) await this.db.query(`UPDATE doctor_reminder_settings SET wa_sin_automaticos = $2 WHERE doctor_id = $1`, [doctorId, sinAutomaticos]);
     if (typeof soloGratis === 'boolean') {
       await this.db.query(`UPDATE doctor_reminder_settings SET wa_solo_gratis = $2, updated_at = now() WHERE doctor_id = $1`, [doctorId, soloGratis]);
     }
@@ -410,7 +424,7 @@ export class WhatsappReminderService implements OnModuleInit, OnModuleDestroy {
               a.whatsapp_reminder AS pidio, a.whatsapp_reminder_sent_at AS enviado_at, a.whatsapp_reminder_channel AS canal,
               COALESCE(a.whatsapp_reminder_phone, p.phone) AS phone,
               p.id AS patient_id, p.first_name, p.first_name || ' ' || p.last_name AS patient_name,
-              d.first_name || ' ' || d.last_name AS doctor_name, o.name AS org_name, o.address AS org_address,
+              d.id AS doctor_id, d.first_name || ' ' || d.last_name AS doctor_name, o.name AS org_name, o.address AS org_address,
               COALESCE(rs.whatsapp_reminder_all, true) AS todos
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id

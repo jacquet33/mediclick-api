@@ -74,18 +74,18 @@ export class WaitlistService {
   }
 
   /** Lista de espera de un doctor */
-  async list(orgId: string, doctorId: string, filters?: { date?: string; status?: string }) {
-    const orgDoctorId = await this.getOrgDoctorId(orgId, doctorId);
+  async list(orgId: string, agendas: string[], filters?: { date?: string; status?: string }) {
 
     let query = `
       SELECT w.*,
         p.first_name || ' ' || p.last_name AS patient_name,
-        p.phone AS patient_phone
+        p.phone AS patient_phone, d.first_name || ' ' || d.last_name AS doctor_name
       FROM waitlist w
+      JOIN organization_doctors od ON od.id = w.org_doctor_id JOIN doctors d ON d.id = od.doctor_id
       LEFT JOIN patients p ON p.id = w.patient_id
-      WHERE w.org_doctor_id = $1
+      WHERE w.org_doctor_id = ANY($1::uuid[])
     `;
-    const params: any[] = [orgDoctorId];
+    const params: any[] = [agendas];
 
     if (filters?.date) {
       params.push(filters.date);
@@ -113,6 +113,13 @@ export class WaitlistService {
     );
     if (!entry) throw new NotFoundException('Entrada no encontrada');
     return entry;
+  }
+
+  /** Médico de esa entrada (la secretaria maneja la lista de varios) */
+  async medicoDe(orgId: string, entryId: string): Promise<string> {
+    const r = await this.db.queryOne<{ d: string }>(`SELECT od.doctor_id AS d FROM waitlist w JOIN organization_doctors od ON od.id = w.org_doctor_id WHERE w.id = $1 AND w.organization_id = $2`, [entryId, orgId]);
+    if (!r) throw new NotFoundException('Entrada no encontrada');
+    return r.d;
   }
 
   /** Convertir entrada en turno confirmado */
@@ -266,9 +273,7 @@ export class WaitlistService {
   }
 
   /** Estadísticas de la lista de espera */
-  async stats(orgId: string, doctorId: string) {
-    const orgDoctorId = await this.getOrgDoctorId(orgId, doctorId);
-
+  async stats(orgId: string, agendas: string[]) {
     const result = await this.db.queryOne(
       `SELECT
         COUNT(*) FILTER (WHERE status = 'waiting') AS waiting,
@@ -277,8 +282,8 @@ export class WaitlistService {
         COUNT(*) FILTER (WHERE status = 'expired') AS expired,
         COUNT(*) FILTER (WHERE status = 'waiting' AND desired_date = CURRENT_DATE) AS waiting_today,
         COUNT(*) FILTER (WHERE status = 'waiting' AND desired_date = CURRENT_DATE + 1) AS waiting_tomorrow
-       FROM waitlist WHERE org_doctor_id = $1`,
-      [orgDoctorId],
+       FROM waitlist WHERE org_doctor_id = ANY($1::uuid[])`,
+      [agendas],
     );
     return result;
   }

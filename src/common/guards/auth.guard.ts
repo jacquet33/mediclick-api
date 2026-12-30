@@ -1,3 +1,4 @@
+import { exigirMedicoAsignado } from '../secretaria';
 import {
   Injectable, CanActivate, ExecutionContext,
   UnauthorizedException, ForbiddenException, SetMetadata,
@@ -24,6 +25,8 @@ export interface AuthUser {
   email: string;
   organizationId?: string;
   orgRole?: string;
+  /** Secretaria asignada a ciertos médicos. Sin definir = todos */
+  medicos?: string[];
   isPlatformAdmin: boolean;
 }
 
@@ -130,12 +133,16 @@ export class AuthGuard implements CanActivate {
 
     // 4. Si viene organización, verificar membresía.
     //    Solo aplica a doctors y staff, no a pacientes.
-    const orgId = req.header('x-organization-id');
+    let orgId = req.header('x-organization-id');
+    // Secretaria sin el encabezado: se resuelve acá su consultorio, para que el control de médicos asignados se aplique siempre
+    if (!orgId && userType === 'staff') {
+      orgId = (await this.db.queryOne<{ o: string }>(`SELECT organization_id AS o FROM organization_members WHERE staff_id = $1 AND is_active = true LIMIT 1`, [userRecord.id]))?.o;
+    }
     if (orgId && userType !== 'patient') {
       // Médicos: organization_doctors. Staff (secretaría, enfermería…): organization_members con su rol.
       const membership = userType === 'staff'
-        ? await this.db.queryOne<{ role: string }>(
-            `SELECT r.code AS role FROM organization_members om JOIN roles r ON r.id = om.role_id
+        ? await this.db.queryOne<{ role: string; medicos?: string[] | null }>(
+            `SELECT r.code AS role, om.medicos_asignados AS medicos FROM organization_members om JOIN roles r ON r.id = om.role_id
              WHERE om.organization_id = $1 AND om.staff_id = $2 AND om.is_active = true`,
             [orgId, userRecord.id],
           )
@@ -151,6 +158,11 @@ export class AuthGuard implements CanActivate {
 
       user.organizationId = orgId;
       user.orgRole = membership.role;
+      const medicos = (membership as any).medicos;
+      if (userType === 'staff' && Array.isArray(medicos)) {
+        user.medicos = medicos;
+        await exigirMedicoAsignado(this.db, medicos, String(req.originalUrl || req.url || '').split('?')[0], req.query, req.body);
+      }
     }
 
     // Secretaría / recepción: gestionan turnos y pacientes, pero no acceden a datos clínicos

@@ -1,3 +1,4 @@
+import { medicosDeSecretaria } from '../../common/secretaria';
 import { hoyAR } from '../../common/fecha';
 import { correTareas } from '../../common/rol';
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
@@ -753,7 +754,8 @@ export class SeguimientoService implements OnModuleInit, OnModuleDestroy {
   async medicosVisibles(orgId: string, doctorId: string, tipo: string) {
     if (tipo === 'doctor') return [doctorId];
     const r = await this.db.queryMany<{ doctor_id: string }>(`SELECT doctor_id FROM organization_doctors WHERE organization_id = $1`, [orgId]);
-    return r.map((x) => x.doctor_id);
+    const asignados = await medicosDeSecretaria(this.db, orgId, doctorId);
+    return r.map((x) => x.doctor_id).filter((d) => !asignados || asignados.includes(d));
   }
 
   /** Para el administrador: resultados por médico (pilotos) */

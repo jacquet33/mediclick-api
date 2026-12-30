@@ -1,7 +1,8 @@
 import { Controller, Get, Post, Delete, Body, Param, Query } from '@nestjs/common';
 import { WaitlistService, AddToWaitlistDto } from './waitlist.service';
-import { OrgId, DoctorId } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/guards/auth.guard';
+import { OrgId, DoctorId, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AuthUser, Public } from '../../common/guards/auth.guard';
+import { AppointmentService } from '../appointments/appointment.service';
 import { PublicWaitlistDto, BookWaitlistDto } from '../../common/dto/waitlist.dto';
 
 // ═══════════════════════════════════════════════════════════
@@ -10,7 +11,13 @@ import { PublicWaitlistDto, BookWaitlistDto } from '../../common/dto/waitlist.dt
 
 @Controller('api/v1/waitlist')
 export class WaitlistController {
-  constructor(private service: WaitlistService) {}
+  constructor(private service: WaitlistService, private appts: AppointmentService) {}
+
+  /** Médico: su lista. Secretaria: la de los médicos que maneja (o el elegido) */
+  private async agendas(orgId: string, user: AuthUser, doctorId?: string) {
+    if (user.userType === 'staff') return this.appts.visibleOrgDoctorIds(orgId, user, doctorId);
+    return this.appts.visibleOrgDoctorIds(orgId, { doctorId: user.doctorId, userType: 'doctor', orgRole: user.orgRole }, user.doctorId);
+  }
 
   /** POST /waitlist — agregar paciente */
   @Post()
@@ -24,19 +31,20 @@ export class WaitlistController {
 
   /** GET /waitlist — listar (filtrar por ?date= y ?status=) */
   @Get()
-  list(
+  async list(
     @OrgId() orgId: string,
-    @DoctorId() doctorId: string,
+    @CurrentUser() user: AuthUser,
     @Query('date') date?: string,
     @Query('status') status?: string,
+    @Query('doctor_id') medico?: string,
   ) {
-    return this.service.list(orgId, doctorId, { date, status });
+    return this.service.list(orgId, await this.agendas(orgId, user, medico), { date, status });
   }
 
   /** GET /waitlist/stats */
   @Get('stats')
-  stats(@OrgId() orgId: string, @DoctorId() doctorId: string) {
-    return this.service.stats(orgId, doctorId);
+  async stats(@OrgId() orgId: string, @CurrentUser() user: AuthUser, @Query('doctor_id') medico?: string) {
+    return this.service.stats(orgId, await this.agendas(orgId, user, medico));
   }
 
   /** DELETE /waitlist/:id */
@@ -47,12 +55,13 @@ export class WaitlistController {
 
   /** POST /waitlist/:id/book — convertir en turno */
   @Post(':id/book')
-  book(
+  async book(
     @OrgId() orgId: string,
-    @DoctorId() doctorId: string,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: BookWaitlistDto,
   ) {
+    const doctorId = user.userType === 'staff' ? await this.service.medicoDe(orgId, id) : user.doctorId;
     return this.service.bookFromWaitlist(orgId, doctorId, id, dto.startTime, dto.endTime);
   }
 }

@@ -94,7 +94,7 @@ export class RolesService {
 
   /** Miembros de una organización con rol expandido */
   /** Médicos (organization_doctors) + staff (organization_members) del consultorio */
-  async getOrgMembers(orgId: string) {
+  async getOrgMembers(orgId: string, medicos: string[] | null = null) {
     return this.db.queryMany(
       `SELECT od.id AS member_id, 'doctor' AS member_type, d.id AS doctor_id, NULL::uuid AS staff_id,
               d.first_name || ' ' || d.last_name AS full_name, d.email, d.phone, d.specialty, d.medical_license,
@@ -103,21 +103,25 @@ export class RolesService {
               od.is_owner, od.joined_at, 0 AS sort, od.organization_id, true AS is_active,
               r.id AS role_id, COALESCE(r.level, CASE WHEN od.is_owner THEN 10 ELSE 30 END) AS role_level,
               COALESCE(r.category, CASE WHEN od.is_owner THEN 'directive' ELSE 'clinical' END) AS role_category,
-              COALESCE(r.is_clinical, true) AS is_clinical, r.icon AS role_icon, r.color AS role_color
+              COALESCE(r.is_clinical, true) AS is_clinical, r.icon AS role_icon, r.color AS role_color,
+              NULL::uuid[] AS medicos_asignados,
+              CASE WHEN rs.wa_sin_automaticos THEN 'secretaria' ELSE COALESCE(rs.whatsapp_reminder_mode, 'manual') END AS avisos
        FROM organization_doctors od
        JOIN doctors d ON d.id = od.doctor_id
+       LEFT JOIN doctor_reminder_settings rs ON rs.doctor_id = d.id
        LEFT JOIN roles r ON r.id = od.role_id
-       WHERE od.organization_id = $1 AND od.is_active = true
+       WHERE od.organization_id = $1 AND od.is_active = true AND ($2::uuid[] IS NULL OR od.doctor_id = ANY($2))
        UNION ALL
        SELECT om.id, 'staff', NULL, s.id, s.first_name || ' ' || s.last_name, s.email, s.phone, s.specialty, s.license_number,
               r.code, r.name, false, om.joined_at, 1, om.organization_id, true,
-              r.id, COALESCE(r.level, 40), COALESCE(r.category, 'administrative'), COALESCE(r.is_clinical, false), r.icon, r.color
+              r.id, COALESCE(r.level, 40), COALESCE(r.category, 'administrative'), COALESCE(r.is_clinical, false), r.icon, r.color,
+              om.medicos_asignados, NULL
        FROM organization_members om
        JOIN staff s ON s.id = om.staff_id
        JOIN roles r ON r.id = om.role_id
        WHERE om.organization_id = $1 AND om.is_active = true AND s.is_active = true
        ORDER BY sort, full_name`,
-      [orgId],
+      [orgId, medicos],
     );
   }
 
@@ -158,6 +162,27 @@ export class RolesService {
     );
     this.logger.log(`Staff ${email} agregado a ${orgId} como ${roleCode}`);
     return { ok: true, staffId: staff!.id };
+  }
+
+  /** Médicos que maneja una secretaria. null = todos los del consultorio */
+  async asignarMedicos(orgId: string, staffId: string, doctorIds: string[] | null) {
+    let lista: string[] | null = null;
+    if (Array.isArray(doctorIds)) {
+      const r = await this.db.queryMany<{ d: string }>(
+        `SELECT doctor_id AS d FROM organization_doctors WHERE organization_id = $1 AND is_active = true AND doctor_id::text = ANY($2::text[])`,
+        [orgId, doctorIds.map(String)]);
+      lista = r.map((x) => x.d);
+      if (!lista.length) throw new BadRequestException('Elegí al menos un médico, o "Todos"');
+      if (lista.length !== new Set(doctorIds.map(String)).size) throw new BadRequestException('Alguno de esos médicos no es de este consultorio');
+    }
+    const r = await this.db.query(
+      `UPDATE organization_members SET medicos_asignados = $3 WHERE organization_id = $1 AND staff_id = $2 AND is_active = true`, [orgId, staffId, lista]);
+    if (!r.rowCount) throw new NotFoundException('No encontrado');
+    return { ok: true, medicos: lista };
+  }
+
+  async esMedicoDe(orgId: string, doctorId: string) {
+    return !!(await this.db.queryOne(`SELECT 1 FROM organization_doctors WHERE organization_id = $1 AND doctor_id::text = $2 AND is_active = true`, [orgId, String(doctorId)]));
   }
 
   async removeStaff(orgId: string, staffId: string) {

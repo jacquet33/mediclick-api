@@ -56,7 +56,7 @@ export class PatientController {
   @Get(':id/ficha')
   async ficha(@OrgId() orgId: string, @CurrentUser() user: AuthUser, @Param('id') id: string, @Req() req: Request) {
     const clinico = user.userType === 'doctor';
-    const data = await this.patientService.getFicha(orgId, id, clinico, user.doctorId);
+    const data = await this.patientService.getFicha(orgId, id, clinico, user.doctorId, user.medicos || null);
     this.auditService.logAccess(
       user.doctorId, clinico ? 'doctor' : 'secretary', clinico ? 'VIEW_PATIENT_HISTORY' : 'VIEW_PATIENT',
       'patients', id, req.ip, req.headers['user-agent'] as string,

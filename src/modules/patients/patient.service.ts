@@ -254,7 +254,7 @@ export class PatientService {
    * Ficha completa del paciente: datos personales, foto, cobertura, turnos y resumen.
    * Con clinico=false (secretaría) no incluye historias clínicas ni recetas.
    */
-  async getFicha(orgId: string, patientId: string, clinico: boolean, doctorId?: string) {
+  async getFicha(orgId: string, patientId: string, clinico: boolean, doctorId?: string, medicos: string[] | null = null) {
     const patient = await this.findById(orgId, patientId);
     const q = (sql: string, p: any[] = [patientId, orgId]) => this.db.queryMany(sql, p).catch(() => []);
     // Lo clínico nunca falla en silencio: una ficha vacía por un error parecería un paciente sin historia
@@ -266,8 +266,8 @@ export class PatientService {
          FROM appointments a
          JOIN organization_doctors od ON od.id = a.org_doctor_id
          JOIN doctors d ON d.id = od.doctor_id
-         WHERE a.patient_id = $1 AND a.organization_id = $2
-         ORDER BY a.date DESC, a.start_time DESC LIMIT 100`),
+         WHERE a.patient_id = $1 AND a.organization_id = $2 AND ($3::uuid[] IS NULL OR od.doctor_id = ANY($3))
+         ORDER BY a.date DESC, a.start_time DESC LIMIT 100`, [patientId, orgId, medicos]),
       this.db.queryOne(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE status = 'completed')::int AS atendidos,
@@ -275,8 +275,9 @@ export class PatientService {
                 COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelados,
                 to_char(MIN(date) FILTER (WHERE status = 'completed'), 'YYYY-MM-DD') AS primera,
                 to_char(MAX(date) FILTER (WHERE status = 'completed'), 'YYYY-MM-DD') AS ultima
-         FROM appointments WHERE patient_id = $1 AND organization_id = $2`,
-        [patientId, orgId],
+         FROM appointments WHERE patient_id = $1 AND organization_id = $2
+          AND ($3::uuid[] IS NULL OR org_doctor_id IN (SELECT id FROM organization_doctors WHERE doctor_id = ANY($3)))`,
+        [patientId, orgId, medicos],
       ).catch(() => null),
       this.db.queryOne(`SELECT email, created_at, last_login_at FROM patient_auth WHERE patient_id = $1`, [patientId]).catch(() => null),
       clinico ? hc(`SELECT id, to_char(date, 'YYYY-MM-DD') AS date, record_type, chief_complaint, diagnosis, diagnosis_code,
@@ -304,7 +305,8 @@ export class PatientService {
     const proximos = appointments.filter((a: any) => a.date >= hoy && !['cancelled', 'no_show', 'completed'].includes(a.status)).reverse();
     // Último dato clínico cargado (lo más reciente de la historia)
     const ultima = records.find((r: any) => !r.deleted_at) || null;
-    const eventos = await this.eventosHistorial(orgId, patientId, clinico);
+    // La línea de tiempo mezcla a todos los médicos: una secretaria con médicos asignados ve solo los turnos de los suyos
+    const eventos = medicos ? [] : await this.eventosHistorial(orgId, patientId, clinico);
     return {
       patient: { ...patient, photo_url: photo?.data_url || null },
       stats: stats || {},

@@ -1,3 +1,4 @@
+import { WhatsappReminderService } from '../reminders/whatsapp-reminder.service';
 import { ForbiddenException, Post, Delete, Controller, Get, Put, Param, Body, Query } from '@nestjs/common';
 import { RolesService } from './roles.service';
 import { DoctorId, OrgId, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -34,7 +35,7 @@ export class RolesController {
 
 @Controller('api/v1/organizations/:orgId/members')
 export class OrgMembersController {
-  constructor(private service: RolesService) {}
+  constructor(private service: RolesService, private wa: WhatsappReminderService) {}
 
   /** El :orgId de la URL tiene que ser el consultorio verificado por el guard (header x-organization-id) */
   private same(orgId: string, verified: string) {
@@ -49,9 +50,9 @@ export class OrgMembersController {
 
   /** GET /organizations/:orgId/members */
   @Get()
-  list(@Param('orgId') orgId: string, @OrgId() verified: string) {
+  list(@Param('orgId') orgId: string, @OrgId() verified: string, @CurrentUser() user: AuthUser) {
     this.same(orgId, verified);
-    return this.service.getOrgMembers(orgId);
+    return this.service.getOrgMembers(orgId, user?.medicos || null);
   }
 
   /** GET /organizations/:orgId/members/:memberId/permissions */
@@ -86,6 +87,24 @@ export class OrgMembersController {
     this.same(orgId, verified);
     await this.mustAdmin(orgId, user);
     return this.service.createStaff(orgId, dto);
+  }
+
+  /** PUT /organizations/:orgId/members/staff/:staffId/medicos { doctorIds: [..] | null } — a qué médicos les maneja la agenda (null = todos) */
+  @Put('staff/:staffId/medicos')
+  async asignar(@Param('orgId') orgId: string, @OrgId() verified: string, @CurrentUser() user: AuthUser, @Param('staffId') staffId: string, @Body() b: { doctorIds?: string[] | null }) {
+    this.same(orgId, verified);
+    await this.mustAdmin(orgId, user);
+    return this.service.asignarMedicos(orgId, staffId, Array.isArray(b?.doctorIds) ? b.doctorIds : null);
+  }
+
+  /** PUT /organizations/:orgId/members/medico/:medicoId/avisos { modo: 'manual' | 'auto' | 'secretaria' } */
+  @Put('medico/:medicoId/avisos')
+  async avisos(@Param('orgId') orgId: string, @OrgId() verified: string, @CurrentUser() user: AuthUser, @Param('medicoId') medicoId: string, @Body('modo') modo: string) {
+    this.same(orgId, verified);
+    await this.mustAdmin(orgId, user);
+    if (!(await this.service.esMedicoDe(orgId, medicoId))) throw new ForbiddenException('Ese médico no es de este consultorio');
+    if (!modo) throw new ForbiddenException('Falta el modo');
+    return this.wa.setModo(medicoId, modo);
   }
 
   /** DELETE /organizations/:orgId/members/staff/:staffId — quita el acceso */

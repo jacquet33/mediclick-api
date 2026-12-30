@@ -405,6 +405,8 @@ details.rec p{font-size:13px;margin-top:6px;white-space:pre-wrap}
 .st-confirmed{--st:#1E3A5F;--stbg:#EAF4F1}
 .st-pending,.st-pending_approval,.st-pending_payment{--st:#B7791F;--stbg:#FEF3C7}
 .st-checked_in{--st:#2D6CB5;--stbg:#ECFDF5}
+#mainContent{min-width:0}
+#mainContent .table-wrap{max-width:100%;overflow-x:auto}
 .st-in_progress{--st:#1E3A5F;--stbg:#EBF0F8}
 .st-completed{--st:#8A8F9C;--stbg:#F3F4F6}
 .st-cancelled,.st-no_show{--st:#E5484D;--stbg:#FEF2F2}
@@ -1307,13 +1309,13 @@ async function renderRecordatorios(elId,fecha){
   let l=[];
   try{l=await apiFetch('/api/v1/reminders/whatsapp/pendientes?'+[fecha?'date='+fecha:'',q].filter(Boolean).join('&'))}catch{el.innerHTML='';return}
   l=Array.isArray(l)?l:asList(l);
-  const pend=l.filter(a=>!a.enviado_at).length;
+  const pend=l.filter(a=>!a.enviado_at).length, varios=new Set(l.map(a=>a.doctor_id)).size>1;
   window._recWa=l;
   const dia=l[0]?.date||addDays(todayAR(),1);
   el.innerHTML=`<div class="card rec-wa"><div class="card-title" style="justify-content:space-between"><span>📲 Recordatorios de ${fecha?fmtDateLong(dia):'mañana'}</span><span class="badge">${pend?pend+' por enviar':'✓ Al día'}</span></div>
-    ${l.length?l.map(a=>`<div class="rec-row ${a.enviado_at?'ok':''}">
+    ${l.length?[...l].sort((x,y)=>varios?x.doctor_name.localeCompare(y.doctor_name)||x.start_time.localeCompare(y.start_time):0).map((a,i,t)=>`${varios&&a.doctor_id!==t[i-1]?.doctor_id?`<div class="rec-med" style="display:flex;justify-content:space-between;gap:8px;padding:12px 0 4px;font-weight:700"><span>Dr/a. ${esc(a.doctor_name)}</span><span class="muted" style="font-weight:500">${t.filter(x=>x.doctor_id===a.doctor_id&&x.enviado_at).length} de ${t.filter(x=>x.doctor_id===a.doctor_id).length} enviados</span></div>`:''}<div class="rec-row ${a.enviado_at?'ok':''}">
       <div class="h">${a.start_time?.slice(0,5)}</div>
-      <div class="w"><strong>${esc(a.patient_name)}</strong><small>${a.phone?esc(a.phone):'<span style="color:#993535">Sin celular</span>'}${a.pidio?' · <b style="color:#128C4A">lo pidió</b>':''}${a.doctor_name&&(_medicos||[]).length>1?' · Dr/a. '+esc(a.doctor_name):''}</small></div>
+      <div class="w"><strong>${esc(a.patient_name)}</strong><small>${a.phone?esc(a.phone):'<span style="color:#993535">Sin celular</span>'}${a.pidio?' · <b style="color:#128C4A">lo pidió</b>':''}</small></div>
       ${a.enviado_at?`<button class="btn btn-sm btn-outline" title="Marcar como no enviado" onclick="marcarRecordatorio('${a.id}',false,'${elId}')">✓ Enviado</button>`
         :a.phone?`<button class="btn btn-sm wa-btn" onclick="enviarRecordatorio('${a.id}','${elId}')">Enviar</button>`:''}
     </div>`).join(''):'<p class="muted" style="font-size:13px">No hay turnos para recordar.</p>'}
@@ -1982,7 +1984,7 @@ async function loadWaitingRoom(auto){
       ${checkedIn.length?`<div class="card"><div class="card-title"><div class="dot" style="background:var(--success)"></div>En sala (${checkedIn.length})</div>
         ${checkedIn.map((a,i)=>`<div class="queue-item"><div class="queue-pos" style="background:rgba(16,185,129,.12);color:var(--success)">${i+1}</div><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${esc(a.patient_name)}</strong><br><span class="muted">${a.start_time?.substring(0,5)}${conQuien(a)}${a.reason?' — '+esc(a.reason):''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}<button class="btn btn-sm btn-primary" onclick="changeStatus('${a.id}','in_progress')">▶ Atender</button></div>`).join('')}</div>`:''}
       ${confirmed.length?`<div class="card"><div class="card-title"><div class="dot" style="background:var(--warning)"></div>Por llegar (${confirmed.length})</div>
-        ${confirmed.map(a=>`<div class="queue-item"><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${esc(a.patient_name)}</strong><br><span class="muted">${a.start_time?.substring(0,5)}${conQuien(a)}${a.reason?' — '+esc(a.reason):''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}${waReminderBtn(a.patient_phone||a.phone,a.patient_name,fmtDateLong(a.date),a.start_time?.substring(0,5))}<button class="btn btn-sm" style="background:#ecfdf5;color:#2D6CB5;border:1px solid #2D6CB5" onclick="changeStatus('${a.id}','checked_in')">✓ Llegó</button></div>`).join('')}</div>`:''}
+        ${confirmed.map(a=>`<div class="queue-item"><div class="avatar">${initials(a.patient_name)}</div><div style="flex:1"><strong>${esc(a.patient_name)}</strong><br><span class="muted">${a.start_time?.substring(0,5)}${conQuien(a)}${a.reason?' — '+esc(a.reason):''}</span></div>${window.lugarEstudios?lugarEstudios(a):''}${waReminderBtn(a.patient_phone||a.phone,a.patient_name,fmtDateLong(a.date),a.start_time?.substring(0,5),a.doctor_name)}<button class="btn btn-sm" style="background:#ecfdf5;color:#2D6CB5;border:1px solid #2D6CB5" onclick="changeStatus('${a.id}','checked_in')">✓ Llegó</button></div>`).join('')}</div>`:''}
       ${!checkedIn.length&&!inProg.length&&!confirmed.length?'<div class="card center" style="padding:40px"><p style="font-size:30px">🪑</p><p class="muted mt-8">No hay turnos para hoy</p></div>':''}`;
   }catch(e){if(auto)return;main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
 }
@@ -2308,12 +2310,12 @@ async function loadWaitlist(){
       <div class="card"><div class="table-wrap"><table>
         <tr><th>Paciente</th><th>Fecha</th><th>Horario</th><th>Motivo</th><th>Estado</th><th>Avisar</th></tr>
         ${entries.map(e=>`<tr>
-          <td><strong>${e.contact_name||e.patient_name||'—'}</strong><br><span class="muted">${e.contact_phone||''}</span></td>
+          <td><strong>${esc(e.contact_name||e.patient_name||'—')}</strong><br><span class="muted">${esc(e.contact_phone||'')}${userType==='staff'&&e.doctor_name?`<br>Dr/a. ${esc(e.doctor_name)}`:''}</span></td>
           <td>${fmtDate(e.desired_date)}</td>
           <td>${e.preferred_start_time?e.preferred_start_time.substring(0,5)+' - '+(e.preferred_end_time||'').substring(0,5):'Cualquiera'}</td>
           <td class="muted">${e.reason||'—'}</td>
           <td><span class="badge-sm ${e.status}">${e.status}</span></td>
-          <td>${waSlotReleasedBtn(e.contact_phone||e.patient_phone,e.contact_name||e.patient_name,fmtDate(e.desired_date),'',userData?.full_name||'')}</td>
+          <td>${waSlotReleasedBtn(e.contact_phone||e.patient_phone,e.contact_name||e.patient_name,fmtDate(e.desired_date),'',userType==='staff'?e.doctor_name:(userData?.full_name||''))}</td>
         </tr>`).join('')}
       </table></div></div>`;
   }catch(e){main.innerHTML=`<div class="card"><p class="error">${e.message}</p></div>`}
@@ -2330,10 +2332,11 @@ async function loadEquipo(){
     main.innerHTML=`
       <div class="topbar"><h1>Equipo</h1><div class="badge">${members.length} miembros</div></div>
       <div class="card"><div class="table-wrap"><table>
-        <tr><th>Nombre</th><th>Rol</th><th>Email</th><th>Matrícula / especialidad</th>${titular?'<th></th>':''}</tr>
+        <tr><th>Nombre</th><th>Rol</th>${titular?'<th>Médicos que maneja / avisos de turno</th>':''}<th>Email</th><th>Matrícula / especialidad</th>${titular?'<th></th>':''}</tr>
         ${members.map(m=>`<tr>
           <td><div class="flex"><div class="avatar" style="width:28px;height:28px;font-size:10px">${initials(m.full_name)}</div><strong>${esc(m.full_name)}</strong></div></td>
           <td><span class="badge-sm ${m.member_type==='doctor'?'confirmed':'pending'}">${esc(m.role_name)}</span></td>
+          ${titular?`<td>${m.member_type==='staff'?quienesManeja(m,members):avisosDe(m)}</td>`:''}
           <td class="muted">${esc(m.email||'—')}</td>
           <td>${esc([m.medical_license,m.specialty].filter(Boolean).join(' · ')||'—')}</td>
           ${titular?`<td>${m.member_type==='staff'?`<button class="btn btn-sm btn-no" onclick="quitarStaff('${m.staff_id}','${esc(m.full_name)}')">Quitar acceso</button>`:''}</td>`:''}
@@ -2554,7 +2557,8 @@ async function loadConfig(){
       <div class="card" id="cfgRec">
         <div class="card-title">🔔 Recordatorios por WhatsApp (1 día antes)</div>
         <div class="cfg-opts">
-          <label><input type="radio" name="recModo" value="manual" ${waCfg?.modo!=='auto'?'checked':''}> <span><b>Manual</b> — el día antes ves la lista en el Dashboard y cada recordatorio se envía con un botón desde tu WhatsApp (web o app).</span></label>
+          <label><input type="radio" name="recModo" value="manual" ${!['auto','secretaria'].includes(waCfg?.modo)?'checked':''}> <span><b>Manual</b> — el día antes ves la lista en el Dashboard y cada recordatorio se envía con un botón desde tu WhatsApp (web o app).</span></label>
+          <label><input type="radio" name="recModo" value="secretaria" ${waCfg?.modo==='secretaria'?'checked':''}> <span><b>Solo a mano</b> — no sale ningún aviso de turno solo, ni el que pide el paciente al reservar. Los envía la secretaria desde la lista.</span></label>
           <label style="${waCfg?.automaticoDisponible?'':'opacity:.55'}"><input type="radio" name="recModo" value="auto" ${waCfg?.modo==='auto'?'checked':''} ${waCfg?.automaticoDisponible?'':'disabled'}> <span><b>Automático</b> — se envía solo desde WhatsApp Business.${waCfg?.automaticoDisponible?'':' <i>Disponible cuando se conecte el número de WhatsApp Business.</i>'}</span></label>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:10px"><input type="checkbox" id="recTodos" ${waCfg?.todos!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--primary)"> Recordar a todos los turnos (si no, solo a quienes lo pidieron al reservar)</label>
@@ -3390,9 +3394,9 @@ function waConfirmBtn(phone,patientName,date,time,doctorName,orgName){
   const msg=`Hola ${patientName}! 👋\n\nTu turno está *confirmado*:\n📅 ${date}\n⏰ ${time} hs\n👨‍⚕️ Dr/a. ${doctorName}\n🏥 ${orgName}\n\nTe esperamos!\n— TusRecetasMed`;
   return `<a href="${waLink(phone,msg)}" target="_blank" class="btn btn-sm" style="background:#25D366;color:#fff;border:none;font-size:11px;padding:6px 10px" title="Enviar por WhatsApp">📱 WA</a>`;
 }
-function waReminderBtn(phone,patientName,date,time){
+function waReminderBtn(phone,patientName,date,time,medico){
   if(!phone)return '';
-  const msg=`Hola ${patientName}! 👋\n\nTe recordamos que tenés turno:\n📅 ${date}\n⏰ ${time} hs\n\n¿Confirmás asistencia?\n— TusRecetasMed`;
+  const msg=`Hola ${patientName}! 👋\n\nTe recordamos que tenés turno${medico?' con Dr/a. '+medico:''}:\n📅 ${date}\n⏰ ${time} hs\n\n¿Confirmás asistencia?\n— TusRecetasMed`;
   return `<a href="${waLink(phone,msg)}" target="_blank" class="btn btn-sm" style="background:#25D366;color:#fff;border:none;font-size:11px;padding:6px 10px" title="Recordatorio WA">📱 Recordar</a>`;
 }
 function waSlotReleasedBtn(phone,contactName,date,time,doctorName){
@@ -3407,6 +3411,7 @@ if(token&&userData) initApp();
 <script src="/js/clinica.js?v=20261229b"></script>
 <script src="/js/odontologia.js?v=20261229"></script>
 <script src="/js/estudios.js?v=20261229"></script>
+<script src="/js/equipo.js?v=20261229"></script>
 <script src="/js/seguimiento.js?v=20261229c"></script>
 <script src="/js/cobros.js"></script>
 <script src="/js/firma-digital.js"></script>
